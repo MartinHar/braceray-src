@@ -1,0 +1,28 @@
+# Third-party licenses
+
+Braceray (MIT, © Martin Harutyunyan) is built with the open-source crates below. Each license
+text is followed by the crates it covers. Generated with `cargo about` from `about.toml` /
+`about.hbs` for the shipped app (`braceray-app`); regenerate when dependencies change.
+
+Fonts bundled by egui (`epaint_default_fonts`: Ubuntu-Light, Hack, NotoEmoji, emoji-icon-font)
+are licensed under the SIL Open Font License 1.1 and the Ubuntu Font Licence 1.0 (below).
+
+## Overview
+
+{{#each overview}}
+- {{{name}}} ({{count}} crates)
+{{/each}}
+
+{{#each licenses}}
+## {{{name}}}
+
+Used by:
+{{#each used_by}}
+- {{{crate.name}}} {{{crate.version}}}
+{{/each}}
+
+```text
+{{{text}}}
+```
+
+{{/each}}

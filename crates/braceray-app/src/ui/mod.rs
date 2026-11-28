@@ -1,6 +1,7 @@
 //! UI components. Each draws from app state and returns [`Action`]s; the app applies
 //! them after drawing, so components never need `&mut` access to the whole app.
 
+pub mod about;
 pub mod banner;
 pub mod body;
 pub mod breadcrumb;
@@ -59,6 +60,8 @@ pub enum Action {
     ToggleSettings,
     /// Open or close the keyboard shortcuts dialog.
     ToggleShortcuts,
+    /// Open or close the About dialog.
+    ToggleAbout,
     /// Open the Go to dialog.
     GoTo,
     /// Scroll the raw view to the tree selection.

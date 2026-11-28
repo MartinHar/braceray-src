@@ -56,7 +56,8 @@ fn main() -> eframe::Result {
             .with_app_id("braceray")
             .with_inner_size([1400.0, 900.0])
             .with_min_inner_size([900.0, 600.0])
-            .with_drag_and_drop(true),
+            .with_drag_and_drop(true)
+            .with_icon(window_icon()),
         ..Default::default()
     };
     eframe::run_native(
@@ -76,6 +77,18 @@ fn main() -> eframe::Result {
     )
 }
 
+/// The app icon for the window, the Dock and the taskbar (256 px PNG from
+/// `assets/icon/`, rendered by `tools/icon`).
+fn window_icon() -> egui::IconData {
+    eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon/icon-256.png")).unwrap_or_else(
+        |e| {
+            // The PNG is generated and committed; a broken one only costs the icon.
+            eprintln!("app icon: {e}");
+            egui::IconData::default()
+        },
+    )
+}
+
 /// Debug builds serve the egui inspection protocol for Claude Code's `egui_mcp` server on
 /// `127.0.0.1:5719`. `EGUI_INSPECTION=0` turns it off, `EGUI_INSPECTION=<addr>` moves it.
 #[cfg(debug_assertions)]
@@ -91,5 +104,15 @@ fn attach_inspection(ctx: &egui::Context) {
     match egui_inspection::serve(ctx, &addr) {
         Ok(()) => eprintln!("egui inspection listening on {addr}"),
         Err(e) => eprintln!("egui inspection: can't listen on {addr}: {e}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn window_icon_decodes() {
+        let icon = super::window_icon();
+        assert_eq!((icon.width, icon.height), (256, 256));
+        assert_eq!(icon.rgba.len(), 256 * 256 * 4);
     }
 }

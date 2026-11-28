@@ -72,6 +72,8 @@ pub struct BracerayApp {
     pub show_settings: bool,
     /// The keyboard shortcuts dialog is open.
     pub show_shortcuts: bool,
+    /// The About dialog.
+    pub about: crate::ui::about::About,
     /// The Go to dialog, when open.
     pub goto: Option<GoToDialog>,
     /// The search bar (shared by every tab).
@@ -125,6 +127,7 @@ impl BracerayApp {
             dialog: None,
             show_settings: false,
             show_shortcuts: false,
+            about: crate::ui::about::About::default(),
             goto: None,
             search: SearchBar::default(),
             cache_info: CacheInfo::Unavailable,
@@ -288,6 +291,7 @@ impl BracerayApp {
         let mut open = self.show_shortcuts;
         ui::shortcuts::show(&ctx, &mut open);
         self.show_shortcuts = open;
+        self.about.show(&ctx);
         self.goto_frame(&ctx);
         self.copy_guard(&ctx, &mut actions);
 

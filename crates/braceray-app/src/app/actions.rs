@@ -93,6 +93,7 @@ impl BracerayApp {
                 }
             }
             Action::ToggleShortcuts => self.show_shortcuts = !self.show_shortcuts,
+            Action::ToggleAbout => self.about.open = !self.about.open,
             Action::GoTo => {
                 if self.active_tab().is_some_and(|t| t.tree.is_some()) {
                     self.goto.get_or_insert_with(GoToDialog::default);

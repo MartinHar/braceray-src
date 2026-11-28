@@ -1,0 +1,15 @@
+[package]
+name = "braceray-icon"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+description = "Renders the Braceray icon SVGs to PNG, .ico and .icns (run by hand, outputs are committed)"
+
+[dependencies]
+anyhow = "1.0.105"
+icns = "0.5.0"
+ico = "0.6.0"
+resvg = { version = "0.50.0", default-features = false }

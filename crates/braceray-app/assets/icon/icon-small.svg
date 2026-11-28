@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Braceray icon for 16-32 px: same design with heavier strokes and no glow. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#202a3c"/>
+      <stop offset="1" stop-color="#0c1118"/>
+    </linearGradient>
+  </defs>
+  <rect x="32" y="32" width="960" height="960" rx="200" fill="url(#bg)"/>
+  <g fill="none" stroke="#e8eef8" stroke-width="110" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M400 220 C320 220 300 260 300 330 L300 440 C300 486 280 512 210 512 C280 512 300 538 300 584 L300 694 C300 764 320 804 400 804"/>
+    <path d="M624 220 C704 220 724 260 724 330 L724 440 C724 486 744 512 814 512 C744 512 724 538 724 584 L724 694 C724 764 704 804 624 804"/>
+  </g>
+  <rect x="404" y="482" width="216" height="60" rx="30" fill="#5ee6da"/>
+</svg>

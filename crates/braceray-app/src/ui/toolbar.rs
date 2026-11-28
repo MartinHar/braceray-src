@@ -6,6 +6,11 @@ use super::{Action, View, label_icon};
 use crate::tab::{OpenDocument, TabState};
 use crate::theme;
 
+/// Help menu entry that opens the keyboard shortcuts.
+pub const HELP_SHORTCUTS: &str = "Keyboard shortcuts";
+/// Help menu entry that opens the About dialog.
+pub const HELP_ABOUT: &str = "About Braceray";
+
 /// Draws the toolbar and the tab strip.
 pub fn show(
     ui: &mut egui::Ui,
@@ -36,11 +41,18 @@ pub fn show(
             });
 
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let help = ui.button("?").on_hover_text("Keyboard shortcuts (?)");
-            label_icon(&help, Role::Button, "Keyboard shortcuts");
-            if help.clicked() {
-                actions.push(Action::ToggleShortcuts);
-            }
+            let help = ui
+                .menu_button("?", |ui| {
+                    if ui.button(HELP_SHORTCUTS).clicked() {
+                        actions.push(Action::ToggleShortcuts);
+                    }
+                    if ui.button(HELP_ABOUT).clicked() {
+                        actions.push(Action::ToggleAbout);
+                    }
+                })
+                .response
+                .on_hover_text("Help: keyboard shortcuts (?), about Braceray");
+            label_icon(&help, Role::Button, "Help");
             let gear = ui.button("Settings").on_hover_text("Settings");
             if gear.clicked() {
                 actions.push(Action::ToggleSettings);

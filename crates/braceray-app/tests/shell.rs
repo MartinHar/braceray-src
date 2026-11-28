@@ -396,8 +396,28 @@ fn shortcuts_dialog_opens_with_question_mark() {
     h.run();
     assert!(h.state().show_shortcuts);
     assert!(
-        h.query_all_by_label("Keyboard shortcuts").count() >= 2,
-        "button + window"
+        h.query_all_by_label("Keyboard shortcuts").count() >= 1,
+        "window"
     );
     h.get_by_label("Open file");
+}
+
+#[test]
+fn about_dialog_from_the_help_menu_shows_version_and_licenses() {
+    use braceray_app::ui::about::{LICENSES, LICENSES_LIST, TAGLINE, TITLE};
+    use braceray_app::ui::toolbar::HELP_ABOUT;
+    let mut h = harness(BracerayApp::default());
+    h.get_by_label("Help").click();
+    h.run();
+    h.get_by_label(HELP_ABOUT).click();
+    h.run();
+    assert!(h.state().about.open);
+    assert!(h.query_all_by_label(TITLE).count() >= 1, "window");
+    h.get_by_label(TAGLINE);
+    h.get_by_label(&format!("Version {}", env!("CARGO_PKG_VERSION")));
+    assert!(h.query_by_label(LICENSES_LIST).is_none());
+    h.get_by_label(LICENSES).click();
+    h.run();
+    h.get_by_label(LICENSES_LIST);
+    h.get_by_label("# Third-party licenses");
 }

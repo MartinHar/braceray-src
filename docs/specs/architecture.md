@@ -51,7 +51,7 @@ braceray/
 │       │   ├── settings.rs     # persisted settings
 │       │   ├── theme.rs
 │       │   └── ui/             # toolbar, tree, raw, search, results, breadcrumbs, bookmarks, diff, dialogs
-│       ├── assets/             # icon.png, icon.icns, icon.ico
+│       ├── assets/icon/        # icon.svg (+ icon-small.svg), PNG 16–1024, braceray.ico, braceray.icns (tools/icon)
 │       └── tests/              # egui_kittest UI tests
 ├── tools/
 │   └── fixtures/               # binary "gen-fixtures": deterministic test-data generator

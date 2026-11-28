@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- App icon (`{ }` with a cyan scan beam) for the window, Dock and taskbar, with `.ico` / `.icns` files for the release builds.
+- About dialog (Help menu "?" → About Braceray): version, tagline, license, GitHub link, and a viewer for the full third-party license texts.
 - Cargo workspace with `braceray-core`, `braceray-app` (binary `braceray`) and `tools/fixtures` (`gen-fixtures`).
 - Empty "Braceray" window showing "Drop a JSON file here".
 - CI on Windows, macOS and Linux (fmt, clippy, release build) plus a `cargo deny` job. Tests run locally only for now.

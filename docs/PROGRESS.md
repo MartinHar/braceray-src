@@ -13,8 +13,8 @@
 |---|---|
 | **Current step** | 12 — MVP hardening & release v0.1.0 |
 | **Status** | 🟦 In progress |
-| **Current sub-task** | 12b robustness (backlog items left), then 12c branding |
-| **Next action** | 12c icon + About; then 12d packaging incl. I-007 (Martin OK'd the `unsafe`) |
+| **Current sub-task** | 12d packaging (release workflow, `.app`, I-007) |
+| **Next action** | 12d: Info.plist + winresource, release.yml, I-007 macOS Open With (Martin OK'd the `unsafe`) |
 | **Last updated** | 2026-11-28 |
 | **Last session by** | Claude Code |
 | **Latest version** | — (no release yet) |
@@ -622,10 +622,10 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
   - [x] Open every catalogue fixture (encoding, `invalid_*`, 5 GB sparse) through the UI via egui-mcp: no panics, clear messages (36 files: all 9 encoding cases, 13 `invalid_*` incl. the 1 GB "error at the end", 5 GiB sparse, deep / wide / prim / huge string, orders 10m / 2g pretty + minified, NDJSON, diff; "Open anyway" shows the valid prefix)
   - [x] Close a tab during indexing / search / copy: memory back to baseline, no panics; modify the file during indexing → reload banner. Heap back to 6.6 MB (`alloc-stats`); RSS can keep up to ~1 index of freed allocator pages for a while but doesn't grow over open/close cycles (I-017). Append / overwrite / delete → banner + Reload; **truncate crashed with SIGBUS → fixed with a SIGBUS guard (ADR 028)**
   - [x] CI runs `cargo test` again + generates the 100 MB fixture set (I-001, I-002); fix the known test flakes (I-011 ✅; I-010 not seen in CI so far). Fixed on the way: job repaint race, Windows `\` paths and 100 ns mtimes, search `wait_jump` returning before the tree reveal, cancel headroom on CI
-  - [ ] Open backlog items planned for step 12 — Martin (2026-11-28): fix them now. Done: I-018 (early error), I-017 (investigated, won't fix), I-013 (pane toggles), I-012/I-016 (deep work on workers), I-009 (no big scans on the UI thread). To do: I-007 macOS Open With
+  - [x] Open backlog items planned for step 12 — Martin (2026-11-28): fix them now. I-007 moves into 12d (needs the `.app`). Done: I-018 (early error), I-017 (investigated, won't fix), I-013 (pane toggles), I-012/I-016 (deep work on workers), I-009 (no big scans on the UI thread). To do: I-007 macOS Open With
 - 12c branding
-  - [ ] Icon SVG (`{ }` + cyan scan beam on a dark rounded square) → PNG 1024…16, `.icns`, `.ico`; window icon via `ViewportBuilder::with_icon`
-  - [ ] About dialog: name, version, tagline, MIT, GitHub link, third-party licenses viewer
+  - [x] Icon SVG (`{ }` + cyan scan beam on a dark rounded square) → PNG 1024…16, `.icns`, `.ico`; window icon via `ViewportBuilder::with_icon` (`tools/icon` renders `assets/icon/icon.svg` + `icon-small.svg` for ≤ 32 px with resvg; outputs committed; ADR 029)
+  - [x] About dialog: name, version, tagline, MIT, GitHub link, third-party licenses viewer (Help menu "?" → About Braceray; THIRD_PARTY_LICENSES.md now has the full license texts from `cargo about`, shown in a virtualized list; kittest + checked in the app)
 - 12d packaging
   - [ ] `packaging/macos/Info.plist` (bundle id, `public.json` viewer, LSMinimumSystemVersion 11.0); Windows icon + version info via `winresource` in `build.rs`
   - [ ] `.github/workflows/release.yml` on tag `v*`: Windows x64 zip, macOS universal `.app` (lipo, ad-hoc codesign) in a dmg, Linux tar.gz, SHA256SUMS, `gh release create` with the changelog section
