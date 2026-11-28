@@ -50,6 +50,9 @@ fn main() -> eframe::Result {
         .find(|a| !a.to_string_lossy().starts_with("--"))
         .map(PathBuf::from);
 
+    // macOS Finder "Open With" / double-click arrives as an Apple Event, not as an argument.
+    braceray_app::open_requests::install();
+
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Braceray")
@@ -66,8 +69,7 @@ fn main() -> eframe::Result {
         Box::new(move |cc| {
             #[cfg(debug_assertions)]
             attach_inspection(&cc.egui_ctx);
-            #[cfg(not(debug_assertions))]
-            let _ = cc;
+            braceray_app::open_requests::set_wake(&cc.egui_ctx);
             let mut app = BracerayApp::new(AppConfig::from_env());
             if let Some(file) = file {
                 app.open_path(file);

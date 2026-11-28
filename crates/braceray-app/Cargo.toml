@@ -31,3 +31,10 @@ tracing = "0.1.44"
 [dev-dependencies]
 egui_kittest.workspace = true
 tempfile = "3.27.0"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6.5"
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "objc2-core-services", "NSAppleEventDescriptor", "NSAppleEventManager", "NSNotification", "NSString", "NSURL", "NSObject"] }
+
+[build-dependencies]
+winresource = "0.1.34"

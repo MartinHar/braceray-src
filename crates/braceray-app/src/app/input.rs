@@ -86,6 +86,8 @@ impl BracerayApp {
             (!i.raw.hovered_files.is_empty(), dropped)
         });
         actions.extend(dropped.into_iter().map(Action::Open));
+        // Files the OS asked us to open (macOS Finder, I-007).
+        actions.extend(crate::open_requests::take().into_iter().map(Action::Open));
         if hovering {
             let rect = ctx.content_rect();
             let painter = ctx.layer_painter(egui::LayerId::new(

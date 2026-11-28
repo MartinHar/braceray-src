@@ -14,7 +14,7 @@
 | **Current step** | 12 — MVP hardening & release v0.1.0 |
 | **Status** | 🟦 In progress |
 | **Current sub-task** | 12d packaging (release workflow, `.app`, I-007) |
-| **Next action** | 12d: Info.plist + winresource, release.yml, I-007 macOS Open With (Martin OK'd the `unsafe`) |
+| **Next action** | 12d: dry run of release.yml with a pre-release tag (Martin's OK), then 12e README / CHANGELOG 0.1.0 |
 | **Last updated** | 2026-11-28 |
 | **Last session by** | Claude Code |
 | **Latest version** | — (no release yet) |
@@ -627,8 +627,9 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
   - [x] Icon SVG (`{ }` + cyan scan beam on a dark rounded square) → PNG 1024…16, `.icns`, `.ico`; window icon via `ViewportBuilder::with_icon` (`tools/icon` renders `assets/icon/icon.svg` + `icon-small.svg` for ≤ 32 px with resvg; outputs committed; ADR 029)
   - [x] About dialog: name, version, tagline, MIT, GitHub link, third-party licenses viewer (Help menu "?" → About Braceray; THIRD_PARTY_LICENSES.md now has the full license texts from `cargo about`, shown in a virtualized list; kittest + checked in the app)
 - 12d packaging
-  - [ ] `packaging/macos/Info.plist` (bundle id, `public.json` viewer, LSMinimumSystemVersion 11.0); Windows icon + version info via `winresource` in `build.rs`
-  - [ ] `.github/workflows/release.yml` on tag `v*`: Windows x64 zip, macOS universal `.app` (lipo, ad-hoc codesign) in a dmg, Linux tar.gz, SHA256SUMS, `gh release create` with the changelog section
+  - [x] `packaging/macos/Info.plist` (bundle id, `public.json` viewer, LSMinimumSystemVersion 11.0); Windows icon + version info via `winresource` in `build.rs` (`build.rs` only runs on a Windows host: first real check in the release dry run). `packaging/macos/make-app.sh` assembles + ad-hoc signs the `.app`
+  - [x] I-007 macOS "Open With": `open_requests` (Apple Event handler installed on WillFinishLaunching, ADR 030); checked with the bundled release app: a file at launch and a second file sent to the running app both open
+  - [x] `.github/workflows/release.yml` on tag `v*`: version check (tag = workspace version), Windows x64 zip (+ README.txt), macOS universal `.app` (lipo, ad-hoc codesign) in a dmg, Linux tar.gz, SHA256SUMS, `gh release create` with the changelog section (pre-release for `-rc` tags). macOS steps run locally: universal binary (minos 11.0), dmg 11.4 MB
   - [ ] Dry run of the workflow (e.g. a pre-release tag, with Martin's OK) before `v0.1.0`
 - 12e docs & release
   - [ ] README: screenshot/GIF, features, Install (SmartScreen / Gatekeeper steps), build from source, shortcuts, performance table, privacy, license
@@ -771,7 +772,7 @@ Issues found during the build that are not fixed yet.
 | I-003 | 04 | Low | Index build is limited by the sequential token consumer (~0.9 s of the 1.18 s for 2 GB). A per-chunk grammar check + parallel stitch could approach memory bandwidth. Targets are met, so only if later profiling needs it | 12 | Open |
 | I-004 | 04 | Low | x86 speed only measured under Rosetta; measure `fast_index_2g` on a real Windows x64 machine (reference machine B) | 12 | Open |
 | I-005 | 05 | Low | `index_100m/scalar_index` (the reference oracle only) runs at 139–147 ms or 270–300 ms for identical source depending on the build path: code-alignment sensitivity of its byte loop. Production builders are unaffected. Possible fix: `-C llvm-args=-align-loops=64` for benches, or restructure the loop if it ever matters | 12 | Open |
-| I-007 | 06 | Low | macOS "Open With" / double-click: winit 0.30 doesn't forward `application:openURLs:`; needs an objc2 app delegate (unsafe) and a bundled `.app` (ADR 017) | 12 | Open |
+| I-007 | 06 | Low | macOS "Open With" / double-click: winit 0.30 doesn't forward `application:openURLs:`; needs an objc2 app delegate (unsafe) and a bundled `.app` (ADR 017) | 12 | Resolved (step 12: `open_requests` Apple Event handler, ADR 030; checked with the bundled app via `open -a`, which sends the same event as Finder) |
 | I-008 | 06 | Low | Status-bar memory shows the resident set, which includes mapped file and cache pages (2.24 GB right after building a 2 GB index). Show heap/private memory instead to match the "app memory excluding the mapped file" target | 12 | Resolved (step 12: heap measured with the `alloc-stats` build, ADR 027; normal builds keep the resident set with a tooltip that explains it) |
 | I-009 | 07 | Low | Adaptive mode (e.g. `orders_min_2g`, depth ≤ 1 stored): reading a record whose children include a big unstored container finds its end with a SIMD scan on the UI thread, and counts of unstored containers > 64 KiB show `{…}` until expanded. Fine for typical records; a record holding a 100 MB+ nested array would stall a frame. Fix: do that scan in the prepare job, or store such containers in the index | 12 | Resolved (step 12: `children_if_ready` scans an unindexed child container for at most 64 KiB; a bigger one makes the read "not ready" (Loading row + prepare job), and `prepare` records the ends of such children in the checkpoint table so later reads skip them; test `big_unstored_children_wait_for_prepare`. Counts of unstored containers > 64 KiB still show `{…}` until expanded) |
 | I-010 | 07 | Low | Rare app test flakes: in ~50 `cargo test` runs, once `open_shows_progress_then_done_and_cancel_works` hit the 20 s `step_until` timeout (which wait wasn't captured) and once `settings_round_trip_through_the_window` didn't find "Cache indexes on disk" (under an artificial all-cores load). Not reproduced in 40 further loaded runs of `shell` + `tree`. Check again when CI runs tests | 12 | Open |

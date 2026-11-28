@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- macOS: "Open With → Braceray" and double-click open the file (files sent to a running Braceray open in a new tab). Windows: the `.exe` has the app icon and version details.
+- Release workflow: pushing a `vX.Y.Z` tag builds a Windows x64 zip, a macOS universal dmg (ad-hoc signed `.app`) and a Linux tar.gz, with SHA256 checksums, and publishes them as a GitHub Release.
 - App icon (`{ }` with a cyan scan beam) for the window, Dock and taskbar, with `.ico` / `.icns` files for the release builds.
 - About dialog (Help menu "?" → About Braceray): version, tagline, license, GitHub link, and a viewer for the full third-party license texts.
 - Cargo workspace with `braceray-core`, `braceray-app` (binary `braceray`) and `tools/fixtures` (`gen-fixtures`).
