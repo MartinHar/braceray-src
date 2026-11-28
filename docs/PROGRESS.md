@@ -13,8 +13,8 @@
 |---|---|
 | **Current step** | 12 — MVP hardening & release v0.1.0 |
 | **Status** | 🟦 In progress |
-| **Current sub-task** | 12d packaging (release workflow, `.app`, I-007) |
-| **Next action** | 12d: dry run of release.yml with a pre-release tag (Martin's OK), then 12e README / CHANGELOG 0.1.0 |
+| **Current sub-task** | 12d dry run / 12e release (everything else of 12a–12e is done) |
+| **Next action** | Push the local commits (Martin's OK); watch CI (first Windows run of `build.rs`); with Martin's OK tag `v0.1.0-rc.1` to dry-run release.yml; open item 12a frame-time re-check in the release build; then CHANGELOG `[0.1.0]` + release checklist issue + Martin tags `v0.1.0` |
 | **Last updated** | 2026-11-28 |
 | **Last session by** | Claude Code |
 | **Latest version** | — (no release yet) |
@@ -645,7 +645,7 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 - [ ] `CHANGELOG.md` has a `[0.1.0]` section.
 
 **Quality gates (last run)**
-- [x] fmt · [x] clippy (also x86_64 macOS / Windows core) · [x] tests (306 passed, 0 failed, 9 ignored) · [x] cargo deny · [x] benches (`--quick`: all within 10 % except `cache_store`, the known noisy file-write bench: 11 ms, reruns 9–50 ms; the guard isn't on its path). Run 2026-11-28 on M3 Pro, macOS; Linux build of the guard only checked by CI.
+- [x] fmt · [x] clippy (also x86_64 macOS / Windows core) · [x] tests (310 passed, 0 failed, 9 ignored) · [x] cargo deny · [x] benches (`--quick`: all within 10 % except `cache_store`, the known noisy file-write bench: 11 ms, reruns 9–50 ms; the guard isn't on its path). Run 2026-11-28 on M3 Pro, macOS; Linux build of the guard only checked by CI.
 
 **What was done**
 - 12a: `gen-fixtures bench-big` (`tools/fixtures/src/bench_big/`); first run on M3P recorded in PERF.md (all measured targets ✅).
@@ -664,6 +664,12 @@ Newest first. One entry per Claude Code session (keep each entry 3–6 lines).
 - Commits: abc1234, def5678
 - Next: …
 -->
+
+### 2026-11-28 (4) · Step 12
+- Did: 12c icon (tools/icon renders SVG → PNG / .ico / .icns, window icon) + About dialog with full third-party license texts (cargo about); 12d Info.plist + make-app.sh, Windows resources (build.rs/winresource), release.yml (macOS steps run locally: universal binary, dmg), I-007 macOS Open With via an Apple Event handler (checked with the bundled app); 12e README (screenshot, install, shortcuts, performance, privacy), version 0.1.0. Found and fixed a raw-view panic on a search jump to a non-ASCII match (I-019, Martin saw the crash dialog from a scripted run)
+- Tests: 310 passed, 0 failed, 9 ignored · fmt/clippy/deny clean
+- Commits: fb4c05f, 16f9b42, 4302e7d, 0469fb3 (+ this log); not pushed
+- Next: push with Martin's OK → CI (Windows build.rs) → `v0.1.0-rc.1` dry run with Martin's OK → frame-time re-check in the release build → `[0.1.0]` + release checklist → Martin tags `v0.1.0`
 
 ### 2026-11-28 (3) · Step 12
 - Did: 12b UI robustness through egui-mcp (Python stdio driver, opt-level 3 debug build, scratch HOME): all catalogue fixtures (36) give clear messages, no panics; close tab during index / search / copy; file modified during indexing. Truncation crashed the app with SIGBUS → SIGBUS guard in `mmap` (ADR 028; seqlock fix after the security review). Martin: "fix it now" for the step 12 backlog → I-018 early-error probe (5 GiB sparse 6.0 → 2.1 s), I-013 pane toggles, I-012/I-016 deep reveal / copy path on workers, I-009 capped scans of unindexed containers; I-017 investigated (cache write holds the index; `mi_collect` didn't help, not committed). A stray "Copied 2 B" notice appeared once in a scripted run and didn't reproduce
