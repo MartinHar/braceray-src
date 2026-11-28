@@ -1,38 +1,103 @@
 # Braceray
 
+<img src="crates/braceray-app/assets/icon/icon-128.png" alt="" width="96" align="right">
+
 **X-ray vision for giant JSON.**
 
 Braceray is a free, open-source (MIT), read-only desktop viewer for Windows and macOS that opens
 2 GB+ JSON files instantly and searches them at disk speed. Files are memory-mapped and never
 parsed into memory as a whole, so a 2 GB file does not need 20 GB of RAM.
 
-> Status: early development. Nothing is usable yet. See [docs/PROGRESS.md](docs/PROGRESS.md).
+![Braceray with a 2 GB file: tree, raw view, search results](docs/images/screenshot.png)
 
-## Planned features
+## Features
 
-**MVP (v0.1.0)**
-- Open JSON of any size: file dialog, drag & drop, recent files, `braceray <file>`
-- Parallel structural index with validation and exact error line/column
-- Index cache (on by default) so the second open is instant
-- Lazy tree view, syntax-highlighted raw view with on-the-fly pretty-printing
-- Fast plain-text search with an exact match count, a results list and F3 navigation
-- Breadcrumbs and copy path (JSONPath, jq, JavaScript), copy value or subtree
-- Dark, light and system themes
+- **Open JSON of any size**: file dialog, drag & drop, recent files, `braceray <file>`, and on
+  macOS "Open With" / double-click. The first rows show in well under a second, while the full
+  index builds in the background (with progress and Cancel).
+- **Validation with exact positions**: "Invalid JSON at line 48,133,774, column 1"; browse the
+  valid part anyway. Clear messages for empty, binary and UTF-16/32 files.
+- **Index cache**: the second open of a big file is instant.
+- **Tree view** of the whole document, virtualized (millions of rows scroll at 60 fps); huge
+  arrays are grouped `[0 … 999]`; keyboard navigation.
+- **Raw view** next to the tree, syntax-highlighted, pretty-printed on the fly for minified
+  files, synced with the tree both ways; Go to line, `line:col`, `@offset` or path.
+- **Search** at disk speed with an exact match count, a results list with JSON paths, F3 / Shift+F3,
+  match case and whole word.
+- **Breadcrumbs and copy**: path as JSONPath, jq, JavaScript or JSON Pointer; value raw,
+  formatted or minified (big values in the background, or export to a file).
+- Dark, light and system themes; hide the tree or the raw pane (Ctrl/Cmd+1 / 2).
 
-**v1 (v1.0.0)**: regex and keys-only/values-only search, JSONPath queries, bookmarks,
-NDJSON / JSON Lines, export to JSON and CSV.
-
-**v2 (v2.0.0)**: structural diff of two big JSON files.
-
-Out of scope: editing, cloud features, accounts, telemetry.
+Planned: regex and keys/values search, JSONPath queries, bookmarks, NDJSON (v1); diff of two big
+files (v2). Out of scope: editing, cloud features, accounts, telemetry.
 
 ## Install
 
-### macOS
-_Placeholder. A `.dmg` will be published on GitHub Releases from v0.1.0._
+Download the latest release from
+[GitHub Releases](https://github.com/MartinHar/braceray/releases). Braceray is a free project,
+so its builds are not code-signed; your system asks once before the first launch.
 
-### Windows
-_Placeholder. A portable `.zip` will be published on GitHub Releases from v0.1.0._
+### Windows 10 / 11 (x64)
+1. Download `Braceray-<version>-windows-x64.zip` and extract it.
+2. Run `Braceray.exe`. No installation is needed.
+3. If **SmartScreen** says "Windows protected your PC": click **More info**, then **Run anyway**.
+
+To open `.json` files by double-click: right-click a file → *Open with* → *Choose another app* →
+*Look for another app on this PC* → select `Braceray.exe`.
+
+### macOS 11+ (Apple Silicon and Intel)
+1. Download `Braceray-<version>-macos-universal.dmg`, open it and drag **Braceray** to
+   **Applications**.
+2. First launch: if macOS says it can't verify the developer, open *System Settings → Privacy &
+   Security*, scroll down and click **Open Anyway**. Or in Terminal:
+   `xattr -dr com.apple.quarantine /Applications/Braceray.app`
+3. Braceray then appears in Finder's *Open With* menu for `.json` files.
+
+### Linux (x64, unofficial)
+`Braceray-<version>-linux-x64.tar.gz` contains the `braceray` binary. It needs the usual
+GTK / X11 / Wayland libraries.
+
+Check a download against `SHA256SUMS.txt` from the same release:
+`shasum -a 256 <file>` (macOS / Linux) or `Get-FileHash <file>` (PowerShell).
+
+## Keyboard shortcuts
+
+`Mod` is Cmd on macOS and Ctrl on Windows / Linux. Press `?` in the app for the full list.
+
+| Keys | Action |
+|---|---|
+| `Mod+O` / `Mod+W` | Open file / close tab |
+| `Mod+F` | Search |
+| `F3` / `Shift+F3`, `Enter` / `Shift+Enter` in the search box | Next / previous match |
+| `Mod+Shift+F` | Show / hide the results panel |
+| `Mod+L` | Go to line, `line:col`, `@offset` or path (`$.items[3].id`) |
+| `Mod+Shift+C` | Copy the path of the selection |
+| `Mod+C` | Copy the selected value (tree) or text (raw view) |
+| `Mod+1` / `Mod+2` | Show / hide the tree / the raw pane |
+| `←` `→` `↑` `↓`, `Home` / `End`, `PageUp` / `PageDown`, `Enter`, `*` | Navigate, expand, collapse |
+| `Ctrl+Shift+D` | Frame-time overlay |
+
+## Performance
+
+Measured on an Apple M3 Pro (12 cores, 18 GB) with generated test files
+(`cargo run --release -p gen-fixtures -- bench-big`); details in [docs/PERF.md](docs/PERF.md).
+
+| Operation (2 GB file) | Target | Pretty `orders_2g` | Minified `orders_min_2g` |
+|---|---|---|---|
+| Open → first content | < 1 s | 6.6 ms | 7.9 ms |
+| Full index (warm / cold) | < 5 s / < 10 s | 1.08 s / 2.78 s | 1.74 s / 3.48 s |
+| Re-open with the index cache | < 1 s | 16 ms | 3.6 ms |
+| Plain search, exact count | < 1.5 s | 19 ms | 20 ms |
+| Case-insensitive search | < 3 s | 21–49 ms | 21–72 ms |
+| Index memory | ≤ 25 % of the file | 21.9 % | 4.2 % |
+| Scrolling tree / raw / results | 60 fps | frames < 16 ms | frames < 16 ms |
+
+## Privacy
+
+Braceray never sends your data anywhere: no telemetry, no accounts, no network access. Files are
+opened read-only and never modified. The index cache and settings stay on your machine (see
+*Where the app keeps its files*). If the app crashes, it writes a local log and offers to open
+a prefilled GitHub issue in your browser; nothing is sent automatically.
 
 ## Build from source
 
@@ -45,6 +110,10 @@ cargo run -p braceray-app            # debug build
 cargo build --release -p braceray-app # optimized binary at target/release/braceray
 cargo test --workspace
 ```
+
+Release packaging (`.app` / `.dmg`, Windows zip) is in `.github/workflows/release.yml` and
+`packaging/`. The icon is rendered from `crates/braceray-app/assets/icon/icon.svg` with
+`cargo run -p braceray-icon`.
 
 ## Development
 
@@ -76,4 +145,6 @@ Its "Expand everything (no limit)" button is for frame-time tests on big files.
 
 ## License
 
-MIT. See [LICENSE](LICENSE). Third-party licenses are listed in `THIRD_PARTY_LICENSES.md`.
+MIT © 2026 Martin Harutyunyan. See [LICENSE](LICENSE). The licenses of the bundled open-source
+crates and fonts are in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) (also in the app:
+*? → About Braceray → Third-party licenses*).

@@ -632,8 +632,8 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
   - [x] `.github/workflows/release.yml` on tag `v*`: version check (tag = workspace version), Windows x64 zip (+ README.txt), macOS universal `.app` (lipo, ad-hoc codesign) in a dmg, Linux tar.gz, SHA256SUMS, `gh release create` with the changelog section (pre-release for `-rc` tags). macOS steps run locally: universal binary (minos 11.0), dmg 11.4 MB
   - [ ] Dry run of the workflow (e.g. a pre-release tag, with Martin's OK) before `v0.1.0`
 - 12e docs & release
-  - [ ] README: screenshot/GIF, features, Install (SmartScreen / Gatekeeper steps), build from source, shortcuts, performance table, privacy, license
-  - [ ] `CHANGELOG.md` `[0.1.0]`, version 0.1.0 in the workspace, release checklist (testing-strategy.md) in a release issue
+  - [x] README: screenshot/GIF, features, Install (SmartScreen / Gatekeeper steps), build from source, shortcuts, performance table, privacy, license (screenshot of `orders_2g` with a search, taken with egui-mcp; `docs/images/screenshot.png`)
+  - [ ] `CHANGELOG.md` `[0.1.0]`, version 0.1.0 in the workspace, release checklist (testing-strategy.md) in a release issue (version 0.1.0 set; the `[Unreleased]` section becomes `[0.1.0]` with the tag date)
   - [ ] Martin: tag `v0.1.0`, try the downloads on clean Windows + Apple Silicon
 
 **Acceptance criteria** (copied from the step file)

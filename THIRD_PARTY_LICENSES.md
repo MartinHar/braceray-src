@@ -4948,8 +4948,8 @@ SOFTWARE.
 ## MIT License
 
 Used by:
-- braceray-app 0.0.0
-- braceray-core 0.0.0
+- braceray-app 0.1.0
+- braceray-core 0.1.0
 - accesskit 0.25.2
 - accesskit_atspi_common 0.21.1
 - accesskit_consumer 0.39.2
