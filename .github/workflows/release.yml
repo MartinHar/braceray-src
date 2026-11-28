@@ -6,8 +6,9 @@ on:
   push:
     tags: ["v*"]
 
+# Build jobs only read; the publish job alone gets a write token.
 permissions:
-  contents: write
+  contents: read
 
 env:
   CARGO_TERM_COLOR: always
@@ -40,7 +41,9 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable branch, pinned
+        with:
+          toolchain: stable
       - name: Build
         run: cargo build --release --locked -p braceray-app --target x86_64-pc-windows-msvc
       - name: Package
@@ -63,8 +66,9 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable branch, pinned
         with:
+          toolchain: stable
           targets: aarch64-apple-darwin, x86_64-apple-darwin
       - name: Build (Apple Silicon + Intel)
         env:
@@ -98,7 +102,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable branch, pinned
+        with:
+          toolchain: stable
       - name: Install Linux dependencies
         run: |
           sudo apt-get update
@@ -123,6 +129,8 @@ jobs:
     name: GitHub Release
     needs: [version, windows, macos, linux]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
