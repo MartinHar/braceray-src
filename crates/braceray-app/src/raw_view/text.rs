@@ -151,14 +151,20 @@ fn byte_of_char(src: &[u8], k: usize) -> usize {
     src.len()
 }
 
-/// Character index (lossy decoding) of byte `b` in `src`.
+/// Character index (lossy decoding) of byte `b` in `src`. A `b` inside a multi-byte
+/// character gives that character's index (a match end `at + 1` inside `Е` must not
+/// panic).
 fn char_of_byte(src: &[u8], b: usize) -> usize {
     let mut chars = 0;
     let mut bytes = 0;
     for chunk in src.utf8_chunks() {
         let valid = chunk.valid();
         if b < bytes + valid.len() {
-            return chars + valid[..b - bytes].chars().count();
+            let mut off = b - bytes;
+            while !valid.is_char_boundary(off) {
+                off -= 1;
+            }
+            return chars + valid[..off].chars().count();
         }
         chars += valid.chars().count();
         bytes += valid.len();
@@ -189,5 +195,22 @@ mod tests {
         for (b, c) in [(0, 0), (1, 1), (3, 2), (4, 3), (5, 4)] {
             assert_eq!(char_of_byte(src, b), c, "byte {b}");
         }
+    }
+
+    /// Offsets inside a multi-byte character map to that character instead of panicking
+    /// (crash found by a scripted F3 through `Ереван` matches: `at + 1` inside `Е`).
+    #[test]
+    fn char_of_byte_inside_a_character() {
+        let src = "\"Армения, Ереван 東京 😀\"".as_bytes();
+        let mut src = src.to_vec();
+        src.push(0xFF);
+        for b in 0..=src.len() {
+            let c = char_of_byte(&src, b);
+            assert!(c <= String::from_utf8_lossy(&src).chars().count());
+        }
+        // "Е" of "Ереван" starts at byte 19 ("\"" + 7 Cyrillic × 2 + ", ").
+        let e = "\"Армения, ".len();
+        assert_eq!(char_of_byte(&src, e), 10);
+        assert_eq!(char_of_byte(&src, e + 1), 10);
     }
 }
