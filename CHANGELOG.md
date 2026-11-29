@@ -75,6 +75,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The "Indexed 2.15 GB in 3.2 s · N nodes" summary moved from the content area (now the tree) to the hover text of the status bar's index part.
 
 ### Fixed
+- Settings: the "JSON Pointer" path format button wrapped under the next row and was hidden; the four formats now sit on one line.
 - The raw view no longer crashes when a search jump scrolls it sideways to a match that starts with a non-ASCII letter (e.g. "Ереван"): a byte offset inside a multi-byte character now maps to that character.
 - macOS / Linux: when another program truncates a file while Braceray has it open (even mid-index), the app no longer quits with a bus error (SIGBUS). The missing part reads as zeros, indexing stops at "Invalid JSON … found byte 0x00", and the "File changed on disk. Reload?" banner appears; Reload opens the shortened file.
 - "Copy all paths" creates its temp file with `create_new` (O_EXCL), so an existing file or a symlink planted in a shared temp dir is never overwritten, and on Unix with mode 0600 so other users can't read it.

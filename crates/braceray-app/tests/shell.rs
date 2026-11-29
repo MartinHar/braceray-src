@@ -10,6 +10,7 @@ use braceray_app::settings::{Settings, SettingsStore, ThemeChoice};
 use braceray_app::tab::TabState;
 use braceray_app::ui::body::PREVIEW_LABEL;
 use braceray_app::{AppConfig, BracerayApp, DROP_HINT};
+use braceray_core::path::PathFormat;
 use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
@@ -262,6 +263,17 @@ fn settings_round_trip_through_the_window() {
     let mut h = harness(BracerayApp::new(env.config()));
     h.get_by_label("Settings").click();
     h.run();
+    // Every path format button is visible: none overlaps the row below (it once
+    // wrapped under the next row).
+    let below = h.get_by_label("JavaScript root name").rect();
+    for f in PathFormat::ALL {
+        let r = h.get_by_label(f.label()).rect();
+        assert!(
+            r.bottom() <= below.top(),
+            "{} overlaps the row below",
+            f.label()
+        );
+    }
     h.get_by_label("Cache indexes on disk").click();
     h.run_steps(2);
     assert!(!h.state().settings.index_cache_enabled);

@@ -121,7 +121,9 @@ pub fn show(
             section(ui, "Copy");
             egui::Grid::new("copy_grid").num_columns(2).show(ui, |ui| {
                 ui.label("Path format");
-                ui.horizontal_wrapped(|ui| {
+                // One line: a wrapped second line would overlap the next grid row
+                // (the grid sizes its rows from the previous frame).
+                ui.horizontal(|ui| {
                     for f in PathFormat::ALL {
                         ui.selectable_value(&mut settings.path_format, f, f.label());
                     }

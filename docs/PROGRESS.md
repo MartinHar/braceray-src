@@ -665,6 +665,11 @@ Newest first. One entry per Claude Code session (keep each entry 3–6 lines).
 - Next: …
 -->
 
+### 2026-11-29 (4) · Step 12 rc check
+- Martin tried `v0.1.0-rc.1` on the Mac: "all fine", one UI fix: Settings → Path format's "JSON Pointer" wrapped under the next grid row and was hidden → buttons on one line; `settings_round_trip_through_the_window` checks no format button overlaps the row below (failed before the fix)
+- Tests: 313 passed, 0 failed, 9 ignored · fmt / clippy / deny clean
+- Next: Martin's OK to push → CHANGELOG `[0.1.0]` + release checklist issue → Martin tags `v0.1.0`
+
 ### 2026-11-29 (3) · Step 10 follow-up
 - Martin picked the full-path tooltip only. The others (I-015, tree markers past the 5 M cap) wait for the Windows phase on the UTM VM. Previews were already cut on character boundaries
 - Did: results panel shows a clipped path in full in a tooltip over the path column (`tooltip_path`; > 4 KiB → first and last 2 KiB + length, so deep paths don't slow frames); unit tests + kittest `tests/results_tooltip.rs`. Not checked through egui-mcp (not on PATH this session)
