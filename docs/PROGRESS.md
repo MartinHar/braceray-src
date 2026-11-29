@@ -13,12 +13,12 @@
 |---|---|
 | **Current step** | 12 — MVP hardening & release v0.1.0 |
 | **Status** | 🟦 In progress |
-| **Current sub-task** | 12d dry run / 12e release (everything else of 12a–12e is done) |
-| **Next action** | Push the local commits (Martin's OK); watch CI (first Windows run of `build.rs`); with Martin's OK tag `v0.1.0-rc.1` to dry-run release.yml; then CHANGELOG `[0.1.0]` + release checklist issue + Martin tags `v0.1.0` |
+| **Current sub-task** | 12e release: Martin tries the rc downloads; then `[0.1.0]` + checklist + tag |
+| **Next action** | Martin: try `v0.1.0-rc.1` downloads on a clean Windows PC and the Mac (README install steps). Then: CHANGELOG `[0.1.0]`, release checklist in an issue, Martin tags `v0.1.0`; delete the rc pre-release if wanted |
 | **Last updated** | 2026-11-28 |
 | **Last session by** | Claude Code |
 | **Latest version** | — (no release yet) |
-| **CI on `main`** | Run 46114991172 (commit 6530f2d): Windows ✅ macOS ✅ Linux ✅ fixtures + benches ✅ deny ✅ — tests run in CI again |
+| **CI on `main`** | Run 46228334674 (commit 507b751): Windows ✅ macOS ✅ Linux ✅ fixtures + benches ✅ deny ✅ |
 
 ## Blockers / questions for Martin
 - [x] 2026-11-25 · Step 01 · GitHub repo `MartinHar/braceray` doesn't exist yet · Resolved: Martin approved a public repo; asked that CI not run tests until near the end
@@ -630,7 +630,7 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
   - [x] `packaging/macos/Info.plist` (bundle id, `public.json` viewer, LSMinimumSystemVersion 11.0); Windows icon + version info via `winresource` in `build.rs` (`build.rs` only runs on a Windows host: first real check in the release dry run). `packaging/macos/make-app.sh` assembles + ad-hoc signs the `.app`
   - [x] I-007 macOS "Open With": `open_requests` (Apple Event handler installed on WillFinishLaunching, ADR 030); checked with the bundled release app: a file at launch and a second file sent to the running app both open
   - [x] `.github/workflows/release.yml` on tag `v*`: version check (tag = workspace version), Windows x64 zip (+ README.txt), macOS universal `.app` (lipo, ad-hoc codesign) in a dmg, Linux tar.gz, SHA256SUMS, `gh release create` with the changelog section (pre-release for `-rc` tags). macOS steps run locally: universal binary (minos 11.0), dmg 11.4 MB
-  - [ ] Dry run of the workflow (e.g. a pre-release tag, with Martin's OK) before `v0.1.0`
+  - [x] Dry run of the workflow (e.g. a pre-release tag, with Martin's OK) before `v0.1.0` (2026-11-29: `v0.1.0-rc.1`, run 46228936117 green; pre-release with Windows zip 6.0 MB, macOS dmg 11.4 MB, Linux tar.gz 7.8 MB, SHA256SUMS verified; dmg: universal, ad-hoc signature valid, app starts and opens a file)
 - 12e docs & release
   - [x] README: screenshot/GIF, features, Install (SmartScreen / Gatekeeper steps), build from source, shortcuts, performance table, privacy, license (screenshot of `orders_2g` with a search, taken with egui-mcp; `docs/images/screenshot.png`)
   - [ ] `CHANGELOG.md` `[0.1.0]`, version 0.1.0 in the workspace, release checklist (testing-strategy.md) in a release issue (version 0.1.0 set; the `[Unreleased]` section becomes `[0.1.0]` with the tag date)
@@ -669,7 +669,8 @@ Newest first. One entry per Claude Code session (keep each entry 3–6 lines).
 - Did: 12a frame-time re-check in a release build (with debug assertions for egui-mcp): tree / raw / results p99 ≤ 13.8 ms ✅ (PERF.md). Result previews now come from the info worker. Lesson: a stale app instance held the inspection port, so the first measurements of the day went to it; check the launch log for "listening on" before trusting numbers
 - Tests: 310 passed, 0 failed, 9 ignored · fmt/clippy/deny clean
 - Commits: see git log (`perf: result previews on the worker …`); 8 commits not pushed
-- Next: Martin's OK to push → CI (first Windows run of build.rs) → `v0.1.0-rc.1` dry run (Martin's OK) → `[0.1.0]` + release checklist → Martin tags `v0.1.0`
+- Then (Martin's OK): pushed; CI showed three UI-test races on the slower runners (search `wait_jump` before the queued key, Cancel clicked on a button the preview replaced = I-010, settings read before the saver thread wrote them) → fixed, CI green on 3 OSes (run 46228334674). Lesson: stress the UI tests locally under CPU load and push in batches. Tagged `v0.1.0-rc.1`: release workflow green, downloads verified
+- Next: Martin tries the rc downloads → `[0.1.0]` + release checklist → Martin tags `v0.1.0`
 
 ### 2026-11-28 (4) · Step 12
 - Did: 12c icon (tools/icon renders SVG → PNG / .ico / .icns, window icon) + About dialog with full third-party license texts (cargo about); 12d Info.plist + make-app.sh, Windows resources (build.rs/winresource), release.yml (macOS steps run locally: universal binary, dmg), I-007 macOS Open With via an Apple Event handler (checked with the bundled app); 12e README (screenshot, install, shortcuts, performance, privacy), version 0.1.0. Found and fixed a raw-view panic on a search jump to a non-ASCII match (I-019, Martin saw the crash dialog from a scripted run)
