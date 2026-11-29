@@ -173,6 +173,11 @@ fn no_overlaps_at_any_size_or_theme() {
             h.run_steps(5);
             let screen = Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(size.0, size.1));
             let (found, checked) = problems(&h.root(), screen);
+            // The typed text keeps room next to the toggles and the count.
+            let field = h.get_by_label(braceray_app::ui::search::FIELD).rect();
+            if field.width() < 80.0 {
+                failures.push(format!("{size:?}: search text only {} wide", field.width()));
+            }
             assert!(checked > 40, "{size:?}: only {checked} widgets seen");
             for p in found {
                 failures.push(format!("{size:?} dark={dark}: {p}"));

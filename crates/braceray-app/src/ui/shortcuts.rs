@@ -5,7 +5,7 @@ use eframe::egui::{self, RichText};
 /// Every shortcut, as (keys with `Mod` for Ctrl/Cmd, action, available yet).
 pub const SHORTCUTS: &[(&str, &str, bool)] = &[
     ("Mod+O", "Open file", true),
-    ("Mod+W", "Close tab", true),
+    ("Mod+W", "Close the file", true),
     ("?", "Keyboard shortcuts", true),
     ("Mod+F", "Search (focus the search box)", true),
     (
@@ -18,13 +18,15 @@ pub const SHORTCUTS: &[(&str, &str, bool)] = &[
         "Next / previous match (in the search box)",
         true,
     ),
+    ("Down (empty search box)", "Recent searches", true),
     (
         "Esc (search box)",
         "Clear the search; again: close it",
         true,
     ),
     ("Mod+Shift+F", "Show / hide the results panel", true),
-    ("Mod+1 / Mod+2", "Show / hide the tree / the raw pane", true),
+    ("Mod+1 / 2 / 3", "Tree · Split · Raw", true),
+    ("Mod+0", "Show / hide the sidebar", true),
     (
         "↑ / ↓, Enter (results)",
         "Move in the results list / jump to the result",

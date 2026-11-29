@@ -18,7 +18,7 @@ pub const HEIGHT: f32 = 52.0;
 /// Accessible name of the sidebar toggle.
 pub const SIDEBAR: &str = "Sidebar";
 /// Widest the search field gets.
-const SEARCH_MAX: f32 = 300.0;
+const SEARCH_MAX: f32 = 360.0;
 /// Narrowest the search field gets.
 const SEARCH_MIN: f32 = 170.0;
 

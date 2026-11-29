@@ -26,7 +26,8 @@ parsed into memory as a whole, so a 2 GB file does not need 20 GB of RAM.
   match case and whole word.
 - **Breadcrumbs and copy**: path as JSONPath, jq, JavaScript or JSON Pointer; value raw,
   formatted or minified (big values in the background, or export to a file).
-- Dark, light and system themes; hide the tree or the raw pane (Ctrl/Cmd+1 / 2).
+- A calm native look: sidebar with open and recent files, Tree · Split · Raw (Ctrl/Cmd+1 / 2 / 3),
+  dark, light and system themes, six accent colours.
 
 Planned: regex and keys/values search, JSONPath queries, bookmarks, NDJSON (v1); diff of two big
 files (v2). Out of scope: editing, cloud features, accounts, telemetry.
@@ -66,14 +67,16 @@ Check a download against `SHA256SUMS.txt` from the same release:
 
 | Keys | Action |
 |---|---|
-| `Mod+O` / `Mod+W` | Open file / close tab |
+| `Mod+O` / `Mod+W` | Open file / close the file |
 | `Mod+F` | Search |
 | `F3` / `Shift+F3`, `Enter` / `Shift+Enter` in the search box | Next / previous match |
 | `Mod+Shift+F` | Show / hide the results panel |
 | `Mod+L` | Go to line, `line:col`, `@offset` or path (`$.items[3].id`) |
 | `Mod+Shift+C` | Copy the path of the selection |
 | `Mod+C` | Copy the selected value (tree) or text (raw view) |
-| `Mod+1` / `Mod+2` | Show / hide the tree / the raw pane |
+| `Mod+1` / `Mod+2` / `Mod+3` | Tree · Split · Raw |
+| `Mod+0` | Show / hide the sidebar |
+| `↓` in the empty search box | Recent searches |
 | `←` `→` `↑` `↓`, `Home` / `End`, `PageUp` / `PageDown`, `Enter`, `*` | Navigate, expand, collapse |
 | `Ctrl+Shift+D` | Frame-time overlay |
 

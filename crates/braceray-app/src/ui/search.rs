@@ -197,7 +197,21 @@ pub fn show(
         ui.add(egui::Spinner::new().size(12.0));
     }
     let full = search.map(TabSearch::count_text).unwrap_or_default();
-    let short = search.map(TabSearch::short_count_text).unwrap_or_default();
+    let mut short = search.map(TabSearch::short_count_text).unwrap_or_default();
+    // The text keeps at least 64 pt: past that, the count drops its "/ total" (the
+    // tooltip and the results header still have it).
+    let fixed = 3.0 * 26.0 + 26.0 + 16.0; // toggles, magnifier, gaps
+    let count_w = ui
+        .painter()
+        .layout_no_wrap(short.clone(), egui::FontId::proportional(12.0), t.muted)
+        .size()
+        .x
+        + 8.0;
+    if ui.available_width() - fixed - count_w < 64.0
+        && let Some((current, _)) = short.split_once(" / ")
+    {
+        short = current.to_owned();
+    }
     if !short.is_empty() {
         ui.add_space(4.0);
         let color = if error { t.error } else { t.muted };

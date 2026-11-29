@@ -13,8 +13,8 @@
 |---|---|
 | **Current step** | 12b — UI redesign: Native look |
 | **Status** | 🟦 In progress (started 2026-11-29) |
-| **Current sub-task** | 12b-5 tests and docs |
-| **Next action** | 12b-5: kittests (sidebar, accent / inspector / sidebar persistence), frame p99 in the release build, README screenshot + shortcuts, Martin's visual check on macOS (traffic lights) and Windows (UTM). Before a risky push: `scripts/ci-local.sh` |
+| **Current sub-task** | 12b-5: waiting for Martin's visual checks |
+| **Next action** | Martin: look at the app on macOS (traffic lights, overall look vs `docs/design/ui-directions.html`) and on Windows (UTM). Then tick the screenshot + glyph criteria and close 12b; then step 13. Before pushing: `scripts/ci-local.sh mac` |
 | **Last updated** | 2026-11-29 |
 | **Last session by** | Claude Code |
 | **Latest version** | [v0.1.0](https://github.com/MartinHar/braceray/releases/tag/v0.1.0) (2026-11-29) |
@@ -683,22 +683,27 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
   - [x] macOS: full-size content view, transparent title bar, traffic lights in the sidebar's top 52 px (drag area, double-click zooms), Finder-style selected item (traffic-light position not seen yet: no screen-recording permission for Claude; Martin to look)
   - [x] Windows / Linux: system title bar, Fluent-style selected item (fill + 3 px bar) (code path only; UTM check pending)
 - 12b-5 tests and docs
-  - [ ] kittest: overlap walker (900 × 560, 1280 × 800, 1920 × 1080, both themes); sidebar; segmented control + shortcuts; search toggles; inspector resize persists; path bar; accent persists; existing kittests updated
-  - [ ] Frame p99 < 16 ms on `orders_2g.json` (release build, overlay)
+  - [x] kittest: overlap walker (900 × 560, 1280 × 800, 1920 × 1080, both themes); sidebar; segmented control + shortcuts; search toggles; inspector resize persists; path bar; accent persists; existing kittests updated
+  - [x] Frame p99 < 16 ms on `orders_2g.json` (release build, overlay)
   - [ ] Manual screenshots macOS (+ Windows in UTM) vs the reference page; README screenshot, shortcuts table, THIRD_PARTY_LICENSES.md (fonts, icons), CHANGELOG, ADR entries
 
 **Acceptance criteria** (copied from the step file)
 - [ ] The app matches the reference design's *Chosen: Native* section in light and dark on macOS and Windows (side-by-side screenshots in the PR / PROGRESS).
 - [x] No widget overlaps another at any window size down to the minimum (900 × 560): kittest walks the accesskit tree at 900 × 560, 1280 × 800 and 1920 × 1080 and asserts that the rects of sibling interactive widgets don't intersect and every label is fully inside its parent. (`tests/layout.rs`, both themes, every panel on screen. egui wraps widgets in bounds-less containers, so "siblings" = widgets under the same window / dialog / menu; labels checked against interactive widgets and the window; a planted overlap is caught by `the_walker_finds_an_overlap`. It found the Source header overlapping Pretty | Original at 900 px, fixed)
 - [x] All six accents × light / dark: text on the accent and every text token on its background ≥ 4.5:1 (unit test computes WCAG contrast from the token table). (`theme::palette` tests: every text/background pair the UI draws, both platforms; the reference `faint` / punctuation greys and light strings / numbers are a shade darker or lighter to pass, matched text is drawn in `text` on the highlight, ADR 033)
-- [ ] Accent and pane mode (Tree / Split / Raw), sidebar width and visibility, results height are saved in the settings and restored.
-- [ ] Every existing feature is reachable as before: open (button, dialog, drag & drop, recent, Open With), close, switch file, search + toggles + history, results, breadcrumbs + siblings, copy path / value, Go to, settings, About, shortcuts dialog; all existing kittests pass (labels updated where the UI text changed).
-- [ ] Performance unchanged: tree / raw / results frame p99 < 16 ms on `orders_2g.json` in the release build (debug overlay); no new work on the UI thread proportional to file size.
-- [ ] No missing glyphs in either theme on macOS and Windows (missing-glyph policy panics in tests, as today).
-- [ ] README screenshot, shortcuts table (Ctrl/Cmd+1/2/3, Ctrl/Cmd+0) and THIRD_PARTY_LICENSES.md (fonts, icon set) updated.
+- [x] Accent and pane mode (Tree / Split / Raw), sidebar width and visibility, results height are saved in the settings and restored. (`tests/native.rs`, `tests/panes.rs`)
+- [x] Every existing feature is reachable as before: open (button, dialog, drag & drop, recent, Open With), close, switch file, search + toggles + history, results, breadcrumbs + siblings, copy path / value, Go to, settings, About, shortcuts dialog; all existing kittests pass (labels updated where the UI text changed). (open: sidebar + / empty-state button / Ctrl+O; history: magnifier or ↓; Help menu in the sidebar footer; all kittests pass, a few updated for new labels and geometry)
+- [x] Performance unchanged: tree / raw / results frame p99 < 16 ms on `orders_2g.json` in the release build (debug overlay); no new work on the UI thread proportional to file size. (p99 1.64 / 0.47 / 0.87 / 0.67 ms, PERF.md; the new chrome draws only what's on screen; the system font is read on a worker)
+- [ ] No missing glyphs in either theme on macOS and Windows (missing-glyph policy panics in tests, as today). (macOS ✅: `tests/layout.rs` runs with the panic policy in both themes, and the app shows no tofu; icons are painted, not glyphs. Windows: UTM check pending)
+- [x] README screenshot, shortcuts table (Ctrl/Cmd+1/2/3, Ctrl/Cmd+0) and THIRD_PARTY_LICENSES.md (fonts, icon set) updated. (icons are Braceray's own painter code, noted in the licenses file; no icon set to license)
 
 **Quality gates (last run)**
-- [ ] fmt · [ ] clippy · [ ] tests · [ ] cargo deny
+- [x] fmt · [x] clippy · [x] tests (331 passed, 0 failed, 9 ignored) · [x] cargo deny — 2026-11-29, M3 Pro, macOS
+
+**Known limitations / still open**
+- macOS traffic lights: not seen by Claude (no screen-recording permission); Martin to check their position against the sidebar strip.
+- Windows (UTM): system title bar, Segoe UI loading, Fluent selection, glyphs and screenshots not checked yet.
+- Side-by-side screenshots vs the reference page: macOS light / dark taken during the step (scratch); the PR / PROGRESS set waits for the Windows run.
 
 ---
 
@@ -712,6 +717,12 @@ Newest first. One entry per Claude Code session (keep each entry 3–6 lines).
 - Commits: abc1234, def5678
 - Next: …
 -->
+
+### 2026-11-29 (10) · Step 12b Native UI
+- Did: 12b-1 tokens / accents / fonts (contrast-adjusted, ADR 033), 12b-2 shell (sidebar, toolbar, in-field search, pane headers, inspector, path bar), 12b-3 content + states, 12b-4 macOS full-size content view, 12b-5 overlap walker + native kittests, release frame times, README screenshot / shortcuts (ADR 034)
+- Tests: 331 passed, 0 failed, 9 ignored; clippy, fmt, deny clean. Frame p99 ≤ 1.7 ms on orders_2g (release)
+- Commits: 7026fb6, 21239db, 6093032, 5c0e176, + 12b-5 commit (not pushed)
+- Next: Martin's visual check on macOS (traffic lights) and Windows (UTM); then close 12b and push
 
 ### 2026-11-29 (9) · UI direction
 - Martin wanted a better-looking UI → five directions mocked up in `docs/design/ui-directions.html` (light + dark each, egui-feasible). Martin picked **Native**, checked it for Windows (system title bar kept) and chose **Cyan** as the default of six accents (picker on the page)
