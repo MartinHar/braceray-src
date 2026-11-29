@@ -14,8 +14,8 @@
 | **Current step** | 12 — MVP hardening & release v0.1.0 |
 | **Status** | 🟦 In progress |
 | **Current sub-task** | 12e release: Martin tries the rc downloads; then `[0.1.0]` + checklist + tag |
-| **Next action** | Martin: try `v0.1.0-rc.1` downloads on a clean Windows PC and the Mac (README install steps). Then: CHANGELOG `[0.1.0]`, release checklist in an issue, Martin tags `v0.1.0`; delete the rc pre-release if wanted |
-| **Last updated** | 2026-11-28 |
+| **Next action** | (Martin, new session) Step 10 follow-ups first, then finish step 12. Step 10's only open criterion is I-015 (shortcuts on real Windows), which waits for the Windows phase (Martin's UTM VM, at the end); its other limitations (tree markers beyond the 5 M cap, byte-cut previews, clipped long paths / no full-path tooltip) can be done now; ask Martin which. Step 12: Martin tries the `v0.1.0-rc.1` downloads → CHANGELOG `[0.1.0]` + release checklist issue → Martin tags `v0.1.0`. Before a risky push: `scripts/ci-local.sh` (not every time; easy on the Mac's CPU) |
+| **Last updated** | 2026-11-29 |
 | **Last session by** | Claude Code |
 | **Latest version** | — (no release yet) |
 | **CI on `main`** | Run 46228334674 (commit 507b751): Windows ✅ macOS ✅ Linux ✅ fixtures + benches ✅ deny ✅ |
@@ -664,6 +664,12 @@ Newest first. One entry per Claude Code session (keep each entry 3–6 lines).
 - Commits: abc1234, def5678
 - Next: …
 -->
+
+### 2026-11-29 (2) · Tooling
+- Did: `scripts/ci-local.sh` runs CI's checks on the Mac (Martin: don't use CI as a test loop): `mac` (fmt, clippy, alloc-stats, tests, deny, release build), `linux` (same in Docker, `scripts/ci-linux.Dockerfile`), opt-in `stress` (UI tests 3x under load) and `bench`. Easy on the Mac (Martin's request): half the cores, nice 10, Docker `--cpus` half; run only when really needed. Windows can't be checked on macOS without Microsoft's SDK (cargo-xwin) → Windows testing is the last phase on Martin's UTM VM
+- Found: Docker's 8 GB VM killed `ld` linking tests in parallel → no debug info in the Docker builds
+- Tests: mac and linux stages green (Linux in Docker: 310 passed, 0 failed, 9 ignored; release build OK)
+- Next: step 10 follow-ups, then step 12 release (see Current status)
 
 ### 2026-11-29 · Step 12
 - Did: 12a frame-time re-check in a release build (with debug assertions for egui-mcp): tree / raw / results p99 ≤ 13.8 ms ✅ (PERF.md). Result previews now come from the info worker. Lesson: a stale app instance held the inspection port, so the first measurements of the day went to it; check the launch log for "listening on" before trusting numbers
