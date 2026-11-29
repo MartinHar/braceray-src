@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - New look, part 1: the system UI font (SF Pro on macOS, Segoe UI on Windows, Inter elsewhere), JetBrains Mono for JSON, calmer colours with readable contrast for all text.
 - View: Tree · Split · Raw (Ctrl/Cmd+1 / 2 / 3) replaces the separate Tree and Raw toggles.
+- New look, part 2: a sidebar with the open and recent files replaces the tab strip (Ctrl/Cmd+0 hides it); one toolbar with the file name, Tree · Split · Raw and the search field (match case, whole word, count and ↑ ↓ inside the field; ↓ in an empty field shows recent searches); pane headers; the results panel as an inspector with columns; a path bar at the bottom with the breadcrumb, copy path, line / column, index info and memory. Sidebar width and results height are remembered.
 - Searches with more than 5,000,000 matches (Settings → Max stored results): tree rows past the last stored match now get their match marker too. It is found in the background for the rows on screen and appears a moment later.
 
 ## [0.1.0] - 2026-11-29

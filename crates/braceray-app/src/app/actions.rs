@@ -110,6 +110,10 @@ impl BracerayApp {
             Action::FocusSearch => self.search.focus = true,
             Action::ToggleResults => self.search.results_open = !self.search.results_open,
             Action::SetPaneMode(mode) => self.set_pane_mode(mode),
+            Action::ToggleSidebar => {
+                self.settings.sidebar_visible = !self.settings.sidebar_visible;
+                self.store.save(&self.settings);
+            }
             Action::CloseSearch => {
                 self.search.results_open = false;
                 if let Some(t) = self.tabs.get_mut(self.active) {

@@ -39,6 +39,9 @@ impl BracerayApp {
             if i.consume_shortcut(&KeyboardShortcut::new(cmd_shift, Key::F)) {
                 actions.push(Action::ToggleResults);
             }
+            if i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::Num0)) {
+                actions.push(Action::ToggleSidebar);
+            }
             for mode in crate::ui::PaneMode::ALL {
                 let key = crate::ui::pane_key(mode);
                 if i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, key)) {

@@ -331,6 +331,31 @@ impl TabSearch {
         }
     }
 
+    /// The count for the search field: "33 / 18,442", "18,442", "1,204…", "No matches",
+    /// "Error" (the full text is [`count_text`](Self::count_text)); empty without a query.
+    pub fn short_count_text(&self) -> String {
+        if self.error.is_some() {
+            return "Error".to_owned();
+        }
+        let Some(h) = &self.handle else {
+            return String::new();
+        };
+        let n = format::group_digits(h.count());
+        if !h.is_done() {
+            return format!("{n}…");
+        }
+        match (h.count(), self.current) {
+            (0, _) => "No matches".to_owned(),
+            (_, Some(Current { index: Some(i), .. })) => {
+                format!("{} / {n}", format::group_digits(i as u64 + 1))
+            }
+            (_, Some(Current { index: None, .. })) => {
+                format!("> {} / {n}", format::group_digits(h.stored() as u64))
+            }
+            _ => n,
+        }
+    }
+
     /// Shows `text` for [`TOAST`].
     pub fn toast(&mut self, text: &str) {
         self.toast = Some((text.to_owned(), Instant::now() + TOAST));

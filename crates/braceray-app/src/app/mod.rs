@@ -16,6 +16,7 @@ use crate::theme;
 mod actions;
 mod copy;
 mod input;
+mod layout;
 mod stats;
 use crate::ui::debug_overlay::{self, FrameStats};
 use crate::ui::goto::GoToDialog;
@@ -90,6 +91,9 @@ pub struct BracerayApp {
     /// Load the OS UI font (the real app; tests keep the bundled fonts).
     system_font: bool,
     font_job: Option<Receiver<Option<theme::fonts::SystemFont>>>,
+    /// Space at the top of the sidebar for the macOS traffic lights (full-size content
+    /// view, see `use_native_titlebar`).
+    top_inset: f32,
     focused: bool,
     /// Frame times for the debug overlay.
     pub frame_stats: FrameStats,
@@ -145,6 +149,7 @@ impl BracerayApp {
             accent_applied: None,
             system_font: false,
             font_job: None,
+            top_inset: 0.0,
             focused: true,
             frame_stats: FrameStats::default(),
             cpu_usage: None,
@@ -218,73 +223,11 @@ impl BracerayApp {
         let repaint = self.repaint();
         let mut actions = Vec::new();
 
-        egui::Panel::top("toolbar")
-            .frame(
-                egui::Frame::side_top_panel(ui.style()).inner_margin(egui::Margin::symmetric(8, 6)),
-            )
-            .show(ui, |ui| {
-                ui::toolbar::show(
-                    ui,
-                    &self.tabs,
-                    self.active,
-                    self.settings.pane_mode,
-                    &mut actions,
-                )
-            });
-        if !self.tabs.is_empty() {
-            let active = self.active;
-            egui::Panel::top("search_bar")
-                .frame(
-                    egui::Frame::side_top_panel(ui.style())
-                        .inner_margin(egui::Margin::symmetric(8, 4)),
-                )
-                .show(ui, |ui| {
-                    let search = self.tabs.get(active).map(|t| &t.search);
-                    ui::search::show(
-                        ui,
-                        &mut self.search,
-                        search,
-                        &self.settings.search_history,
-                        &mut actions,
-                    )
-                });
-        }
-        self.run_search(&ctx, &repaint);
-        self.breadcrumb_bar(ui, &mut actions);
-        egui::Panel::bottom("status_bar")
-            .frame(
-                egui::Frame::side_top_panel(ui.style()).inner_margin(egui::Margin::symmetric(8, 3)),
-            )
-            .show(ui, |ui| {
-                ui::status::show(ui, self.active_tab(), self.memory)
-            });
-        let active = self.active;
-        self.results_panel(ui, &repaint, &mut actions);
-        let rows_drawn = egui::CentralPanel::default()
-            .show(ui, |ui| match self.tabs.get_mut(active) {
-                Some(tab) => ui::body::show(
-                    ui,
-                    active,
-                    tab,
-                    self.settings.pane_mode,
-                    &repaint,
-                    &mut actions,
-                ),
-                None => {
-                    ui::empty::show(
-                        ui,
-                        &self.settings.recent_files,
-                        &self.missing_recent,
-                        &mut actions,
-                    );
-                    0
-                }
-            })
-            .inner;
+        let rows_drawn = self.layout(ui, &repaint, &mut actions);
         self.frame_stats.rows_drawn = rows_drawn;
         let extra = self.debug_lines();
         if debug_overlay::show(&ctx, &mut self.frame_stats, &extra)
-            && let Some(tree) = self.tabs.get_mut(active).and_then(|t| t.tree.as_mut())
+            && let Some(tree) = self.tabs.get_mut(self.active).and_then(|t| t.tree.as_mut())
         {
             let started = Instant::now();
             tree.expand_all_with(0, u32::MAX, u64::MAX, &repaint);
@@ -488,39 +431,6 @@ impl BracerayApp {
             let typed = self.search.last_edit;
             tab.search
                 .ensure(&doc, &self.search.settled, max, typed, repaint);
-        }
-    }
-
-    /// The results panel of the active tab (above the status bar).
-    fn results_panel(&mut self, ui: &mut egui::Ui, repaint: &Repaint, actions: &mut Vec<Action>) {
-        let Some(tab) = self.tabs.get_mut(self.active) else {
-            return;
-        };
-        if tab.search.query().text.is_empty() || !self.search.results_open {
-            return;
-        }
-        let tab_id = tab.id;
-        let out = egui::Panel::bottom(("results_panel", tab_id))
-            .resizable(true)
-            .default_size(220.0)
-            .size_range(90.0..=(ui.available_height() * 0.8).max(120.0))
-            .frame(
-                egui::Frame::side_top_panel(ui.style()).inner_margin(egui::Margin::symmetric(8, 4)),
-            )
-            .show(ui, |ui| {
-                let cx = ui::results::ResultsContext {
-                    tab_id,
-                    repaint,
-                    focused: tab.panes.focus == crate::panes::Pane::Results,
-                };
-                ui::results::show(ui, &mut tab.search, tab.tree.as_ref(), cx, actions)
-            })
-            .inner;
-        if out.focus {
-            tab.panes.focus = crate::panes::Pane::Results;
-        }
-        if let Some(i) = out.jump {
-            actions.push(Action::SearchJump(i));
         }
     }
 }

@@ -9,12 +9,16 @@ pub mod copy_guard;
 pub mod debug_overlay;
 pub mod empty;
 pub mod goto;
+pub mod icons;
+pub mod pane;
 pub mod raw;
 mod raw_input;
 pub mod results;
+mod results_header;
 pub mod search;
 pub mod settings_window;
 pub mod shortcuts;
+pub mod sidebar;
 pub mod status;
 pub mod toolbar;
 pub mod tree;
@@ -76,6 +80,8 @@ pub enum Action {
     SearchJump(usize),
     /// Show or hide the results panel.
     ToggleResults,
+    /// Show or hide the sidebar.
+    ToggleSidebar,
     /// Show the tree, the raw view or both.
     SetPaneMode(PaneMode),
     /// Esc in an empty search field: hide the results and leave the field.

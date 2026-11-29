@@ -1,9 +1,10 @@
-//! The breadcrumb bar under the toolbar: `$ › orders › [48213] › customer › email`.
+//! The breadcrumb of the path bar: `$ › orders › [48213] › customer › email`.
 //!
 //! Each segment selects its value. Hovering a segment opens a list of its siblings (the
 //! first [`SIBLINGS`] children of its parent, virtualized) for lateral moves. Paths that
 //! don't fit collapse in the middle (`$ › … › customer › email`); `…` shows every level.
-//! At the right end: "Copy <format>" and the format menu, copy progress and notices.
+//! At the right end: the path bar's status (passed in), the copy-path button and the
+//! format menu, copy progress and notices.
 //! Work per frame is proportional to the segments shown, not to the depth.
 
 use braceray_core::job::Repaint;
@@ -11,6 +12,7 @@ use braceray_core::path::{PathFormat, format_path};
 use braceray_core::tree::RowItem;
 use eframe::egui::{self, Align, Layout, Rect, RichText, Role};
 
+use super::icons::{self, Icon};
 use super::{Action, label_icon};
 use crate::copy_job::CopyState;
 use crate::format;
@@ -27,8 +29,10 @@ pub const FORMAT_MENU: &str = "Path format";
 pub const CANCEL_COPY: &str = "Cancel copy";
 /// Segments shown when every level is shown (head and tail halves beyond that).
 pub const MAX_EXPANDED: usize = 400;
-/// Most height the bar takes when every level is shown (it scrolls beyond).
+/// Most height the breadcrumb takes when every level is shown (it scrolls beyond).
 const EXPANDED_HEIGHT: f32 = 132.0;
+/// Height of the path bar while every level is shown.
+pub const EXPANDED_BAR_HEIGHT: f32 = EXPANDED_HEIGHT + 12.0;
 /// Height of one sibling row.
 const SIBLING_ROW: f32 = 20.0;
 
@@ -61,6 +65,12 @@ struct OpenList {
 }
 
 impl BreadcrumbState {
+    /// `true` while every level is shown (the path bar grows to
+    /// [`EXPANDED_BAR_HEIGHT`]).
+    pub fn is_expanded(&self) -> bool {
+        self.expanded.is_some()
+    }
+
     /// `true` while a sibling list is open.
     pub fn is_open(&self) -> bool {
         self.open.is_some()
@@ -86,6 +96,7 @@ pub fn show(
     state: &mut BreadcrumbState,
     copy: &mut CopyState,
     cx: &BarContext<'_>,
+    status: &mut dyn FnMut(&mut egui::Ui),
     actions: &mut Vec<Action>,
 ) {
     let rows = tree.crumb_rows();
@@ -100,6 +111,10 @@ pub fn show(
     }
     ui.horizontal(|ui| {
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            // Every level shown: the path gets the whole width (status comes back after).
+            if state.expanded.is_none() {
+                status(ui);
+            }
             right_controls(ui, tree, copy, cx, actions);
             if state.expanded.is_some() {
                 // Every level: wrapped lines, scrolling past a few of them.
@@ -131,7 +146,9 @@ fn right_controls(
     cx: &BarContext<'_>,
     actions: &mut Vec<Action>,
 ) {
-    let menu = ui.menu_button("▾", |ui| {
+    let menu = icons::sized_button(ui, Icon::ChevronDown, FORMAT_MENU, "", false, 20.0, 12.0)
+        .on_hover_text("Path format");
+    egui::Popup::menu(&menu).show(|ui| {
         for f in PathFormat::ALL {
             let mark = if f == cx.format { "✔ " } else { "    " };
             if ui.button(format!("{mark}{}", copy_label(f))).clicked() {
@@ -140,10 +157,22 @@ fn right_controls(
             }
         }
     });
-    label_icon(&menu.response, Role::Button, FORMAT_MENU);
     let has_selection = tree.selected.is_some();
-    let button = ui.add_enabled(has_selection, egui::Button::new(copy_label(cx.format)));
+    let button = ui
+        .add_enabled_ui(has_selection, |ui| {
+            icons::sized_button(
+                ui,
+                Icon::Copy,
+                &copy_label(cx.format),
+                "",
+                false,
+                24.0,
+                14.0,
+            )
+        })
+        .inner;
     let button = button.on_hover_ui(|ui| {
+        ui.label(RichText::new(copy_label(cx.format)).strong());
         let text = tree
             .selected_path()
             .map(|p| format_path(tree.document().bytes(), &p, cx.format, cx.js_root));

@@ -131,31 +131,6 @@ impl BracerayApp {
         }
     }
 
-    /// The breadcrumb bar of the active tab (under the search bar), if it has a tree.
-    pub(super) fn breadcrumb_bar(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
-        let repaint = self.repaint();
-        let format = self.settings.path_format;
-        let Some(tab) = self.tabs.get_mut(self.active) else {
-            return;
-        };
-        let Some(tree) = tab.tree.as_mut() else {
-            return;
-        };
-        let cx = ui::breadcrumb::BarContext {
-            tab_id: tab.id,
-            repaint: &repaint,
-            format,
-            js_root: &self.settings.js_root,
-        };
-        egui::Panel::top(("breadcrumbs", tab.id))
-            .frame(
-                egui::Frame::side_top_panel(ui.style()).inner_margin(egui::Margin::symmetric(8, 3)),
-            )
-            .show(ui, |ui| {
-                ui::breadcrumb::show(ui, tree, &mut tab.crumbs, &mut tab.copy, &cx, actions);
-            });
-    }
-
     /// The size guard of the active tab, while open.
     pub(super) fn copy_guard(&mut self, ctx: &egui::Context, actions: &mut Vec<Action>) {
         if let Some(tab) = self.tabs.get(self.active)

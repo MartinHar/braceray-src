@@ -267,44 +267,60 @@ fn header(
     cx: &RawContext<'_>,
     out: &mut RawOutput,
 ) {
-    ui.horizontal(|ui| {
-        for (mode, label) in [(RawMode::Pretty, PRETTY), (RawMode::Original, ORIGINAL)] {
-            if ui.selectable_label(raw.mode == mode, label).clicked() {
-                raw.set_mode(mode, tree, cx.repaint);
-            }
-        }
-        ui.separator();
-        if ui
-            .button(GO_TO)
-            .on_hover_text("Go to a line, an offset (@200m) or a path ($.a[3])")
-            .clicked()
-        {
-            out.go_to = true;
-        }
-        if raw.is_seeking() {
-            ui.spinner();
-        }
-        if let Some((text, until)) = &raw.notice {
-            if Instant::now() < *until {
-                ui.label(RichText::new(text).color(theme::error_color(ui)));
-                ui.ctx().request_repaint_after(*until - Instant::now());
-            } else {
-                raw.notice = None;
-            }
-        }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+    let t = theme::tokens(ui);
+    let current = raw.mode;
+    let mut picked = None;
+    let mut go_to = false;
+    super::pane::header(
+        ui,
+        "Source",
+        |ui| {
             let pct = raw.fraction() * 100.0;
-            ui.label(
-                RichText::new(format!(
-                    "{} · {pct:.1} %",
-                    format::group_digits(raw.top_offset())
-                ))
-                .small()
-                .weak(),
+            ui.add(
+                egui::Label::new(
+                    RichText::new(format!(
+                        "{} · {pct:.1} %",
+                        format::group_digits(raw.top_offset())
+                    ))
+                    .size(11.0)
+                    .color(t.faint),
+                )
+                .truncate(),
             )
             .on_hover_text("Byte offset of the top row");
-        });
-    });
+            if raw.is_seeking() {
+                ui.add(egui::Spinner::new().size(12.0));
+            }
+            if let Some((text, until)) = &raw.notice {
+                if Instant::now() < *until {
+                    ui.label(RichText::new(text).size(11.5).color(t.error));
+                    ui.ctx().request_repaint_after(*until - Instant::now());
+                } else {
+                    raw.notice = None;
+                }
+            }
+        },
+        |ui| {
+            let go = super::icons::sized_button(
+                ui,
+                super::icons::Icon::GoTo,
+                GO_TO,
+                "Go to a line, an offset (@200m) or a path ($.a[3]) (Ctrl/Cmd+L)",
+                false,
+                24.0,
+                14.0,
+            );
+            go_to = go.clicked();
+            let options = [(RawMode::Pretty, PRETTY), (RawMode::Original, ORIGINAL)];
+            picked = super::pane::segmented(ui, &options, current);
+        },
+    );
+    if go_to {
+        out.go_to = true;
+    }
+    if let Some(mode) = picked.filter(|m| *m != current) {
+        raw.set_mode(mode, tree, cx.repaint);
+    }
 }
 
 fn highlight(text: &RowText, palette: &Palette, error: Color32, font: FontId) -> LayoutJob {

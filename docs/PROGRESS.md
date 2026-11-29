@@ -13,8 +13,8 @@
 |---|---|
 | **Current step** | 12b — UI redesign: Native look |
 | **Status** | 🟦 In progress (started 2026-11-29) |
-| **Current sub-task** | 12b-2 shell layout |
-| **Next action** | 12b-2: icons, sidebar, toolbar, pane headers, inspector, path bar (move layout out of `app/mod.rs`, now 537 lines). Before a risky push: `scripts/ci-local.sh` |
+| **Current sub-task** | 12b-3 content and states |
+| **Next action** | 12b-3: tree rows (no type badge, match dots, selection bar, 24 px), raw / results colours, breadcrumb segments, error / indexing / banner states; then 12b-4 platforms. Before a risky push: `scripts/ci-local.sh` |
 | **Last updated** | 2026-11-29 |
 | **Last session by** | Claude Code |
 | **Latest version** | [v0.1.0](https://github.com/MartinHar/braceray/releases/tag/v0.1.0) (2026-11-29) |
@@ -669,12 +669,12 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
   - [x] Fonts: bundled Inter (variable) + JetBrains Mono (variable), OFL texts next to them; system UI font (SF Pro / Segoe UI Variable / Segoe UI) loaded on a worker at startup and swapped in when ready, Inter when it can't be read; semibold family via the `wght` axis
   - [x] Settings: `accent`, `pane_mode` (Tree / Split / Raw, migrated from `show_tree` / `show_raw`), `sidebar_visible`, `sidebar_width`, `results_height`; validation + tests; Settings → Appearance → Accent swatches (live)
 - 12b-2 shell layout
-  - [ ] Icon set (stroke icons drawn with the painter, 16 px grid, from the reference page's shapes)
-  - [ ] Sidebar: Open (switch, × on hover, middle-click close, state marker), Recent (open; missing greyed + Remove on hover), Bookmarks placeholder, Settings at the bottom; resizable 180–360, Ctrl/Cmd+0 toggle; replaces the tab strip
-  - [ ] Toolbar (52 px): title + subtitle (size · index state / Indexing… % + Cancel), segmented Tree · Split · Raw (Ctrl/Cmd+1/2/3), search field with toggles inside, count, ↑ ↓, history; Help / About / shortcuts stay reachable (View / Help menu button)
-  - [ ] Pane headers (30 px): "Tree"; "Source" with Pretty | Original + Go to
-  - [ ] Results inspector: header (Results · count · Copy paths), columns # · path · context · line, zebra, current row accent; height remembered
-  - [ ] Path bar: breadcrumb (+ siblings), copy path, Ln/Col, index info tooltip, memory; replaces breadcrumb bar + status bar
+  - [x] Icon set (stroke icons drawn with the painter, 16 px grid, from the reference page's shapes)
+  - [x] Sidebar: Open (switch, × on hover, middle-click close, state marker), Recent (open; missing greyed + Remove on hover), Bookmarks placeholder, Settings at the bottom; resizable 180–360, Ctrl/Cmd+0 toggle; replaces the tab strip
+  - [x] Toolbar (52 px): title + subtitle (size · index state / Indexing… % + Cancel), segmented Tree · Split · Raw (Ctrl/Cmd+1/2/3), search field with toggles inside, count, ↑ ↓, history; Help / About / shortcuts stay reachable (View / Help menu button)
+  - [x] Pane headers (30 px): "Tree"; "Source" with Pretty | Original + Go to
+  - [x] Results inspector: header (Results · count · Copy paths), columns # · path · context · line, zebra, current row accent; height remembered
+  - [x] Path bar: breadcrumb (+ siblings), copy path, Ln/Col, index info tooltip, memory; replaces breadcrumb bar + status bar
 - 12b-3 content and states
   - [ ] Tree rows: no type badge (type in tooltip and path bar), counts in `faint`, match dot at the right edge, selection = `sel` + 2 px bar, 24 px rows
   - [ ] Raw view + results colours from the tokens (syntax, line numbers, current line, match highlight)

@@ -57,6 +57,7 @@ pub fn show(
             let focus = tab.panes.focus;
             let full_width = ui.available_width();
             let mut draw_tree = |ui: &mut egui::Ui, rows_drawn: &mut usize| {
+                super::pane::header(ui, "Tree", |_| {}, |_| {});
                 let cx = tree::TreeContext {
                     tab_id,
                     repaint,
@@ -73,10 +74,7 @@ pub fn show(
                     .resizable(true)
                     .default_size((full_width * 0.45).max(260.0))
                     .size_range(200.0..=(full_width - 200.0).max(200.0))
-                    .frame(egui::Frame::NONE.inner_margin(egui::Margin {
-                        right: 6,
-                        ..egui::Margin::ZERO
-                    }))
+                    .frame(egui::Frame::NONE)
                     .show(ui, |ui| draw_tree(ui, &mut rows_drawn));
                 Some(panel.response.rect)
             } else {

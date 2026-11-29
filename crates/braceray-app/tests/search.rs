@@ -181,14 +181,13 @@ fn offsets_of(hay: &str, needle: &str) -> Vec<u64> {
 }
 
 #[test]
-fn typing_shows_the_count_in_the_bar_and_status_bar() {
+fn typing_shows_the_count_in_the_field_and_results_header() {
     let env = Env::new();
     let mut h = env.open(env.file("o.json", ORDERS.as_bytes()));
     search(&mut h, "sku");
     assert_eq!(count_label(&h), "2 matches");
-    // In the bar and in the results header.
+    // In the field (accessible name; it shows "2") and in the results header.
     assert_eq!(h.query_all_by_label("2 matches").count(), 2);
-    h.get_by_label("Search: 2 matches");
     // The debounce: one more letter doesn't search at once.
     h.get_by_label(FIELD).type_text("x");
     h.step();

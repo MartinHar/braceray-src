@@ -341,8 +341,9 @@ fn recent_files_open_and_missing_ones_can_be_removed() {
     h.run_steps(2);
     std::thread::sleep(Duration::from_millis(50)); // background "missing" check
     h.run_steps(2);
-    h.get_by_label("(missing)");
-    h.get_by_label("Remove").click();
+    h.get_by_label("gone.json (missing)");
+    h.get_by_label(&braceray_app::ui::sidebar::remove_label("gone.json"))
+        .click();
     h.run_steps(2);
     assert_eq!(h.state().settings.recent_files, vec![canonical(&a)]);
 
@@ -424,7 +425,7 @@ fn shortcuts_dialog_opens_with_question_mark() {
 #[test]
 fn about_dialog_from_the_help_menu_shows_version_and_licenses() {
     use braceray_app::ui::about::{LICENSES, LICENSES_LIST, TAGLINE, TITLE};
-    use braceray_app::ui::toolbar::HELP_ABOUT;
+    use braceray_app::ui::sidebar::HELP_ABOUT;
     let mut h = harness(BracerayApp::default());
     h.get_by_label("Help").click();
     h.run();
