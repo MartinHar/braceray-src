@@ -13,8 +13,8 @@
 |---|---|
 | **Current step** | 12 — MVP hardening & release v0.1.0 |
 | **Status** | 🟦 In progress |
-| **Current sub-task** | 12e release: Martin tries the rc downloads; then `[0.1.0]` + checklist + tag |
-| **Next action** | (Martin, new session) Step 10 follow-ups first, then finish step 12. Step 10's only open criterion is I-015 (shortcuts on real Windows), which waits for the Windows phase (Martin's UTM VM, at the end); its other limitations (tree markers beyond the 5 M cap, byte-cut previews, clipped long paths / no full-path tooltip) can be done now; ask Martin which. Step 12: Martin tries the `v0.1.0-rc.1` downloads → CHANGELOG `[0.1.0]` + release checklist issue → Martin tags `v0.1.0`. Before a risky push: `scripts/ci-local.sh` (not every time; easy on the Mac's CPU) |
+| **Current sub-task** | 12e release: Martin tries the rc downloads; then `[0.1.0]` + checklist + tag (step 10 path tooltip done in between) |
+| **Next action** | (Martin) Try the `v0.1.0-rc.1` downloads → CHANGELOG `[0.1.0]` + release checklist issue → Martin tags `v0.1.0`. Step 10 follow-ups: full-path tooltip done (2026-11-29); I-015 (real-Windows shortcuts) and the other step 10 limitations wait for the Windows phase on Martin's UTM VM (Martin, 2026-11-29). Before a risky push: `scripts/ci-local.sh` (not every time; easy on the Mac's CPU) |
 | **Last updated** | 2026-11-29 |
 | **Last session by** | Claude Code |
 | **Latest version** | — (no release yet) |
@@ -561,7 +561,7 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 - Shortcuts not tried on real Windows (I-015).
 - Keystroke → first result is 150 ms debounce + 1–2 frames (≈ 170–220 ms); see the question for Martin.
 - Tree markers come from stored matches only (beyond a 5 M cap no markers past the last stored match); raw highlights beyond the cap scan only the bytes on screen.
-- The results panel's preview is cut by bytes (±32 / 48) and the path column by width; very long paths are clipped (full path in the tooltip later, with step 11's copy path).
+- The results panel's preview is cut by bytes (±32 / 48) on character boundaries, with "…" where cut. Long paths are clipped to the column width. ✅ 2026-11-29: hovering a clipped path shows it in full in a tooltip; paths over 4 KiB show their first and last 2 KiB and their length (kittest `results_tooltip`).
 
 **Decisions** (also in docs/DECISIONS.md)
 - 024: one bar for all tabs, disabled v1 controls, cursor from the selection, retry while searching, lazy row info, highlight sources, history rule, copy-all to file above 10k, own search pool, how "first result < 200 ms" is measured.
@@ -664,6 +664,12 @@ Newest first. One entry per Claude Code session (keep each entry 3–6 lines).
 - Commits: abc1234, def5678
 - Next: …
 -->
+
+### 2026-11-29 (3) · Step 10 follow-up
+- Martin picked the full-path tooltip only. The others (I-015, tree markers past the 5 M cap) wait for the Windows phase on the UTM VM. Previews were already cut on character boundaries
+- Did: results panel shows a clipped path in full in a tooltip over the path column (`tooltip_path`; > 4 KiB → first and last 2 KiB + length, so deep paths don't slow frames); unit tests + kittest `tests/results_tooltip.rs`. Not checked through egui-mcp (not on PATH this session)
+- Tests: 313 passed, 0 failed, 9 ignored · fmt / clippy / deny clean
+- Next: Martin tries the rc downloads → `[0.1.0]` + checklist + tag
 
 ### 2026-11-29 (2) · Tooling
 - Did: `scripts/ci-local.sh` runs CI's checks on the Mac (Martin: don't use CI as a test loop): `mac` (fmt, clippy, alloc-stats, tests, deny, release build), `linux` (same in Docker, `scripts/ci-linux.Dockerfile`), opt-in `stress` (UI tests 3x under load) and `bench`. Easy on the Mac (Martin's request): half the cores, nice 10, Docker `--cpus` half; run only when really needed. Windows can't be checked on macOS without Microsoft's SDK (cargo-xwin) → Windows testing is the last phase on Martin's UTM VM

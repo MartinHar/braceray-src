@@ -166,13 +166,22 @@ pub fn show(
             pos2(list.left() + num_w, top),
             vec2(path_w - 8.0, ROW_HEIGHT),
         );
-        ui.painter_at(path_rect.intersect(list)).text(
+        let drawn = ui.painter_at(path_rect.intersect(list)).text(
             pos2(path_rect.left(), cy),
             Align2::LEFT_CENTER,
             path,
             font.clone(),
             if info.is_some() { accent } else { weak },
         );
+        // A clipped path shows in full in a tooltip over the path column.
+        let response = if info.is_some()
+            && drawn.right() > path_rect.right()
+            && ui.rect_contains_pointer(path_rect.intersect(list))
+        {
+            response.on_hover_text(tooltip_path(path))
+        } else {
+            response
+        };
         let (before, hit, after) = match (&info, bytes) {
             (Some(r), _) => r.preview.clone(),
             (None, Some(b)) => preview(b, *m),
@@ -366,6 +375,34 @@ fn header(
     });
 }
 
+/// Bytes of a path shown at most in its tooltip (paths of values deep in a file can be
+/// megabytes long; laying those out every frame would blow the frame budget).
+const TOOLTIP_MAX: usize = 4096;
+
+/// The tooltip text of a clipped path: the whole path, or for a very long one its start
+/// and end around "…" (cut on character boundaries) and its length.
+pub fn tooltip_path(path: &str) -> std::borrow::Cow<'_, str> {
+    if path.len() <= TOOLTIP_MAX {
+        return path.into();
+    }
+    let half = TOOLTIP_MAX / 2;
+    let mut head = half;
+    while !path.is_char_boundary(head) {
+        head -= 1;
+    }
+    let mut tail = path.len() - half;
+    while !path.is_char_boundary(tail) {
+        tail += 1;
+    }
+    format!(
+        "{} … {}\n({} characters)",
+        &path[..head],
+        &path[tail..],
+        format::group_digits(path.chars().count() as u64)
+    )
+    .into()
+}
+
 /// Context around a match: `(before, match, after)`, on character boundaries, with
 /// line breaks, tabs and runs of spaces shown as one space and "…" where the text is cut.
 pub fn preview(bytes: &[u8], m: Match) -> (String, String, String) {
@@ -400,4 +437,28 @@ pub fn preview(bytes: &[u8], m: Match) -> (String, String, String) {
         after.push('…');
     }
     (before, clean(s..e), after)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tooltip_keeps_paths_up_to_the_limit() {
+        let path = format!("$.{}", "a".repeat(TOOLTIP_MAX - 2));
+        assert_eq!(tooltip_path(&path), path.as_str());
+    }
+
+    #[test]
+    fn tooltip_cuts_long_paths_on_character_boundaries() {
+        // Two-byte characters at an odd start, so a plain byte cut would split one.
+        let path = format!("$.k{}", "ж".repeat(TOOLTIP_MAX));
+        let tip = tooltip_path(&path);
+        let (text, note) = tip.split_once('\n').unwrap();
+        let (head, tail) = text.split_once(" … ").unwrap();
+        assert!(path.starts_with(head) && path.ends_with(tail));
+        assert!(head.len() <= TOOLTIP_MAX / 2 && tail.len() <= TOOLTIP_MAX / 2);
+        assert!(head.len() >= TOOLTIP_MAX / 2 - 1 && tail.len() >= TOOLTIP_MAX / 2 - 1);
+        assert_eq!(note, "(4,099 characters)");
+    }
 }
