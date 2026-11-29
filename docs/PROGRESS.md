@@ -11,10 +11,10 @@
 ## Current status
 | Field | Value |
 |---|---|
-| **Current step** | 12b — UI redesign: Native look |
-| **Status** | 🟦 In progress (started 2026-11-29) |
-| **Current sub-task** | 12b-5: waiting for Martin's visual checks |
-| **Next action** | Martin: look at the app on macOS (traffic lights, overall look vs `docs/design/ui-directions.html`) and on Windows (UTM). Then tick the screenshot + glyph criteria and close 12b; then step 13. Before pushing: `scripts/ci-local.sh mac` |
+| **Current step** | 13 — Advanced search (regex, keys/values) |
+| **Status** | ⬜ Not started |
+| **Current sub-task** | — |
+| **Next action** | Start step 13 when Martin says so |
 | **Last updated** | 2026-11-29 |
 | **Last session by** | Claude Code |
 | **Latest version** | [v0.2.0](https://github.com/MartinHar/braceray/releases/tag/v0.2.0) (2026-11-29, Native UI preview; 12b visual checks still open) |
@@ -47,7 +47,7 @@
 | 10 | Search UI | MVP | ✅ | 2026-11-27 | 2026-11-29 | de4c6e2 (10a), e8bbdd6 (10b) |
 | 11 | Breadcrumbs & copy | MVP | ✅ | 2026-11-28 | 2026-11-28 | fd02f47 (11a), 2bb48fc (fix), d6bf770 (11b) |
 | 12 | MVP hardening & release v0.1.0 | MVP | ✅ | 2026-11-28 | 2026-11-29 | 0d249f4, tag v0.1.0 (release run 46251181812) |
-| 12b | UI redesign: Native look (ADR 032) | v1 | 🟦 | 2026-11-29 | | |
+| 12b | UI redesign: Native look (ADR 032) | v1 | ✅ | 2026-11-29 | 2026-11-29 | 7026fb6 … eab8cf2, released in v0.2.0 (5cd5a79) |
 | 13 | Advanced search (regex, keys/values) | v1 | ⬜ | | | |
 | 14 | JSONPath queries | v1 | ⬜ | | | |
 | 15 | Bookmarks | v1 | ⬜ | | | |
@@ -55,7 +55,7 @@
 | 17 | Export JSON / CSV · release v1.0.0 | v1 | ⬜ | | | |
 | 18 | Diff two files · release v2.0.0 | v2 | ⬜ | | | |
 
-**MVP:** 12 / 12 · **v1:** 0 / 6 · **v2:** 0 / 1
+**MVP:** 12 / 12 · **v1:** 1 / 6 · **v2:** 0 / 1
 
 ### MVP time estimate (made 2026-11-25, after step 01)
 About **15–20 working sessions** for steps 02–12, or **2–4 calendar weeks**. At 1–2 sessions a day it's about 2–3 weeks; at a few sessions a week, about 5–6. Step 01 took one session. Update this when real numbers differ.
@@ -660,7 +660,7 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 - Windows checked in a Windows 11 VM (UTM, emulated): release zip launch (I-020) and shortcuts (I-015) OK. Index speed on a real x64 machine is still unmeasured (I-004): a VM on Apple Silicon can't measure it.
 
 ### Step 12b — UI redesign: the "Native" look
-**Status:** 🟦 In progress · **Started:** 2026-11-29 · **Finished:** —
+**Status:** ✅ Done · **Started:** 2026-11-29 · **Finished:** 2026-11-29
 
 **Plan**
 - 12b-1 visual system
@@ -685,26 +685,26 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 - 12b-5 tests and docs
   - [x] kittest: overlap walker (900 × 560, 1280 × 800, 1920 × 1080, both themes); sidebar; segmented control + shortcuts; search toggles; inspector resize persists; path bar; accent persists; existing kittests updated
   - [x] Frame p99 < 16 ms on `orders_2g.json` (release build, overlay)
-  - [ ] Manual screenshots macOS (+ Windows in UTM) vs the reference page; README screenshot, shortcuts table, THIRD_PARTY_LICENSES.md (fonts, icons), CHANGELOG, ADR entries
+  - [x] Manual check macOS + Windows (UTM) vs the reference page (Martin, v0.2.0 builds: "all is good"; no screenshots taken, Martin's call); README screenshot, shortcuts table, THIRD_PARTY_LICENSES.md (fonts, icons), CHANGELOG, ADR entries
 
 **Acceptance criteria** (copied from the step file)
-- [ ] The app matches the reference design's *Chosen: Native* section in light and dark on macOS and Windows (side-by-side screenshots in the PR / PROGRESS).
+- [x] The app matches the reference design's *Chosen: Native* section in light and dark on macOS and Windows (side-by-side screenshots in the PR / PROGRESS). (Martin checked the v0.2.0 downloads on macOS and Windows: "all is good". The side-by-side screenshots were not taken; Martin chose to close without them)
 - [x] No widget overlaps another at any window size down to the minimum (900 × 560): kittest walks the accesskit tree at 900 × 560, 1280 × 800 and 1920 × 1080 and asserts that the rects of sibling interactive widgets don't intersect and every label is fully inside its parent. (`tests/layout.rs`, both themes, every panel on screen. egui wraps widgets in bounds-less containers, so "siblings" = widgets under the same window / dialog / menu; labels checked against interactive widgets and the window; a planted overlap is caught by `the_walker_finds_an_overlap`. It found the Source header overlapping Pretty | Original at 900 px, fixed)
 - [x] All six accents × light / dark: text on the accent and every text token on its background ≥ 4.5:1 (unit test computes WCAG contrast from the token table). (`theme::palette` tests: every text/background pair the UI draws, both platforms; the reference `faint` / punctuation greys and light strings / numbers are a shade darker or lighter to pass, matched text is drawn in `text` on the highlight, ADR 033)
 - [x] Accent and pane mode (Tree / Split / Raw), sidebar width and visibility, results height are saved in the settings and restored. (`tests/native.rs`, `tests/panes.rs`)
 - [x] Every existing feature is reachable as before: open (button, dialog, drag & drop, recent, Open With), close, switch file, search + toggles + history, results, breadcrumbs + siblings, copy path / value, Go to, settings, About, shortcuts dialog; all existing kittests pass (labels updated where the UI text changed). (open: sidebar + / empty-state button / Ctrl+O; history: magnifier or ↓; Help menu in the sidebar footer; all kittests pass, a few updated for new labels and geometry)
 - [x] Performance unchanged: tree / raw / results frame p99 < 16 ms on `orders_2g.json` in the release build (debug overlay); no new work on the UI thread proportional to file size. (p99 1.64 / 0.47 / 0.87 / 0.67 ms, PERF.md; the new chrome draws only what's on screen; the system font is read on a worker)
-- [ ] No missing glyphs in either theme on macOS and Windows (missing-glyph policy panics in tests, as today). (macOS ✅: `tests/layout.rs` runs with the panic policy in both themes, and the app shows no tofu; icons are painted, not glyphs. Windows: UTM check pending)
+- [x] No missing glyphs in either theme on macOS and Windows (missing-glyph policy panics in tests, as today). (`tests/layout.rs` runs with the panic policy in both themes; icons are painted, not glyphs; Martin saw no missing glyphs on macOS or Windows with v0.2.0)
 - [x] README screenshot, shortcuts table (Ctrl/Cmd+1/2/3, Ctrl/Cmd+0) and THIRD_PARTY_LICENSES.md (fonts, icon set) updated. (icons are Braceray's own painter code, noted in the licenses file; no icon set to license)
 
 **Quality gates (last run)**
-- [x] fmt · [x] clippy · [x] tests (331 passed, 0 failed, 9 ignored) · [x] cargo deny — 2026-11-29, M3 Pro, macOS
+- [x] fmt · [x] clippy · [x] tests (333 passed, 0 failed, 9 ignored) · [x] cargo deny · [x] release build — 2026-11-29, `scripts/ci-local.sh mac`, M3 Pro; release run 46270389223 green on 3 OSes
 
 **Known limitations / still open**
 - macOS traffic lights: centred in the toolbar strip (ADR 035), checked on screen with real clicks.
 - Settings is a page now (Martin, ADR 036), covered by `tests/native.rs` and the overlap walker.
-- Windows (UTM): system title bar, Segoe UI loading, Fluent selection, glyphs and screenshots not checked yet.
-- Side-by-side screenshots vs the reference page: macOS light / dark taken during the step (scratch); the PR / PROGRESS set waits for the Windows run.
+- Windows (UTM): title bar, Segoe UI, Fluent selection and glyphs checked by Martin with v0.2.0 ("all is good").
+- No side-by-side screenshots in the repo (Martin skipped them).
 
 ---
 
@@ -718,6 +718,11 @@ Newest first. One entry per Claude Code session (keep each entry 3–6 lines).
 - Commits: abc1234, def5678
 - Next: …
 -->
+
+### 2026-11-29 (12) · Step 12b closed
+- Martin checked the v0.2.0 builds on macOS and Windows (UTM): "all is good"; screenshots skipped → 12b ✅, v1 1 / 6
+- Root cleanup: 6 `.DS_Store`, `target/debug`, `target/ci-win`, `target/tmp` (20 → 10 GB); committed `fuzz/fuzz-0.log` removed + ignored (1dad900)
+- Next: step 13 when Martin says so
 
 ### 2026-11-29 (11) · Release v0.2.0
 - Martin asked for macOS + Windows install files from CI with a version bump → workspace 0.2.0, CHANGELOG `[Unreleased]` → `[0.2.0] - 2026-11-29`
