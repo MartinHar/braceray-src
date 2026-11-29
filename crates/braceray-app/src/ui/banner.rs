@@ -14,10 +14,9 @@ pub fn show(
     browse_invalid: bool,
     actions: &mut Vec<Action>,
 ) {
-    let dark = ui.visuals().dark_mode;
     let color = match banner.kind {
-        BannerKind::InvalidJson => theme::error_color(dark),
-        BannerKind::FileChanged => theme::warn_color(dark),
+        BannerKind::InvalidJson => theme::error_color(ui),
+        BannerKind::FileChanged => theme::warn_color(ui),
     };
     egui::Frame::new()
         .fill(color.gamma_multiply(0.12))

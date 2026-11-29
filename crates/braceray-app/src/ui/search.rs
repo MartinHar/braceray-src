@@ -217,7 +217,7 @@ pub fn show(
         let count = search.map(TabSearch::count_text).unwrap_or_default();
         let error = search.is_some_and(|s| s.error.is_some());
         let color = if error {
-            theme::error_color(ui.visuals().dark_mode)
+            theme::error_color(ui)
         } else {
             ui.visuals().text_color()
         };

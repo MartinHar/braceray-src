@@ -86,6 +86,10 @@ pub struct BracerayApp {
     memory_at: Option<Instant>,
     repaint: Option<Repaint>,
     theme_applied: Option<crate::settings::ThemeChoice>,
+    accent_applied: Option<theme::Accent>,
+    /// Load the OS UI font (the real app; tests keep the bundled fonts).
+    system_font: bool,
+    font_job: Option<Receiver<Option<theme::fonts::SystemFont>>>,
     focused: bool,
     /// Frame times for the debug overlay.
     pub frame_stats: FrameStats,
@@ -138,6 +142,9 @@ impl BracerayApp {
             memory_at: None,
             repaint: None,
             theme_applied: None,
+            accent_applied: None,
+            system_font: false,
+            font_job: None,
             focused: true,
             frame_stats: FrameStats::default(),
             cpu_usage: None,
@@ -149,6 +156,13 @@ impl BracerayApp {
     /// drops, the dialog, recent files and tests.
     pub fn open_path(&mut self, path: impl Into<PathBuf>) {
         self.pending_opens.push(path.into());
+    }
+
+    /// Use the OS UI font (SF Pro, Segoe UI) once it's read on a worker; until then and if
+    /// it can't be read, the bundled Inter. Off by default so UI tests render the same
+    /// everywhere.
+    pub fn use_system_font(&mut self) {
+        self.system_font = true;
     }
 
     /// Test hook: from now on, keep every text put on the clipboard (see
@@ -213,7 +227,7 @@ impl BracerayApp {
                     ui,
                     &self.tabs,
                     self.active,
-                    (self.settings.show_tree, self.settings.show_raw),
+                    self.settings.pane_mode,
                     &mut actions,
                 )
             });
@@ -252,7 +266,7 @@ impl BracerayApp {
                     ui,
                     active,
                     tab,
-                    (self.settings.show_tree, self.settings.show_raw),
+                    self.settings.pane_mode,
                     &repaint,
                     &mut actions,
                 ),
@@ -319,10 +333,31 @@ impl BracerayApp {
 
     fn frame_start(&mut self, ctx: &egui::Context) {
         if self.repaint.is_none() {
-            theme::install(ctx);
+            theme::install(ctx, self.settings.accent);
+            self.accent_applied = Some(self.settings.accent);
+            if self.system_font {
+                let c = ctx.clone();
+                self.font_job = Some(theme::fonts::load_system_async(move || c.request_repaint()));
+            }
             let c = ctx.clone();
             self.repaint = Some(Arc::new(move || c.request_repaint()));
             self.refresh_recent();
+        }
+        if let Some(rx) = &self.font_job {
+            match rx.try_recv() {
+                Ok(font) => {
+                    self.font_job = None;
+                    if let Some(font) = font {
+                        theme::fonts::install(ctx, theme::fonts::with_system(&font));
+                    }
+                }
+                Err(mpsc::TryRecvError::Disconnected) => self.font_job = None,
+                Err(mpsc::TryRecvError::Empty) => {}
+            }
+        }
+        if self.accent_applied != Some(self.settings.accent) {
+            theme::set_accent(ctx, self.settings.accent);
+            self.accent_applied = Some(self.settings.accent);
         }
         if self.theme_applied != Some(self.settings.theme) {
             theme::apply(ctx, self.settings.theme);

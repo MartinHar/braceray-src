@@ -6,7 +6,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Settings → Appearance → Accent: Cyan (default), Blue, Violet, Green, Orange or Pink.
+
 ### Changed
+- New look, part 1: the system UI font (SF Pro on macOS, Segoe UI on Windows, Inter elsewhere), JetBrains Mono for JSON, calmer colours with readable contrast for all text.
+- View: Tree · Split · Raw (Ctrl/Cmd+1 / 2 / 3) replaces the separate Tree and Raw toggles.
 - Searches with more than 5,000,000 matches (Settings → Max stored results): tree rows past the last stored match now get their match marker too. It is found in the background for the rows on screen and appears a moment later.
 
 ## [0.1.0] - 2026-11-29

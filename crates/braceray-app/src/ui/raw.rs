@@ -133,7 +133,7 @@ pub fn show(
         ui.visuals().text_color(),
         ui.visuals().weak_text_color(),
     );
-    let error = theme::error_color(ui.visuals().dark_mode);
+    let error = theme::error_color(ui);
     let selection = raw.selected_span();
     let flash = raw.flash.and_then(|(span, at)| {
         let t = at.elapsed().as_secs_f32() / FLASH.as_secs_f32();
@@ -286,7 +286,7 @@ fn header(
         }
         if let Some((text, until)) = &raw.notice {
             if Instant::now() < *until {
-                ui.label(RichText::new(text).color(theme::error_color(ui.visuals().dark_mode)));
+                ui.label(RichText::new(text).color(theme::error_color(ui)));
                 ui.ctx().request_repaint_after(*until - Instant::now());
             } else {
                 raw.notice = None;

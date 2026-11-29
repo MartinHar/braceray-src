@@ -10,6 +10,31 @@ use crate::settings::{
     CACHE_MAX_RANGE, CACHE_MIN_FILE_RANGE, COPY_LIMIT_RANGE, GROUP_SIZE_RANGE, MAX_RESULTS_RANGE,
     Settings, ThemeChoice, valid_js_root,
 };
+use crate::theme::{self, Accent, Platform, Tokens};
+
+/// A round accent swatch (the accent of the current theme), ringed when selected.
+fn accent_swatch(ui: &mut egui::Ui, accent: Accent, selected: bool) -> egui::Response {
+    let size = egui::vec2(22.0, 22.0);
+    let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
+    let dark = ui.visuals().dark_mode;
+    let color = Tokens::new(dark, Platform::current(), accent).accent;
+    let t = theme::tokens(ui);
+    let c = rect.center();
+    if selected {
+        ui.painter()
+            .circle_stroke(c, 10.0, egui::Stroke::new(2.0, color));
+        ui.painter().circle_filled(c, 6.5, color);
+    } else {
+        let ring = if response.hovered() { t.muted } else { t.line };
+        ui.painter().circle_filled(c, 8.0, color);
+        ui.painter()
+            .circle_stroke(c, 9.5, egui::Stroke::new(1.0, ring));
+    }
+    response.widget_info(|| {
+        egui::WidgetInfo::selected(egui::Role::RadioButton, true, selected, accent.label())
+    });
+    response.on_hover_text(accent.label())
+}
 
 /// What the settings window shows about the index cache.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -46,6 +71,14 @@ pub fn show(
                 ui.label("Theme");
                 for choice in ThemeChoice::ALL {
                     ui.selectable_value(&mut settings.theme, choice, choice.label());
+                }
+            });
+            ui.horizontal(|ui| {
+                ui.label("Accent");
+                for accent in Accent::ALL {
+                    if accent_swatch(ui, accent, settings.accent == accent).clicked() {
+                        settings.accent = accent;
+                    }
                 }
             });
 

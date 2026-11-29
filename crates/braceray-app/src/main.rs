@@ -71,6 +71,7 @@ fn main() -> eframe::Result {
             attach_inspection(&cc.egui_ctx);
             braceray_app::open_requests::set_wake(&cc.egui_ctx);
             let mut app = BracerayApp::new(AppConfig::from_env());
+            app.use_system_font();
             if let Some(file) = file {
                 app.open_path(file);
             }

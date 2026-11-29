@@ -39,9 +39,10 @@ impl BracerayApp {
             if i.consume_shortcut(&KeyboardShortcut::new(cmd_shift, Key::F)) {
                 actions.push(Action::ToggleResults);
             }
-            for view in [crate::ui::View::Tree, crate::ui::View::Raw] {
-                if i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, view.key())) {
-                    actions.push(Action::TogglePane(view));
+            for mode in crate::ui::PaneMode::ALL {
+                let key = crate::ui::pane_key(mode);
+                if i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, key)) {
+                    actions.push(Action::SetPaneMode(mode));
                 }
             }
             if i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::F)) {
@@ -94,11 +95,7 @@ impl BracerayApp {
                 egui::Order::Foreground,
                 egui::Id::unique("drop_zone"),
             ));
-            let accent = if ctx.theme() == egui::Theme::Dark {
-                theme::ACCENT_DARK
-            } else {
-                theme::ACCENT_LIGHT
-            };
+            let accent = theme::tokens_ctx(ctx).accent;
             painter.rect(
                 rect.shrink(6.0),
                 12.0,

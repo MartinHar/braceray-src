@@ -1,11 +1,12 @@
-//! UI tests of the pane toggles (I-013): hide the tree or the raw pane from the toolbar or
-//! with Ctrl/Cmd+1 / Ctrl/Cmd+2, never both, persisted in the settings.
+//! UI tests of the pane mode (I-013, step 12b): Tree · Split · Raw from the toolbar or
+//! with Ctrl/Cmd+1 / 2 / 3, persisted in the settings.
 
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use braceray_app::settings::Settings;
+use braceray_app::settings::{PaneMode, Settings};
 use braceray_app::ui::raw::PRETTY;
+use braceray_app::ui::toolbar::mode_label;
 use braceray_app::{AppConfig, BracerayApp};
 use eframe::egui::{self, Key, Modifiers};
 use egui_kittest::Harness;
@@ -56,43 +57,42 @@ fn visible(h: &Harness<'_, BracerayApp>) -> (bool, bool) {
     )
 }
 
-fn saved(h: &Harness<'_, BracerayApp>, dir: &Path) -> (bool, bool) {
+fn saved(h: &Harness<'_, BracerayApp>, dir: &Path) -> PaneMode {
     // Settings are written by a background thread.
     h.state().settings_store().flush();
-    let s = Settings::from_json(&std::fs::read_to_string(dir.join("settings.json")).unwrap());
-    (s.show_tree, s.show_raw)
+    Settings::from_json(&std::fs::read_to_string(dir.join("settings.json")).unwrap()).pane_mode
 }
 
 #[test]
-fn panes_toggle_from_toolbar_and_keys_and_persist() {
+fn pane_mode_from_toolbar_and_keys_persists() {
     let dir = tempfile::tempdir().unwrap();
     let mut h = open(dir.path());
     assert_eq!(visible(&h), (true, true));
 
-    // Toolbar: hide the raw pane; the tree fills the area.
-    h.get_by_label("Raw pane").click();
+    // Toolbar: Tree only; the tree fills the area.
+    h.get_by_label(&mode_label(PaneMode::Tree)).click();
     h.run_steps(3);
     assert_eq!(visible(&h), (true, false));
-    assert_eq!(saved(&h, dir.path()), (true, false));
+    assert_eq!(saved(&h, dir.path()), PaneMode::Tree);
 
-    // Hiding the tree too would leave nothing: the raw pane comes back instead.
-    h.key_press_modifiers(Modifiers::COMMAND, Key::Num1);
+    // Mod+3: raw only, and the keyboard focus leaves the hidden tree.
+    h.key_press_modifiers(Modifiers::COMMAND, Key::Num3);
     h.run_steps(3);
     assert_eq!(visible(&h), (false, true));
-    assert_eq!(saved(&h, dir.path()), (false, true));
+    assert_eq!(saved(&h, dir.path()), PaneMode::Raw);
     assert_eq!(
         h.state().tabs[0].panes.focus,
         braceray_app::panes::Pane::Raw,
         "focus leaves the hidden tree"
     );
 
-    // Mod+1 again: both shown.
-    h.key_press_modifiers(Modifiers::COMMAND, Key::Num1);
+    // Mod+2: both.
+    h.key_press_modifiers(Modifiers::COMMAND, Key::Num2);
     h.run_steps(3);
     assert_eq!(visible(&h), (true, true));
 
-    // Mod+2 hides the raw pane; a new app starts with the saved layout.
-    h.key_press_modifiers(Modifiers::COMMAND, Key::Num2);
+    // Mod+1: tree only; a new app starts with the saved layout.
+    h.key_press_modifiers(Modifiers::COMMAND, Key::Num1);
     h.run_steps(3);
     assert_eq!(visible(&h), (true, false));
     h.state().settings_store().flush(); // the next app must read the saved layout

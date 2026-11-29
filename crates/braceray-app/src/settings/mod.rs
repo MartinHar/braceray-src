@@ -13,6 +13,8 @@ use braceray_core::path::{DEFAULT_JS_ROOT, PathFormat};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+pub use crate::theme::Accent;
+
 /// Most recent files kept.
 pub const MAX_RECENT: usize = 15;
 /// Searches kept in the history.
@@ -45,11 +47,59 @@ impl ThemeChoice {
     }
 }
 
+/// Which content panes are shown (the toolbar's Tree · Split · Raw).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PaneMode {
+    /// Only the tree.
+    Tree,
+    /// Tree and raw view side by side.
+    #[default]
+    Split,
+    /// Only the raw view.
+    Raw,
+}
+
+impl PaneMode {
+    /// All modes, in toolbar order (Ctrl/Cmd+1/2/3).
+    pub const ALL: [PaneMode; 3] = [PaneMode::Tree, PaneMode::Split, PaneMode::Raw];
+
+    /// Label in the toolbar.
+    pub fn label(self) -> &'static str {
+        match self {
+            PaneMode::Tree => "Tree",
+            PaneMode::Split => "Split",
+            PaneMode::Raw => "Raw",
+        }
+    }
+
+    /// The tree pane is shown.
+    pub fn shows_tree(self) -> bool {
+        self != PaneMode::Raw
+    }
+
+    /// The raw pane is shown.
+    pub fn shows_raw(self) -> bool {
+        self != PaneMode::Tree
+    }
+
+    /// The mode for the old `show_tree` / `show_raw` settings (before step 12b).
+    pub fn from_panes(tree: bool, raw: bool) -> PaneMode {
+        match (tree, raw) {
+            (true, false) => PaneMode::Tree,
+            (false, true) => PaneMode::Raw,
+            _ => PaneMode::Split,
+        }
+    }
+}
+
 /// Everything the app persists.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Settings {
     /// Colour theme.
     pub theme: ThemeChoice,
+    /// Accent colour (focus, selection, matches).
+    pub accent: Accent,
     /// Read and write the index cache.
     pub index_cache_enabled: bool,
     /// Size limit of the index cache.
@@ -67,10 +117,15 @@ pub struct Settings {
     pub js_root: String,
     /// Copying a value bigger than this asks first (offers "Export…").
     pub copy_limit_bytes: u64,
-    /// The tree pane is shown (View toggle; never off together with `show_raw`).
-    pub show_tree: bool,
-    /// The raw text pane is shown.
-    pub show_raw: bool,
+    /// Tree, raw view or both (replaces `show_tree` / `show_raw`, which are still read
+    /// from older files).
+    pub pane_mode: PaneMode,
+    /// The sidebar is shown (Ctrl/Cmd+0).
+    pub sidebar_visible: bool,
+    /// Sidebar width in points.
+    pub sidebar_width: f32,
+    /// Height of the results inspector in points.
+    pub results_height: f32,
     /// Recently opened files, newest first.
     pub recent_files: Vec<PathBuf>,
     /// Recent search texts, newest first.
@@ -89,6 +144,14 @@ pub const GROUP_SIZE_RANGE: (u64, u64) = (10, 1_000_000);
 pub const COPY_LIMIT_RANGE: (u64, u64) = (1 << 20, 64 << 30);
 /// Default of [`Settings::copy_limit_bytes`]: 50 MB.
 pub const DEFAULT_COPY_LIMIT: u64 = 50 << 20;
+/// Allowed range of [`Settings::sidebar_width`].
+pub const SIDEBAR_WIDTH_RANGE: (f32, f32) = (180.0, 360.0);
+/// Default of [`Settings::sidebar_width`].
+pub const DEFAULT_SIDEBAR_WIDTH: f32 = 220.0;
+/// Allowed range of [`Settings::results_height`].
+pub const RESULTS_HEIGHT_RANGE: (f32, f32) = (90.0, 2000.0);
+/// Default of [`Settings::results_height`].
+pub const DEFAULT_RESULTS_HEIGHT: f32 = 214.0;
 /// Longest accepted [`Settings::js_root`].
 pub const MAX_JS_ROOT: usize = 64;
 
@@ -97,6 +160,7 @@ impl Default for Settings {
         let cache = CacheSettings::default();
         Settings {
             theme: ThemeChoice::System,
+            accent: Accent::Cyan,
             index_cache_enabled: cache.index_cache_enabled,
             index_cache_max_bytes: cache.index_cache_max_bytes,
             index_cache_min_file_bytes: cache.index_cache_min_file_bytes,
@@ -105,8 +169,10 @@ impl Default for Settings {
             path_format: PathFormat::JsonPath,
             js_root: DEFAULT_JS_ROOT.to_owned(),
             copy_limit_bytes: DEFAULT_COPY_LIMIT,
-            show_tree: true,
-            show_raw: true,
+            pane_mode: PaneMode::Split,
+            sidebar_visible: true,
+            sidebar_width: DEFAULT_SIDEBAR_WIDTH,
+            results_height: DEFAULT_RESULTS_HEIGHT,
             recent_files: Vec::new(),
             search_history: Vec::new(),
         }
@@ -126,6 +192,7 @@ impl Settings {
         let d = Settings::default();
         let mut s = Settings {
             theme: field(&obj, "theme", d.theme),
+            accent: field(&obj, "accent", d.accent),
             index_cache_enabled: field(&obj, "index_cache_enabled", d.index_cache_enabled),
             index_cache_max_bytes: field(&obj, "index_cache_max_bytes", d.index_cache_max_bytes),
             index_cache_min_file_bytes: field(
@@ -138,8 +205,17 @@ impl Settings {
             path_format: field(&obj, "path_format", d.path_format),
             js_root: field(&obj, "js_root", d.js_root),
             copy_limit_bytes: field(&obj, "copy_limit_bytes", d.copy_limit_bytes),
-            show_tree: field(&obj, "show_tree", d.show_tree),
-            show_raw: field(&obj, "show_raw", d.show_raw),
+            pane_mode: if obj.contains_key("pane_mode") {
+                field(&obj, "pane_mode", d.pane_mode)
+            } else {
+                PaneMode::from_panes(
+                    field(&obj, "show_tree", true),
+                    field(&obj, "show_raw", true),
+                )
+            },
+            sidebar_visible: field(&obj, "sidebar_visible", d.sidebar_visible),
+            sidebar_width: field(&obj, "sidebar_width", d.sidebar_width),
+            results_height: field(&obj, "results_height", d.results_height),
             recent_files: field(&obj, "recent_files", d.recent_files),
             search_history: field(&obj, "search_history", d.search_history),
         };
@@ -182,10 +258,16 @@ impl Settings {
             COPY_LIMIT_RANGE,
             d.copy_limit_bytes,
         );
-        if !self.show_tree && !self.show_raw {
-            self.show_tree = true;
-            self.show_raw = true;
-        }
+        clamp_f32(
+            &mut self.sidebar_width,
+            SIDEBAR_WIDTH_RANGE,
+            d.sidebar_width,
+        );
+        clamp_f32(
+            &mut self.results_height,
+            RESULTS_HEIGHT_RANGE,
+            d.results_height,
+        );
         if !valid_js_root(&self.js_root) {
             tracing::warn!(
                 "settings: bad js_root {:?}, using {:?}",
@@ -268,6 +350,15 @@ fn field<T: serde::de::DeserializeOwned>(obj: &Map<String, Value>, key: &str, de
             tracing::warn!("settings: bad value for {key} ({e}), using the default");
             default
         }),
+    }
+}
+
+/// Clamps a size into its range; NaN gets the default.
+fn clamp_f32(value: &mut f32, (lo, hi): (f32, f32), default: f32) {
+    if value.is_nan() {
+        *value = default;
+    } else {
+        *value = value.clamp(lo, hi);
     }
 }
 

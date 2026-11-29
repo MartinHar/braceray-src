@@ -76,9 +76,8 @@ pub enum Action {
     SearchJump(usize),
     /// Show or hide the results panel.
     ToggleResults,
-    /// Show or hide the tree or the raw pane (the other one is shown if both would be
-    /// hidden).
-    TogglePane(View),
+    /// Show the tree, the raw view or both.
+    SetPaneMode(PaneMode),
     /// Esc in an empty search field: hide the results and leave the field.
     CloseSearch,
     /// Search for a text from the history.
@@ -102,30 +101,14 @@ pub enum Action {
     CancelCopy,
 }
 
-/// A content pane that can be hidden.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum View {
-    /// The tree (left).
-    Tree,
-    /// The raw text view (right).
-    Raw,
-}
+pub use crate::settings::PaneMode;
 
-impl View {
-    /// Toolbar label.
-    pub fn label(self) -> &'static str {
-        match self {
-            View::Tree => "Tree",
-            View::Raw => "Raw",
-        }
-    }
-
-    /// Key used with Ctrl/Cmd to toggle it.
-    pub fn key(self) -> egui::Key {
-        match self {
-            View::Tree => egui::Key::Num1,
-            View::Raw => egui::Key::Num2,
-        }
+/// Key used with Ctrl/Cmd to pick a pane mode (1 Tree, 2 Split, 3 Raw).
+pub fn pane_key(mode: PaneMode) -> egui::Key {
+    match mode {
+        PaneMode::Tree => egui::Key::Num1,
+        PaneMode::Split => egui::Key::Num2,
+        PaneMode::Raw => egui::Key::Num3,
     }
 }
 

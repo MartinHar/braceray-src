@@ -187,7 +187,7 @@ pub fn show(ctx: &egui::Context, dialog: &mut GoToDialog) -> DialogOutput {
                 }
             });
             if let Some(e) = &dialog.error {
-                ui.label(RichText::new(e).color(theme::error_color(ui.visuals().dark_mode)));
+                ui.label(RichText::new(e).color(theme::error_color(ui)));
             }
         });
     if !open || ctx.input(|i| i.key_pressed(Key::Escape)) {

@@ -365,7 +365,7 @@ fn header(
                 }
             }
             Some(CopyOutcome::Failed(e)) => {
-                ui.label(RichText::new(e).color(theme::error_color(ui.visuals().dark_mode)));
+                ui.label(RichText::new(e).color(theme::error_color(ui)));
                 if ui.small_button("×").clicked() {
                     search.copy.outcome = None;
                 }

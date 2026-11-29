@@ -374,9 +374,11 @@ fn group_size_setting_regroups_and_keeps_expansions() {
     h.state_mut().settings.tree_group_size = 10;
     h.state_mut().tabs[0].set_group_size(10, &braceray_core::job::no_repaint());
     h.run_steps(2);
-    h.get_by_label("[0 … 9]  10 items");
     h.get_by_label("[20 … 29]  10 items");
     // [29] stays expanded (inside its group) and selected.
     h.get_by_label("[0] : 29");
     assert_eq!(selected_label(&h), "[29] : [1]");
+    // The first group is at the top (scrolled out of view in a short window).
+    key(&mut h, Key::Home);
+    h.get_by_label("[0 … 9]  10 items");
 }

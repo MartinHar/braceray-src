@@ -2,7 +2,7 @@
 
 use eframe::egui::{self, RichText, Role};
 
-use super::{Action, View, label_icon};
+use super::{Action, PaneMode, label_icon, pane_key};
 use crate::tab::{OpenDocument, TabState};
 use crate::theme;
 
@@ -16,7 +16,7 @@ pub fn show(
     ui: &mut egui::Ui,
     tabs: &[OpenDocument],
     active: usize,
-    panes: (bool, bool),
+    mode: PaneMode,
     actions: &mut Vec<Action>,
 ) {
     ui.horizontal(|ui| {
@@ -58,23 +58,19 @@ pub fn show(
                 actions.push(Action::ToggleSettings);
             }
             ui.separator();
-            // Right to left: Raw is drawn first so the order reads "Tree Raw".
-            for (view, shown) in [(View::Raw, panes.1), (View::Tree, panes.0)] {
-                let key = match view.key() {
+            // Right to left: Raw is drawn first so the order reads "Tree Split Raw".
+            for m in PaneMode::ALL.into_iter().rev() {
+                let key = match pane_key(m) {
                     egui::Key::Num1 => "1",
-                    _ => "2",
+                    egui::Key::Num2 => "2",
+                    _ => "3",
                 };
-                let verb = if shown { "Hide" } else { "Show" };
                 let b = ui
-                    .add(egui::Button::selectable(shown, view.label()))
-                    .on_hover_text(format!(
-                        "{verb} the {} pane ({})",
-                        view.label().to_lowercase(),
-                        shortcut(ui, key)
-                    ));
-                label_icon(&b, Role::Button, &format!("{} pane", view.label()));
+                    .add(egui::Button::selectable(m == mode, m.label()))
+                    .on_hover_text(format!("{} ({})", m.label(), shortcut(ui, key)));
+                label_icon(&b, Role::RadioButton, &mode_label(m));
                 if b.clicked() {
-                    actions.push(Action::TogglePane(view));
+                    actions.push(Action::SetPaneMode(m));
                 }
             }
         });
@@ -124,6 +120,11 @@ fn tab_button(
             }
         });
     });
+}
+
+/// Accessible name of a pane mode button: "Tree view", "Split view", "Raw view".
+pub fn mode_label(mode: PaneMode) -> String {
+    format!("{} view", mode.label())
 }
 
 /// `"⌘O"` on macOS, `"Ctrl+O"` elsewhere.

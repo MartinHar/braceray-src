@@ -11,7 +11,11 @@ fn round_trip() {
         path_format: PathFormat::Jq,
         js_root: "window.doc".to_owned(),
         copy_limit_bytes: 8 << 20,
-        show_raw: false,
+        accent: Accent::Violet,
+        pane_mode: PaneMode::Tree,
+        sidebar_visible: false,
+        sidebar_width: 300.0,
+        results_height: 400.0,
         ..Settings::default()
     };
     s.push_recent(Path::new("/a.json"));
@@ -20,11 +24,38 @@ fn round_trip() {
 }
 
 #[test]
-fn panes_are_never_both_hidden() {
-    let s = Settings::from_json(r#"{"show_tree": false, "show_raw": false}"#);
-    assert!(s.show_tree && s.show_raw);
-    let s = Settings::from_json(r#"{"show_tree": false}"#);
-    assert!(!s.show_tree && s.show_raw);
+fn old_pane_toggles_become_a_pane_mode() {
+    let mode = |json| Settings::from_json(json).pane_mode;
+    assert_eq!(
+        mode(r#"{"show_tree": false, "show_raw": false}"#),
+        PaneMode::Split
+    );
+    assert_eq!(mode(r#"{"show_tree": false}"#), PaneMode::Raw);
+    assert_eq!(mode(r#"{"show_raw": false}"#), PaneMode::Tree);
+    assert_eq!(mode(r#"{}"#), PaneMode::Split);
+    // The new field wins over the old ones.
+    assert_eq!(
+        mode(r#"{"show_raw": false, "pane_mode": "raw"}"#),
+        PaneMode::Raw
+    );
+    assert_eq!(mode(r#"{"pane_mode": "sideways"}"#), PaneMode::Split);
+}
+
+#[test]
+fn layout_sizes_are_clamped() {
+    let s =
+        Settings::from_json(r#"{"sidebar_width": 20, "results_height": 1e9, "accent": "teal"}"#);
+    assert_eq!(s.sidebar_width, SIDEBAR_WIDTH_RANGE.0);
+    assert_eq!(s.results_height, RESULTS_HEIGHT_RANGE.1);
+    assert_eq!(s.accent, Accent::Cyan);
+    let s = Settings::from_json(r#"{"sidebar_width": "wide"}"#);
+    assert_eq!(s.sidebar_width, DEFAULT_SIDEBAR_WIDTH);
+    let mut s = Settings {
+        results_height: f32::NAN,
+        ..Settings::default()
+    };
+    s.validate();
+    assert_eq!(s.results_height, DEFAULT_RESULTS_HEIGHT);
 }
 
 #[test]

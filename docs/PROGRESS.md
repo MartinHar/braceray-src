@@ -12,9 +12,9 @@
 | Field | Value |
 |---|---|
 | **Current step** | 12b — UI redesign: Native look |
-| **Status** | ⬜ Not started |
-| **Current sub-task** | — |
-| **Next action** | Start step 12b (`docs/specs/steps/12b-ui-redesign-native.md`, reference `docs/design/ui-directions.html` → *Chosen: Native*) when Martin says so; then step 13. Before a risky push: `scripts/ci-local.sh` |
+| **Status** | 🟦 In progress (started 2026-11-29) |
+| **Current sub-task** | 12b-2 shell layout |
+| **Next action** | 12b-2: icons, sidebar, toolbar, pane headers, inspector, path bar (move layout out of `app/mod.rs`, now 537 lines). Before a risky push: `scripts/ci-local.sh` |
 | **Last updated** | 2026-11-29 |
 | **Last session by** | Claude Code |
 | **Latest version** | [v0.1.0](https://github.com/MartinHar/braceray/releases/tag/v0.1.0) (2026-11-29) |
@@ -47,7 +47,7 @@
 | 10 | Search UI | MVP | ✅ | 2026-11-27 | 2026-11-29 | de4c6e2 (10a), e8bbdd6 (10b) |
 | 11 | Breadcrumbs & copy | MVP | ✅ | 2026-11-28 | 2026-11-28 | fd02f47 (11a), 2bb48fc (fix), d6bf770 (11b) |
 | 12 | MVP hardening & release v0.1.0 | MVP | ✅ | 2026-11-28 | 2026-11-29 | 0d249f4, tag v0.1.0 (release run 46251181812) |
-| 12b | UI redesign: Native look (ADR 032) | v1 | ⬜ | | | |
+| 12b | UI redesign: Native look (ADR 032) | v1 | 🟦 | 2026-11-29 | | |
 | 13 | Advanced search (regex, keys/values) | v1 | ⬜ | | | |
 | 14 | JSONPath queries | v1 | ⬜ | | | |
 | 15 | Bookmarks | v1 | ⬜ | | | |
@@ -658,6 +658,47 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 
 **Known limitations**
 - Windows checked in a Windows 11 VM (UTM, emulated): release zip launch (I-020) and shortcuts (I-015) OK. Index speed on a real x64 machine is still unmeasured (I-004): a VM on Apple Silicon can't measure it.
+
+### Step 12b — UI redesign: the "Native" look
+**Status:** 🟦 In progress · **Started:** 2026-11-29 · **Finished:** —
+
+**Plan**
+- 12b-1 visual system
+  - [x] `theme/` module: token sets (light / dark × macOS / Windows), `Accent` (6) with derived `accent_soft` / `hl` / `sel` / `sel_line`, syntax colours (Green → teal strings, Orange → teal numbers); egui `Visuals` built from the tokens
+  - [x] WCAG contrast unit test: every text token on its backgrounds and on-accent text on the accent ≥ 4.5:1 for all 6 accents × light / dark × platform
+  - [x] Fonts: bundled Inter (variable) + JetBrains Mono (variable), OFL texts next to them; system UI font (SF Pro / Segoe UI Variable / Segoe UI) loaded on a worker at startup and swapped in when ready, Inter when it can't be read; semibold family via the `wght` axis
+  - [x] Settings: `accent`, `pane_mode` (Tree / Split / Raw, migrated from `show_tree` / `show_raw`), `sidebar_visible`, `sidebar_width`, `results_height`; validation + tests; Settings → Appearance → Accent swatches (live)
+- 12b-2 shell layout
+  - [ ] Icon set (stroke icons drawn with the painter, 16 px grid, from the reference page's shapes)
+  - [ ] Sidebar: Open (switch, × on hover, middle-click close, state marker), Recent (open; missing greyed + Remove on hover), Bookmarks placeholder, Settings at the bottom; resizable 180–360, Ctrl/Cmd+0 toggle; replaces the tab strip
+  - [ ] Toolbar (52 px): title + subtitle (size · index state / Indexing… % + Cancel), segmented Tree · Split · Raw (Ctrl/Cmd+1/2/3), search field with toggles inside, count, ↑ ↓, history; Help / About / shortcuts stay reachable (View / Help menu button)
+  - [ ] Pane headers (30 px): "Tree"; "Source" with Pretty | Original + Go to
+  - [ ] Results inspector: header (Results · count · Copy paths), columns # · path · context · line, zebra, current row accent; height remembered
+  - [ ] Path bar: breadcrumb (+ siblings), copy path, Ln/Col, index info tooltip, memory; replaces breadcrumb bar + status bar
+- 12b-3 content and states
+  - [ ] Tree rows: no type badge (type in tooltip and path bar), counts in `faint`, match dot at the right edge, selection = `sel` + 2 px bar, 24 px rows
+  - [ ] Raw view + results colours from the tokens (syntax, line numbers, current line, match highlight)
+  - [ ] Empty / error / indexing / UTF-16 / invalid banner restyled (centred, one primary button, text-button secondaries)
+- 12b-4 platforms
+  - [ ] macOS: full-size content view, transparent title bar, traffic lights in the sidebar's top 52 px (drag area), Finder-style selected item
+  - [ ] Windows / Linux: system title bar, Fluent-style selected item (fill + 3 px bar)
+- 12b-5 tests and docs
+  - [ ] kittest: overlap walker (900 × 560, 1280 × 800, 1920 × 1080, both themes); sidebar; segmented control + shortcuts; search toggles; inspector resize persists; path bar; accent persists; existing kittests updated
+  - [ ] Frame p99 < 16 ms on `orders_2g.json` (release build, overlay)
+  - [ ] Manual screenshots macOS (+ Windows in UTM) vs the reference page; README screenshot, shortcuts table, THIRD_PARTY_LICENSES.md (fonts, icons), CHANGELOG, ADR entries
+
+**Acceptance criteria** (copied from the step file)
+- [ ] The app matches the reference design's *Chosen: Native* section in light and dark on macOS and Windows (side-by-side screenshots in the PR / PROGRESS).
+- [ ] No widget overlaps another at any window size down to the minimum (900 × 560): kittest walks the accesskit tree at 900 × 560, 1280 × 800 and 1920 × 1080 and asserts that the rects of sibling interactive widgets don't intersect and every label is fully inside its parent.
+- [x] All six accents × light / dark: text on the accent and every text token on its background ≥ 4.5:1 (unit test computes WCAG contrast from the token table). (`theme::palette` tests: every text/background pair the UI draws, both platforms; the reference `faint` / punctuation greys and light strings / numbers are a shade darker or lighter to pass, matched text is drawn in `text` on the highlight, ADR 033)
+- [ ] Accent and pane mode (Tree / Split / Raw), sidebar width and visibility, results height are saved in the settings and restored.
+- [ ] Every existing feature is reachable as before: open (button, dialog, drag & drop, recent, Open With), close, switch file, search + toggles + history, results, breadcrumbs + siblings, copy path / value, Go to, settings, About, shortcuts dialog; all existing kittests pass (labels updated where the UI text changed).
+- [ ] Performance unchanged: tree / raw / results frame p99 < 16 ms on `orders_2g.json` in the release build (debug overlay); no new work on the UI thread proportional to file size.
+- [ ] No missing glyphs in either theme on macOS and Windows (missing-glyph policy panics in tests, as today).
+- [ ] README screenshot, shortcuts table (Ctrl/Cmd+1/2/3, Ctrl/Cmd+0) and THIRD_PARTY_LICENSES.md (fonts, icon set) updated.
+
+**Quality gates (last run)**
+- [ ] fmt · [ ] clippy · [ ] tests · [ ] cargo deny
 
 ---
 

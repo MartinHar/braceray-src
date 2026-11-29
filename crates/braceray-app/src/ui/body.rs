@@ -19,16 +19,17 @@ const NOTICE: std::time::Duration = std::time::Duration::from_secs(4);
 /// Prefix of the preview strip text ("Preview: indexing… 37 %").
 pub const PREVIEW_LABEL: &str = "Preview: indexing…";
 
-/// Draws tab `i` with the panes `(tree, raw)` that are switched on (at least one); returns
+/// Draws tab `i` with the panes of `mode`; returns
 /// the number of rows drawn (debug overlay).
 pub fn show(
     ui: &mut egui::Ui,
     i: usize,
     tab: &mut OpenDocument,
-    (show_tree, show_raw): (bool, bool),
+    mode: super::PaneMode,
     repaint: &Repaint,
     actions: &mut Vec<Action>,
 ) -> usize {
+    let (show_tree, show_raw) = (mode.shows_tree(), mode.shows_raw());
     if let Some(b) = &tab.banner {
         banner::show(ui, i, b, tab.browse_invalid, actions);
         ui.add_space(8.0);
@@ -182,7 +183,7 @@ pub fn show(
             });
         }
         TabState::Failed { message, details } => {
-            let color = theme::error_color(ui.visuals().dark_mode);
+            let color = theme::error_color(ui);
             centered(ui, |ui| {
                 ui.label(RichText::new(message).color(color).size(15.0));
                 ui.add_space(8.0);
