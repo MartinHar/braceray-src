@@ -701,7 +701,7 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 - [x] fmt · [x] clippy · [x] tests (331 passed, 0 failed, 9 ignored) · [x] cargo deny — 2026-11-29, M3 Pro, macOS
 
 **Known limitations / still open**
-- macOS traffic lights: not seen by Claude (no screen-recording permission); Martin to check their position against the sidebar strip.
+- macOS traffic lights: centred in the toolbar strip (ADR 035), checked on screen with real clicks.
 - Windows (UTM): system title bar, Segoe UI loading, Fluent selection, glyphs and screenshots not checked yet.
 - Side-by-side screenshots vs the reference page: macOS light / dark taken during the step (scratch); the PR / PROGRESS set waits for the Windows run.
 

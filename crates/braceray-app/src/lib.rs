@@ -13,6 +13,7 @@ pub mod settings;
 pub mod tab;
 mod tab_search;
 pub mod theme;
+pub mod titlebar;
 pub mod tree_view;
 pub mod ui;
 

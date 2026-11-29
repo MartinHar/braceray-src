@@ -447,6 +447,14 @@ impl BracerayApp {
 impl eframe::App for BracerayApp {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         self.set_cpu_usage(frame.info().cpu_usage);
+        if self.top_inset > 0.0 {
+            // macOS: centre the traffic lights in the toolbar strip (ADR 035).
+            crate::titlebar::place_traffic_lights(
+                frame,
+                f64::from(self.top_inset),
+                f64::from(layout::TRAFFIC_LIGHTS_LEFT),
+            );
+        }
         self.show(ui);
     }
 

@@ -13,8 +13,10 @@ use crate::ui::{self, Action};
 pub const PATH_BAR_HEIGHT: f32 = 28.0;
 /// macOS: height of the traffic lights' strip at the top of the sidebar.
 pub const TITLEBAR_HEIGHT: f32 = 52.0;
+/// macOS: left edge of the first traffic light.
+pub const TRAFFIC_LIGHTS_LEFT: f32 = 18.0;
 /// macOS: width the traffic lights need when the sidebar is hidden.
-const TRAFFIC_LIGHTS_WIDTH: f32 = 78.0;
+const TRAFFIC_LIGHTS_WIDTH: f32 = 84.0;
 
 /// Makes `rect` move the window when dragged and zoom it on a double click (macOS
 /// full-size content view). Registered before the widgets on top of it, which win.
