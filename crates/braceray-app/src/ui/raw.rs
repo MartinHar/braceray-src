@@ -20,7 +20,7 @@ use crate::theme;
 use crate::tree_view::TreeView;
 
 /// Height of one row in points.
-pub const ROW_HEIGHT: f32 = 18.0;
+pub const ROW_HEIGHT: f32 = 24.0;
 /// Width of the scrollbar.
 pub(super) const SCROLLBAR: f32 = 12.0;
 /// Accessible name of the scrollbar.
@@ -89,7 +89,7 @@ pub fn show(
         );
         return out;
     }
-    let font = FontId::monospace(13.0);
+    let font = FontId::monospace(theme::fonts::CODE_SIZE);
     let char_w = ui.fonts_mut(|f| f.glyph_width(&font, '0')).max(1.0);
     let gutter_chars = match raw.mode {
         RawMode::Original => format::group_digits(tree.nav().index().lines().line_count()).len(),
@@ -127,12 +127,8 @@ pub fn show(
     out.rows_drawn = rows.len();
     let nav = tree.nav();
     let bytes = nav.bytes();
-    let palette = Palette::new(
-        ui.visuals().dark_mode,
-        theme::accent(ui),
-        ui.visuals().text_color(),
-        ui.visuals().weak_text_color(),
-    );
+    let tokens = theme::tokens(ui);
+    let palette = Palette::new(&tokens);
     let error = theme::error_color(ui);
     let selection = raw.selected_span();
     let flash = raw.flash.and_then(|(span, at)| {
@@ -155,7 +151,7 @@ pub fn show(
     let current = cx.search.and_then(|s| s.current).map(|c| c.m);
     let soft = theme::search_soft(ui);
     let strong = theme::search_strong(ui);
-    let sel_color = ui.visuals().selection.bg_fill;
+    let sel_color = tokens.sel;
     let flash_color = theme::accent(ui);
     let painter = ui.painter_at(rect);
     let text_painter = ui.painter_at(text_rect);
@@ -179,27 +175,35 @@ pub fn show(
 
         // Backgrounds: search matches, the current match, the flash, the selection.
         let first_hit = hits.partition_point(|m| m.end() <= row.span.start);
+        // Matched text is repainted over its fill: `text` on the highlight, `on_accent`
+        // on the current match (syntax colours don't reach 4.5:1 there).
+        let mut recolor: Vec<(Rect, Color32)> = Vec::new();
         for m in hits[first_hit..]
             .iter()
             .take_while(|m| m.offset < row.span.end)
         {
-            let color = if current == Some(*m) { strong } else { soft };
-            fill_chars(
+            let (fill, fg) = if current == Some(*m) {
+                (strong, tokens.on_accent)
+            } else {
+                (soft, tokens.text)
+            };
+            if let Some(r) = fill_chars(
                 &text_painter,
                 &galley,
                 origin,
                 &text,
                 bytes,
                 span_of(*m),
-                color,
-            );
+                fill,
+            ) {
+                recolor.push((r, fg));
+            }
         }
         if let Some(m) = current
             && !hits.contains(&m)
             && m.offset < row.span.end
             && m.end() > row.span.start
-        {
-            fill_chars(
+            && let Some(r) = fill_chars(
                 &text_painter,
                 &galley,
                 origin,
@@ -207,7 +211,9 @@ pub fn show(
                 bytes,
                 span_of(m),
                 strong,
-            );
+            )
+        {
+            recolor.push((r, tokens.on_accent));
         }
         if let Some((span, alpha)) = flash {
             fill_chars(
@@ -240,6 +246,10 @@ pub fn show(
             ctx.request_repaint();
         }
         text_painter.galley(origin, galley.clone(), palette.text);
+        for (r, fg) in recolor {
+            ui.painter_at(r.intersect(text_rect))
+                .galley_with_override_text_color(origin, galley.clone(), fg);
+        }
         gutter(
             ui, &painter, rect, gutter_w, top, row, &font, &palette, cx.tab_id, k, tree,
         );
@@ -402,10 +412,8 @@ fn fill_chars(
     bytes: &[u8],
     span: braceray_core::nav::Span,
     color: Color32,
-) {
-    let Some((a, b)) = text.chars_of(bytes, span) else {
-        return;
-    };
+) -> Option<Rect> {
+    let (a, b) = text.chars_of(bytes, span)?;
     let x0 = galley.pos_from_cursor(egui::text::CCursor::new(a)).min.x;
     let x1 = galley.pos_from_cursor(egui::text::CCursor::new(b)).min.x;
     let r = Rect::from_min_max(
@@ -413,6 +421,7 @@ fn fill_chars(
         pos2(origin.x + x1.max(x0 + 2.0), origin.y + galley.size().y),
     );
     painter.rect_filled(r, 2.0, color);
+    Some(r)
 }
 
 #[allow(clippy::too_many_arguments)]

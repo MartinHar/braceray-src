@@ -4,6 +4,7 @@
 use braceray_core::job::Repaint;
 use eframe::egui::{self, RichText};
 
+use super::empty::{primary_button, text_button};
 use super::{Action, banner, raw, tree};
 use crate::format;
 use crate::panes::Pane;
@@ -42,17 +43,25 @@ pub fn show(
         let tab_id = tab.id;
         if let Some(view) = tab.tree.as_mut() {
             if indexing {
-                ui.horizontal(|ui| {
-                    ui.spinner();
-                    let pct = fraction.unwrap_or(0.0) * 100.0;
-                    ui.label(
-                        RichText::new(format!("{PREVIEW_LABEL} {pct:.0} %"))
-                            .color(theme::accent(ui)),
-                    );
-                    if ui.small_button(CANCEL).clicked() {
-                        actions.push(Action::Cancel(i));
-                    }
-                });
+                let t = theme::tokens(ui);
+                egui::Frame::new()
+                    .fill(t.panel)
+                    .inner_margin(egui::Margin::symmetric(14, 2))
+                    .show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        ui.horizontal(|ui| {
+                            ui.add(egui::Spinner::new().size(12.0).color(t.accent));
+                            let pct = fraction.unwrap_or(0.0) * 100.0;
+                            ui.label(
+                                RichText::new(format!("{PREVIEW_LABEL} {pct:.0} %"))
+                                    .size(theme::fonts::SMALL_SIZE)
+                                    .color(t.muted),
+                            );
+                            if text_button(ui, CANCEL).clicked() {
+                                actions.push(Action::Cancel(i));
+                            }
+                        });
+                    });
             }
             let focus = tab.panes.focus;
             let full_width = ui.available_width();
@@ -135,17 +144,19 @@ pub fn show(
             ui.label(format!("Opening {}…", tab.name));
         }),
         TabState::Indexing { doc, .. } => centered(ui, |ui| {
-            ui.heading(&tab.name);
-            ui.label(RichText::new(format::bytes(doc.len())).weak());
-            ui.add_space(12.0);
+            let t = theme::tokens(ui);
+            ui.label(
+                RichText::new(&tab.name)
+                    .font(theme::fonts::semibold(17.0))
+                    .color(t.text),
+            );
+            ui.label(RichText::new(format::bytes(doc.len())).color(t.muted));
+            ui.add_space(14.0);
             let p = tab.index_progress();
             let fraction = p.map_or(0.0, |p| p.fraction);
-            ui.add(
-                egui::ProgressBar::new(fraction)
-                    .desired_width(ui.available_width().min(480.0))
-                    .fill(theme::accent(ui))
-                    .text(format!("Indexing… {:.0} %", fraction * 100.0)),
-            );
+            ui.label(RichText::new(format!("Indexing… {:.0} %", fraction * 100.0)).color(t.text));
+            ui.add_space(4.0);
+            progress_bar(ui, fraction, &t);
             if let Some(p) = p {
                 let eta = p
                     .eta
@@ -161,7 +172,7 @@ pub fn show(
                 );
             }
             ui.add_space(8.0);
-            if ui.button(CANCEL).clicked() {
+            if text_button(ui, CANCEL).clicked() {
                 actions.push(Action::Cancel(i));
             }
         }),
@@ -184,15 +195,15 @@ pub fn show(
             let color = theme::error_color(ui);
             centered(ui, |ui| {
                 ui.label(RichText::new(message).color(color).size(15.0));
-                ui.add_space(8.0);
-                ui.horizontal(|ui| {
-                    if ui.button("Retry").clicked() {
+                ui.add_space(12.0);
+                buttons_row(ui, |ui| {
+                    if primary_button(ui, "Retry").clicked() {
                         actions.push(Action::Reload(i));
                     }
-                    if ui.button("Copy details").clicked() {
+                    if text_button(ui, "Copy details").clicked() {
                         actions.push(Action::Copy(details.clone()));
                     }
-                    if ui.button("Close tab").clicked() {
+                    if text_button(ui, "Close tab").clicked() {
                         actions.push(Action::Close(i));
                     }
                 });
@@ -200,13 +211,41 @@ pub fn show(
             });
         }
         TabState::Cancelled => centered(ui, |ui| {
-            ui.label("Indexing cancelled.");
-            if ui.button("Retry").clicked() {
+            ui.label(RichText::new("Indexing cancelled.").color(theme::tokens(ui).text));
+            ui.add_space(12.0);
+            if primary_button(ui, "Retry").clicked() {
                 actions.push(Action::Reload(i));
             }
         }),
     }
     rows_drawn
+}
+
+/// A thin accent progress bar (6 px), at most 420 wide.
+fn progress_bar(ui: &mut egui::Ui, fraction: f32, t: &theme::Tokens) {
+    let w = ui.available_width().min(420.0);
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(w, 6.0), egui::Sense::hover());
+    ui.painter().rect_filled(rect, 3.0, t.field);
+    let mut done = rect;
+    done.set_width(rect.width() * fraction.clamp(0.0, 1.0));
+    ui.painter().rect_filled(done, 3.0, t.accent);
+}
+
+/// Buttons side by side, centred as a group.
+fn buttons_row(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
+    // Measure in a sizing pass so the row can be centred.
+    let id = ui.make_persistent_id("buttons_row_width");
+    let width: f32 = ui.data(|d| d.get_temp(id)).unwrap_or(0.0);
+    let pad = ((ui.available_width() - width) / 2.0).max(0.0);
+    let r = ui.horizontal(|ui| {
+        ui.add_space(pad);
+        add(ui);
+    });
+    let used = r.response.rect.width() - pad;
+    if (used - width).abs() > 0.5 {
+        ui.data_mut(|d| d.insert_temp(id, used));
+        ui.ctx().request_repaint();
+    }
 }
 
 fn centered(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {

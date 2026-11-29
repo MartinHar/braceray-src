@@ -23,8 +23,18 @@ pub struct StatusLine {
 impl StatusLine {
     /// The status of `tab`.
     pub fn of(tab: &OpenDocument) -> StatusLine {
+        let mut parts = parts(tab);
+        // The selected value's type (the tree rows don't show it).
+        if let Some(kind) = tab
+            .tree
+            .as_ref()
+            .and_then(|t| t.selected.and_then(|r| t.value_row(r)))
+            .map(|v| super::tree_row::kind_name(v.child.kind))
+        {
+            parts.push(kind.to_owned());
+        }
         StatusLine {
-            parts: parts(tab),
+            parts,
             summary: tab.summary(),
             toast: tab.search.toast.as_ref().map(|(t, _)| t.clone()),
         }

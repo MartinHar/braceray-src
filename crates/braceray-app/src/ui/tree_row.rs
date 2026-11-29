@@ -8,6 +8,7 @@ use eframe::egui::text::{LayoutJob, TextFormat};
 use eframe::egui::{Color32, FontId};
 
 use crate::format;
+use crate::theme::Tokens;
 
 /// Characters shown of a string, key or number.
 pub const PREVIEW_CHARS: usize = 120;
@@ -26,35 +27,50 @@ pub struct Palette {
     pub number: Color32,
     /// `true`, `false`, `null`.
     pub literal: Color32,
-    /// Brackets, indices, counts.
+    /// Brackets, colons.
     pub punct: Color32,
+    /// Indices and group ranges.
+    pub index: Color32,
+    /// Counts and size notes.
+    pub faint: Color32,
     /// Other text.
     pub text: Color32,
 }
 
 impl Palette {
-    /// The palette for a dark or light background.
-    pub fn new(dark: bool, accent: Color32, text: Color32, weak: Color32) -> Self {
-        let rgb = Color32::from_rgb;
-        if dark {
-            Palette {
-                key: accent,
-                string: rgb(0x86, 0xEF, 0xAC),
-                number: rgb(0x93, 0xC5, 0xFD),
-                literal: rgb(0xD8, 0xB4, 0xFE),
-                punct: weak,
-                text,
-            }
-        } else {
-            Palette {
-                key: accent,
-                string: rgb(0x15, 0x80, 0x3D),
-                number: rgb(0x1D, 0x4E, 0xD8),
-                literal: rgb(0x7E, 0x22, 0xCE),
-                punct: weak,
-                text,
-            }
+    /// The palette of a token set.
+    pub fn new(t: &Tokens) -> Self {
+        Palette {
+            key: t.key,
+            string: t.string,
+            number: t.number,
+            literal: t.literal,
+            punct: t.punct,
+            index: t.muted,
+            faint: t.faint,
+            text: t.text,
         }
+    }
+}
+
+/// The type name of a row (tooltip, path bar): `object`, `array`, `string`, …
+pub fn type_name(row: &Row) -> Option<&'static str> {
+    match &row.item {
+        RowItem::Value(v) => Some(kind_name(v.child.kind)),
+        RowItem::Group { .. } => Some("group"),
+        RowItem::Loading { .. } => None,
+    }
+}
+
+/// The name of a value kind.
+pub fn kind_name(kind: ValueKind) -> &'static str {
+    match kind {
+        ValueKind::Object => "object",
+        ValueKind::Array => "array",
+        ValueKind::String => "string",
+        ValueKind::Number => "number",
+        ValueKind::Bool => "boolean",
+        ValueKind::Null => "null",
     }
 }
 
@@ -87,7 +103,7 @@ impl Writer<'_> {
             12.0,
             TextFormat {
                 font_id: FontId::proportional(self.font.size - 1.5),
-                color: self.palette.punct,
+                color: self.palette.faint,
                 ..TextFormat::default()
             },
         );
@@ -122,7 +138,7 @@ pub fn row_text(
                 format::group_digits(range.start),
                 format::group_digits(range.end - 1)
             );
-            w.push(&text, palette.punct);
+            w.push(&text, palette.index);
             w.badge(&format!(
                 "{} items",
                 format::group_digits(range.end - range.start)
@@ -142,13 +158,13 @@ pub fn row_text(
 fn value_row(w: &mut Writer<'_>, bytes: &[u8], v: &ValueRow, cut_at: Option<u64>) {
     let palette = *w.palette;
     match (v.parent, v.child.key) {
-        (None, _) => w.push("root", palette.punct),
+        (None, _) => w.push("root", palette.text),
         (Some(ContainerKind::Object), Some(key)) => {
             w.push(&preview_text(inner(key.slice(bytes))).0, palette.key)
         }
         _ => w.push(
             &format!("[{}]", format::group_digits(v.index)),
-            palette.punct,
+            palette.index,
         ),
     }
     w.push(" : ", palette.punct);
@@ -179,7 +195,7 @@ fn value_row(w: &mut Writer<'_>, bytes: &[u8], v: &ValueRow, cut_at: Option<u64>
                 Some(n) => format::group_digits(n),
                 None => "…".to_owned(),
             };
-            w.push(&format!("{open}{count}{close}"), palette.punct);
+            w.push(&format!("{open}{count}{close}"), palette.faint);
             if len > BIG_VALUE_BYTES && !cut_off {
                 w.badge(&format::bytes(len));
             }

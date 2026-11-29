@@ -111,9 +111,12 @@ fn raw_pos(h: &Harness<'_, BracerayApp>, needle: &str) -> egui::Pos2 {
     let chars = label[..label.find(needle).unwrap()].chars().count() as f32;
     let r = node.rect();
     // Monospace 13 pt: measure the glyph width from egui itself.
-    let w = h
-        .ctx
-        .fonts_mut(|f| f.glyph_width(&egui::FontId::monospace(13.0), '0'));
+    let w = h.ctx.fonts_mut(|f| {
+        f.glyph_width(
+            &egui::FontId::monospace(braceray_app::theme::fonts::CODE_SIZE),
+            '0',
+        )
+    });
     egui::pos2(r.left() + 4.0 + (chars + 0.8) * w, r.center().y)
 }
 
@@ -156,13 +159,12 @@ fn selected_label(h: &Harness<'_, BracerayApp>) -> String {
     braceray_app::ui::tree_row::row_text(
         t.document().bytes(),
         &row,
-        &braceray_app::ui::tree_row::Palette::new(
+        &braceray_app::ui::tree_row::Palette::new(&braceray_app::theme::Tokens::new(
             true,
-            egui::Color32::WHITE,
-            egui::Color32::WHITE,
-            egui::Color32::GRAY,
-        ),
-        egui::FontId::monospace(13.0),
+            braceray_app::theme::Platform::Mac,
+            braceray_app::theme::Accent::Cyan,
+        )),
+        egui::FontId::monospace(braceray_app::theme::fonts::CODE_SIZE),
         None,
     )
     .1
@@ -376,9 +378,12 @@ fn drag_selection_copies_the_exact_source_bytes() {
     assert!(text[0].contains("Երևան 東京"));
 
     // Shift+click extends the selection.
-    let w = h
-        .ctx
-        .fonts_mut(|f| f.glyph_width(&egui::FontId::monospace(13.0), '0'));
+    let w = h.ctx.fonts_mut(|f| {
+        f.glyph_width(
+            &egui::FontId::monospace(braceray_app::theme::fonts::CODE_SIZE),
+            '0',
+        )
+    });
     let c = raw_pos(&h, "\"count\": 3") + egui::vec2(10.0 * w, 0.0); // on the 3
     press(&mut h, c, true, Modifiers::SHIFT);
     press(&mut h, c, false, Modifiers::SHIFT);
@@ -432,7 +437,8 @@ fn mouse_wheel_scrolls_by_rows_both_ways() {
     }
     h.run_steps(30); // smooth scrolling settles
     let down = raw(&h).top_offset();
-    assert!(down > 200, "scrolled down to {down}");
+    // 30 wheel lines of 24 px rows (≈ 7 JSON lines of this file per notch).
+    assert!(down > 120, "scrolled down to {down}");
     for _ in 0..10 {
         h.event(egui::Event::MouseWheel {
             unit: egui::MouseWheelUnit::Line,

@@ -96,19 +96,18 @@ fn selected_label(h: &Harness<'_, BracerayApp>) -> String {
         doc.bytes(),
         &row,
         &palette(),
-        egui::FontId::monospace(13.0),
+        egui::FontId::monospace(braceray_app::theme::fonts::CODE_SIZE),
         None,
     )
     .1
 }
 
 fn palette() -> braceray_app::ui::tree_row::Palette {
-    braceray_app::ui::tree_row::Palette::new(
+    braceray_app::ui::tree_row::Palette::new(&braceray_app::theme::Tokens::new(
         true,
-        egui::Color32::WHITE,
-        egui::Color32::WHITE,
-        egui::Color32::GRAY,
-    )
+        braceray_app::theme::Platform::Mac,
+        braceray_app::theme::Accent::Cyan,
+    ))
 }
 
 fn key(h: &mut Harness<'_, BracerayApp>, key: Key) {

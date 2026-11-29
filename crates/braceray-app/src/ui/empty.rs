@@ -50,3 +50,13 @@ pub fn primary_button(ui: &mut egui::Ui, text: &str) -> egui::Response {
             .min_size(egui::vec2(0.0, 32.0)),
     )
 }
+
+/// A secondary action drawn as accent-coloured text (no frame until hovered).
+pub fn text_button(ui: &mut egui::Ui, text: &str) -> egui::Response {
+    let t = theme::tokens(ui);
+    ui.add(
+        egui::Button::new(RichText::new(text).color(t.accent_text))
+            .frame_when_inactive(false)
+            .min_size(egui::vec2(0.0, 28.0)),
+    )
+}

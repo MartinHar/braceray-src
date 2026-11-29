@@ -120,10 +120,13 @@ pub fn show(ui: &mut egui::Ui, cx: &SidebarContext<'_>, actions: &mut Vec<Action
                 ui,
                 &t,
                 rect,
-                Icon::Bookmark,
-                BOOKMARKS_SOON,
-                None,
-                Look::Dim,
+                Item {
+                    icon: Icon::Bookmark,
+                    name: BOOKMARKS_SOON,
+                    trailing: None,
+                    look: Look::Dim,
+                    reserve: 0.0,
+                },
             );
         });
     footer(ui, &t, actions);
@@ -173,16 +176,26 @@ enum Look {
     Dim,
 }
 
-/// Paints an item: background, icon, name (truncated), trailing text.
-fn paint_item(
-    ui: &egui::Ui,
-    t: &Tokens,
-    rect: Rect,
+/// What an item shows.
+struct Item<'a> {
     icon: Icon,
-    name: &str,
-    trailing: Option<(&str, Color32)>,
+    name: &'a str,
+    /// Small text at the right end (size, state).
+    trailing: Option<(&'a str, Color32)>,
     look: Look,
-) {
+    /// Width kept free at the right end (for the × button).
+    reserve: f32,
+}
+
+/// Paints an item: background, icon, name (truncated), trailing text.
+fn paint_item(ui: &egui::Ui, t: &Tokens, rect: Rect, item: Item<'_>) {
+    let Item {
+        icon,
+        name,
+        trailing,
+        look,
+        reserve,
+    } = item;
     if !ui.is_rect_visible(rect) {
         return;
     }
@@ -212,7 +225,7 @@ fn paint_item(
         Rect::from_center_size(pos2(rect.left() + 16.0, rect.center().y), vec2(16.0, 16.0));
     icons::paint(p, icon_rect, icon, icon_color);
     let text_left = rect.left() + 32.0;
-    let mut right = rect.right() - 8.0;
+    let mut right = rect.right() - 8.0 - reserve;
     if let Some((text, color)) = trailing {
         let color = if selected && mac { t.on_accent } else { color };
         let g = p.layout_no_wrap(
@@ -308,10 +321,13 @@ fn open_item(
         ui,
         t,
         rect,
-        Icon::Braces,
-        &tab.name,
-        trailing.map(|(s, c)| (s.as_str(), *c)),
-        look,
+        Item {
+            icon: Icon::Braces,
+            name: &tab.name,
+            trailing: trailing.map(|(s, c)| (s.as_str(), *c)),
+            look,
+            reserve: if show_close { 22.0 } else { 0.0 },
+        },
     );
     let mac = Platform::current() == Platform::Mac;
     let close = trailing_button(
@@ -353,7 +369,18 @@ fn recent_item(
             egui::WidgetInfo::labeled(Role::Label, false, format!("{name} (missing)"))
         });
         let trailing = (!hovered).then_some(("missing", t.faint));
-        paint_item(ui, t, rect, Icon::Clock, &name, trailing, Look::Dim);
+        paint_item(
+            ui,
+            t,
+            rect,
+            Item {
+                icon: Icon::Clock,
+                name: &name,
+                trailing,
+                look: Look::Dim,
+                reserve: if hovered { 22.0 } else { 0.0 },
+            },
+        );
         let remove = trailing_button(
             ui,
             rect,
@@ -371,7 +398,18 @@ fn recent_item(
             .interact(rect, id, Sense::click())
             .on_hover_text(path.display().to_string());
         label_icon(&r, Role::Link, &name);
-        paint_item(ui, t, rect, Icon::Clock, &name, None, Look::Normal);
+        paint_item(
+            ui,
+            t,
+            rect,
+            Item {
+                icon: Icon::Clock,
+                name: &name,
+                trailing: None,
+                look: Look::Normal,
+                reserve: 0.0,
+            },
+        );
         if r.clicked() {
             actions.push(Action::Open(path.to_path_buf()));
         }
@@ -405,10 +443,13 @@ fn footer(ui: &mut egui::Ui, t: &Tokens, actions: &mut Vec<Action>) {
         ui,
         t,
         settings_rect,
-        Icon::Gear,
-        "Settings",
-        None,
-        Look::Normal,
+        Item {
+            icon: Icon::Gear,
+            name: "Settings",
+            trailing: None,
+            look: Look::Normal,
+            reserve: 0.0,
+        },
     );
     if r.clicked() {
         actions.push(Action::ToggleSettings);

@@ -7,12 +7,10 @@ use braceray_core::job::Repaint;
 use braceray_core::nav::ValueKind;
 use braceray_core::path::PathFormat;
 use braceray_core::tree::{Row, RowItem};
-use eframe::egui::{
-    self, Align2, Color32, FontId, Key, Modifiers, Rect, Role, Sense, Stroke, StrokeKind, pos2,
-    vec2,
-};
+use eframe::egui::{self, Align2, Color32, FontId, Key, Modifiers, Rect, Role, Sense, pos2, vec2};
 
 use super::Action;
+use super::icons::{self, Icon};
 use super::tree_row::{self, Palette};
 use crate::copy_job::PRETTY;
 use crate::format;
@@ -20,7 +18,7 @@ use crate::theme;
 use crate::tree_view::{TreeKey, TreeView};
 
 /// Height of one row in points.
-pub const ROW_HEIGHT: f32 = 22.0;
+pub const ROW_HEIGHT: f32 = 24.0;
 /// Indentation per level.
 const INDENT: f32 = 16.0;
 use super::vlist::SCROLLBAR;
@@ -127,14 +125,9 @@ pub fn show(
     }
     *cx.rows_drawn = rows.rows.len();
 
-    let dark = ui.visuals().dark_mode;
-    let palette = Palette::new(
-        dark,
-        theme::accent(ui),
-        ui.visuals().text_color(),
-        ui.visuals().weak_text_color(),
-    );
-    let font = FontId::monospace(13.0);
+    let t = theme::tokens(ui);
+    let palette = Palette::new(&t);
+    let font = FontId::monospace(theme::fonts::CODE_SIZE);
     let cut_at = (tree.is_preview() && tree.browsed_len() < tree.document().len())
         .then(|| tree.browsed_len());
     let painter = ui.painter_at(list);
@@ -152,50 +145,56 @@ pub fn show(
         response
             .widget_info(|| egui::WidgetInfo::selected(Role::Row, true, selected, label.clone()));
 
+        let response = match tree_row::type_name(row) {
+            Some(name) => response.on_hover_text(name),
+            None => response,
+        };
         if selected {
-            painter.rect_filled(row_rect, 0.0, ui.visuals().selection.bg_fill);
+            painter.rect_filled(row_rect, 0.0, t.sel);
+            let bar = Rect::from_min_size(row_rect.min, vec2(2.0, ROW_HEIGHT));
+            painter.rect_filled(bar, 0.0, t.accent);
         } else if response.hovered() {
-            painter.rect_filled(row_rect, 0.0, ui.visuals().widgets.hovered.weak_bg_fill);
+            painter.rect_filled(row_rect, 0.0, t.hover);
         }
         // Deep rows stop indenting at 40 % of the width and show their depth instead.
         let max_levels = ((list.width() * 0.4) / INDENT).max(1.0) as u32;
-        let x = list.left() + 6.0 + row.depth.min(max_levels) as f32 * INDENT;
+        let x = list.left() + 10.0 + row.depth.min(max_levels) as f32 * INDENT;
         if row.depth > max_levels {
             painter.text(
                 pos2(x - 4.0, row_rect.center().y),
                 Align2::RIGHT_CENTER,
                 format!("depth {}", format::group_digits(u64::from(row.depth))),
                 FontId::proportional(10.0),
-                palette.punct,
+                palette.faint,
             );
         }
         let arrow = Rect::from_center_size(pos2(x + 6.0, row_rect.center().y), vec2(12.0, 12.0));
         if row.expandable() {
-            disclosure(&painter, arrow, row.expanded, palette.punct);
+            disclosure(&painter, arrow, row.expanded, t.faint);
         }
         let galley = ui.fonts_mut(|f| f.layout_job(job));
-        painter.galley(
+        // Text stops before the match marker column at the right edge.
+        let text_clip = Rect::from_min_max(list.min, pos2(list.right() - 22.0, list.bottom()));
+        ui.painter_at(text_clip).galley(
             pos2(x + 16.0, row_rect.center().y - galley.size().y / 2.0),
             galley,
             palette.text,
         );
-        badge(&painter, row_rect, row, palette.punct);
         if let (Some(search), RowItem::Value(v)) = (cx.search.as_deref_mut(), &row.item) {
             let start = v.child.key.map_or(v.child.value.start, |k| k.start);
             if search.marker(start, v.child.value.end) {
                 let current = search
                     .current
                     .is_some_and(|c| c.m.offset >= start && c.m.offset < v.child.value.end);
-                let color = if current {
-                    theme::search_strong(ui)
+                // A small accent dot at the right edge; the current match's is solid
+                // with a soft ring.
+                let c = pos2(row_rect.right() - 12.0, row_rect.center().y);
+                if current {
+                    painter.circle_filled(c, 6.0, t.accent_soft);
+                    painter.circle_filled(c, 3.0, t.accent);
                 } else {
-                    theme::search_soft(ui).gamma_multiply(2.0)
-                };
-                let bar = Rect::from_min_size(
-                    pos2(row_rect.left(), row_rect.top() + 3.0),
-                    vec2(3.0, ROW_HEIGHT - 6.0),
-                );
-                painter.rect_filled(bar, 1.5, color);
+                    painter.circle_filled(c, 3.0, t.accent.gamma_multiply(0.55));
+                }
             }
         }
 
@@ -255,52 +254,12 @@ fn keyboard(ctx: &egui::Context, tree: &mut TreeView, page: u64, repaint: &Repai
 
 /// ▸ / ▾ as a filled triangle.
 fn disclosure(painter: &egui::Painter, r: Rect, expanded: bool, color: Color32) {
-    let c = r.center();
-    let s = 4.0;
-    let points = if expanded {
-        vec![
-            pos2(c.x - s, c.y - s * 0.6),
-            pos2(c.x + s, c.y - s * 0.6),
-            pos2(c.x, c.y + s * 0.7),
-        ]
+    let icon = if expanded {
+        Icon::ChevronDown
     } else {
-        vec![
-            pos2(c.x - s * 0.6, c.y - s),
-            pos2(c.x + s * 0.7, c.y),
-            pos2(c.x - s * 0.6, c.y + s),
-        ]
+        Icon::ChevronRight
     };
-    painter.add(egui::Shape::convex_polygon(points, color, Stroke::NONE));
-}
-
-/// Type badge at the right end of the row.
-fn badge(painter: &egui::Painter, row_rect: Rect, row: &Row, color: Color32) {
-    let text = match &row.item {
-        RowItem::Value(v) => match v.child.kind {
-            braceray_core::nav::ValueKind::Object => "object",
-            braceray_core::nav::ValueKind::Array => "array",
-            braceray_core::nav::ValueKind::String => "string",
-            braceray_core::nav::ValueKind::Number => "number",
-            braceray_core::nav::ValueKind::Bool => "bool",
-            braceray_core::nav::ValueKind::Null => "null",
-        },
-        RowItem::Group { .. } => "group",
-        RowItem::Loading { .. } => return,
-    };
-    let pos = pos2(row_rect.right() - 10.0, row_rect.center().y);
-    let r = painter.text(
-        pos,
-        Align2::RIGHT_CENTER,
-        text,
-        FontId::proportional(11.0),
-        color,
-    );
-    painter.rect_stroke(
-        r.expand2(vec2(5.0, 1.0)),
-        4.0,
-        Stroke::new(1.0, color.gamma_multiply(0.4)),
-        StrokeKind::Outside,
-    );
+    icons::paint(painter, r, icon, color);
 }
 
 fn context_menu(

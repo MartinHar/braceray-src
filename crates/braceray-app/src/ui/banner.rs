@@ -1,8 +1,10 @@
-//! Message bar with a coloured stripe, copyable details and actions.
+//! Message strip with a coloured bar, copyable details and actions (one primary button,
+//! the others as text buttons).
 
 use eframe::egui::{self, RichText};
 
 use super::Action;
+use super::empty::{primary_button, text_button};
 use crate::tab::{Banner, BannerKind};
 use crate::theme;
 
@@ -14,43 +16,60 @@ pub fn show(
     browse_invalid: bool,
     actions: &mut Vec<Action>,
 ) {
+    let t = theme::tokens(ui);
     let color = match banner.kind {
-        BannerKind::InvalidJson => theme::error_color(ui),
-        BannerKind::FileChanged => theme::warn_color(ui),
+        BannerKind::InvalidJson => t.error,
+        BannerKind::FileChanged => t.warn,
     };
-    egui::Frame::new()
-        .fill(color.gamma_multiply(0.12))
-        .stroke(egui::Stroke::new(1.0, color.gamma_multiply(0.6)))
-        .corner_radius(theme::ROUNDING)
-        .inner_margin(egui::Margin::symmetric(12, 8))
+    // A quiet strip across the content: no tint (text keeps its contrast), a coloured bar
+    // on the left, a line below.
+    let r = egui::Frame::new()
+        .fill(t.panel)
+        .inner_margin(egui::Margin {
+            left: 17,
+            right: 14,
+            top: 8,
+            bottom: 6,
+        })
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new(&banner.message).color(color).strong());
+                ui.label(RichText::new(&banner.message).color(t.text));
             });
+            ui.add_space(2.0);
             ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 4.0;
                 match banner.kind {
                     BannerKind::InvalidJson if !browse_invalid => {
-                        if ui.button("Open anyway").clicked() {
+                        if primary_button(ui, "Open anyway").clicked() {
                             actions.push(Action::OpenAnyway(tab));
                         }
                     }
                     BannerKind::InvalidJson => {}
                     BannerKind::FileChanged => {
-                        if ui.button("Reload").clicked() {
+                        if primary_button(ui, "Reload").clicked() {
                             actions.push(Action::Reload(tab));
                         }
                     }
                 }
-                if ui.button("Copy details").clicked() {
+                if text_button(ui, "Copy details").clicked() {
                     actions.push(Action::Copy(banner.details.clone()));
                 }
-                if ui.button("Dismiss").clicked() {
+                if text_button(ui, "Dismiss").clicked() {
                     actions.push(Action::DismissBanner(tab));
                 }
             });
             details(ui, ("banner_details", tab), &banner.details);
-        });
+        })
+        .response
+        .rect;
+    let bar = egui::Rect::from_min_size(r.min, egui::vec2(3.0, r.height()));
+    ui.painter().rect_filled(bar, 0.0, color);
+    ui.painter().hline(
+        r.x_range(),
+        r.bottom() - 0.5,
+        egui::Stroke::new(1.0, t.line),
+    );
 }
 
 /// A collapsible, selectable "Details" block.

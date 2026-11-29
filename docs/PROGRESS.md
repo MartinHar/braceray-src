@@ -13,8 +13,8 @@
 |---|---|
 | **Current step** | 12b — UI redesign: Native look |
 | **Status** | 🟦 In progress (started 2026-11-29) |
-| **Current sub-task** | 12b-3 content and states |
-| **Next action** | 12b-3: tree rows (no type badge, match dots, selection bar, 24 px), raw / results colours, breadcrumb segments, error / indexing / banner states; then 12b-4 platforms. Before a risky push: `scripts/ci-local.sh` |
+| **Current sub-task** | 12b-4 platforms |
+| **Next action** | 12b-4: macOS full-size content view + traffic lights in the sidebar (drag area); then 12b-5 overlap walker + kittests, frame times, screenshots, README / docs. Before a risky push: `scripts/ci-local.sh` |
 | **Last updated** | 2026-11-29 |
 | **Last session by** | Claude Code |
 | **Latest version** | [v0.1.0](https://github.com/MartinHar/braceray/releases/tag/v0.1.0) (2026-11-29) |
@@ -676,9 +676,9 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
   - [x] Results inspector: header (Results · count · Copy paths), columns # · path · context · line, zebra, current row accent; height remembered
   - [x] Path bar: breadcrumb (+ siblings), copy path, Ln/Col, index info tooltip, memory; replaces breadcrumb bar + status bar
 - 12b-3 content and states
-  - [ ] Tree rows: no type badge (type in tooltip and path bar), counts in `faint`, match dot at the right edge, selection = `sel` + 2 px bar, 24 px rows
-  - [ ] Raw view + results colours from the tokens (syntax, line numbers, current line, match highlight)
-  - [ ] Empty / error / indexing / UTF-16 / invalid banner restyled (centred, one primary button, text-button secondaries)
+  - [x] Tree rows: no type badge (type in tooltip and path bar), counts in `faint`, match dot at the right edge, selection = `sel` + 2 px bar, 24 px rows
+  - [x] Raw view + results colours from the tokens (syntax, line numbers, current line, match highlight)
+  - [x] Empty / error / indexing / UTF-16 / invalid banner restyled (centred, one primary button, text-button secondaries)
 - 12b-4 platforms
   - [ ] macOS: full-size content view, transparent title bar, traffic lights in the sidebar's top 52 px (drag area), Finder-style selected item
   - [ ] Windows / Linux: system title bar, Fluent-style selected item (fill + 3 px bar)

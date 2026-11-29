@@ -260,16 +260,23 @@ fn segments(
     repaint: &Repaint,
 ) {
     if rows.is_empty() {
-        ui.label(RichText::new("No selection").weak());
+        ui.label(
+            RichText::new("No selection")
+                .size(12.0)
+                .color(theme::tokens(ui).faint),
+        );
         return;
     }
     let shown = layout(ui, tree, rows, state.expanded.is_some());
+    let t = theme::tokens(ui);
+    let crumb_size = 12.0;
+    ui.spacing_mut().item_spacing.x = 2.0;
     let now = ui.input(|i| i.time);
     let mut hovered = None;
     let mut select = None;
     for (k, item) in shown.iter().enumerate() {
         if k > 0 {
-            ui.label(RichText::new("›").weak());
+            ui.label(RichText::new("›").size(crumb_size).color(t.faint));
         }
         let Some(i) = *item else {
             let hidden = rows.len() - (shown.len() - 1);
@@ -300,14 +307,18 @@ fn segments(
         let label = tree.crumb_label(&v);
         let last = i + 1 == rows.len();
         let text = if last {
-            RichText::new(label).strong()
-        } else {
             RichText::new(label)
+                .font(theme::fonts::semibold(crumb_size))
+                .color(t.text)
+        } else {
+            RichText::new(label).size(crumb_size).color(t.muted)
         };
-        let r = ui.add(egui::Button::selectable(
-            last && tree.selected == Some(rows[i]),
-            text,
-        ));
+        // Frameless segments; hover shows a soft fill.
+        let r = ui.add(
+            egui::Button::new(text)
+                .frame_when_inactive(false)
+                .min_size(egui::vec2(0.0, 20.0)),
+        );
         if r.clicked() {
             select = Some(rows[i]);
         }
