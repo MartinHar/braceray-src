@@ -14,7 +14,7 @@
 | **Current step** | 12b — UI redesign: Native look |
 | **Status** | ⬜ Not started |
 | **Current sub-task** | — |
-| **Next action** | Start step 12b (`docs/specs/steps/12b-ui-redesign-native.md`, reference `docs/design/ui-directions.html` → *Chosen: Native*) when Martin says so; then step 13. Open question for Martin below (layout presets). Before a risky push: `scripts/ci-local.sh` |
+| **Next action** | Start step 12b (`docs/specs/steps/12b-ui-redesign-native.md`, reference `docs/design/ui-directions.html` → *Chosen: Native*) when Martin says so; then step 13. Before a risky push: `scripts/ci-local.sh` |
 | **Last updated** | 2026-11-29 |
 | **Last session by** | Claude Code |
 | **Latest version** | [v0.1.0](https://github.com/MartinHar/braceray/releases/tag/v0.1.0) (2026-11-29) |
@@ -27,7 +27,7 @@
 - [x] 2026-11-27 · Step 10 · "First results < 200 ms" is met from the search start (17–35 ms), but from the keystroke it is 150 ms debounce + 1–2 frames ≈ 170–220 ms · Is measuring from the search start OK, or should the debounce go down (e.g. 100 ms) so it holds from the keystroke too? Not blocking · Resolved: Martin checked the app ("all looks good"); the 150 ms debounce stays
 - [x] 2026-11-28 · Step 12 · I-007 macOS "Open With" needs `unsafe` (objc2 app delegate) in the app crate · Resolved: Martin OK'd the `unsafe` for this; built with the `.app` packaging in 12d (add the module to the CLAUDE.md exception list then). Windows needs no code: Explorer passes the file as a command-line argument, which already works
 - [x] 2026-11-29 · Step 17 · Martin (Windows check): can v1 convert UTF-16 files? · Resolved: yes, "Convert to UTF-8…" on the encoding error screen, planned in step 17 (spec + ADR 031)
-- [ ] 2026-11-29 · Step 12b · Also offer the five directions as layout settings + a "Layout" preset menu (results bottom / right / sidebar, single pane, sidebar on / off, density)? Not blocking; left out of 12b for now (ADR 032) · Martin: yes / later / no
+- [x] 2026-11-29 · Step 12b · Also offer the five directions as layout settings + a "Layout" preset menu? · Resolved: Martin: not at all. One layout (Native) only (ADR 032)
 <!-- Format: - [ ] YYYY-MM-DD · Step NN · question or blocker · what you need from me -->
 
 ---

@@ -41,8 +41,8 @@ Replace today's stock-egui look (three stacked toolbars, grey pill buttons, a ty
 - **Tree rows:** no type badge on every row (type in the tooltip and in the path bar); container counts in `faint`; match marker = a small accent dot at the row's right edge (current: solid with a ring); selection = `sel` fill + 2 px accent bar.
 - **Density:** row height 24 px (tree, raw), 26 px (results).
 
-## Out of scope here (possible follow-up, needs Martin's OK — see PROGRESS blockers)
-- Layout settings + presets (results position bottom / right / sidebar, single pane, sidebar on / off, compact / comfortable) with a "Layout" preset menu (Editor, Quiet, Native, Focus, Classic).
+## Out of scope
+- Layout settings / presets for the other four directions: **not planned** (Martin, 2026-11-29). Native is the only layout.
 - "System" accent that follows the OS accent colour (macOS needs an `unsafe` objc call → Martin's OK; Windows a registry read).
 
 ## Acceptance criteria
