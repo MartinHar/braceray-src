@@ -23,12 +23,19 @@ Get data **out**: save search or JSONPath results as a new JSON file, or turn an
 - Missing keys → empty cells. Show a summary at the end: rows written, columns, elements skipped (not objects), time.
 - Excel row limit note: if rows > 1,048,576, warn that Excel will truncate (the file is still written fully).
 
+## Convert UTF-16 / UTF-32 → UTF-8 (added 2026-11-29, Martin; ADR 031)
+- Entry point: the encoding error screen ("This file is UTF-16 LE …") gets a **"Convert to UTF-8…"** button next to Retry.
+- Save dialog, default `<name>.utf8.json` next to the original. The original is never modified (Braceray stays read-only).
+- Handles UTF-16 LE / BE (with or without BOM, as detected by `Document`) and UTF-32 LE / BE. Streaming: read the mmap in chunks (split on code-unit / surrogate-pair boundaries), transcode with `std` (`char::decode_utf16`), write through the same `BufWriter` + `.part` + rename path as the exporters. Unpaired surrogates / invalid code points → U+FFFD, counted and shown in the summary.
+- Background job with progress and Cancel; checks free disk space first (output ≈ 0.5–1.5 × input). When done, the converted file opens in the same tab.
+
 ## Acceptance criteria
 - [ ] Exporting 1,000,000 matched records from the 2 GB file runs at ≥ 500 MB/s of output in original format, and the output parses with serde as a valid array / NDJSON.
 - [ ] Pretty/minified exports re-parse to the same values.
 - [ ] CSV from `orders` (array of objects) opens in LibreOffice/Excel with correct Unicode, quotes and newlines; a CSV parser round-trip test (`csv` crate as oracle) passes.
 - [ ] Cancel removes the partial file; disk-full errors are reported clearly.
+- [ ] "Convert to UTF-8…" turns every UTF-16 / UTF-32 fixture (`tests/fixtures/encoding`) into UTF-8 that equals the oracle (`String::from_utf16` / manual UTF-32 decode) and opens it; a generated 1 GB UTF-16 file converts with flat memory, progress and Cancel (partial file removed).
 - [ ] Version bumped to **1.0.0**, CHANGELOG updated, release via the tag workflow, PERF.md updated with v1 numbers (regex, JSONPath, export).
 
 ## Tests
-Core oracle tests for both exporters (small fixtures, proptest for CSV escaping), dedup logic, cancel behaviour, kittest for the dialogs.
+Core oracle tests for both exporters and the UTF-8 converter (proptest: random strings incl. surrogate pairs and chunk boundaries) (small fixtures, proptest for CSV escaping), dedup logic, cancel behaviour, kittest for the dialogs.

@@ -92,4 +92,4 @@ These targets are checked by the benchmark harness in step 12 and recorded in `d
 ## Known limitations (documented, by design)
 - Search works on the **raw bytes** of the file. A string written with escapes (`"café"`) does not match a search for `café`. (Possible later: a "decode escapes" option.)
 - Read-only. If the file changes on disk while it's open, Braceray detects it and offers to reload.
-- UTF-8 only (with or without BOM). UTF-16/32 files are detected and rejected with a clear message.
+- UTF-8 only (with or without BOM). UTF-16/32 files are detected and rejected with a clear message; from v1 (step 17) that screen offers "Convert to UTF-8…", which writes a UTF-8 copy and opens it.

@@ -14,7 +14,7 @@
 | **Current step** | 13 — Advanced search (regex, keys/values) |
 | **Status** | ⬜ Not started |
 | **Current sub-task** | — |
-| **Next action** | Start step 13 (when Martin says so). Open from step 12: Windows checks in the Windows phase on Martin's UTM VM (I-020 release zip on a clean Windows, I-015 shortcuts, I-004 x64 speed); then tick the Windows line in release issue #1 and close it. Optional: delete the `v0.1.0-rc.1` pre-release (Martin's call). Before a risky push: `scripts/ci-local.sh` |
+| **Next action** | Start step 13 when Martin says so. Steps 01–12 ✅ (MVP done, v0.1.0 released and checked on macOS + Windows 11). Still open, no step blocked: I-004 x64 speed on a real PC; optional I-003 / I-005. Step 17 now also has "Convert to UTF-8…" (ADR 031). Optional: delete the `v0.1.0-rc.1` pre-release (Martin's call). Before a risky push: `scripts/ci-local.sh` |
 | **Last updated** | 2026-11-29 |
 | **Last session by** | Claude Code |
 | **Latest version** | [v0.1.0](https://github.com/MartinHar/braceray/releases/tag/v0.1.0) (2026-11-29) |
@@ -26,6 +26,7 @@
 - [x] 2026-11-27 · Step 06 · Installing `egui_mcp` was blocked by Claude Code's permission policy · Resolved: Martin installed it (binary `egui-mcp`); driven over stdio JSON-RPC. Register with `claude mcp add egui -- egui-mcp` to get the tools natively
 - [x] 2026-11-27 · Step 10 · "First results < 200 ms" is met from the search start (17–35 ms), but from the keystroke it is 150 ms debounce + 1–2 frames ≈ 170–220 ms · Is measuring from the search start OK, or should the debounce go down (e.g. 100 ms) so it holds from the keystroke too? Not blocking · Resolved: Martin checked the app ("all looks good"); the 150 ms debounce stays
 - [x] 2026-11-28 · Step 12 · I-007 macOS "Open With" needs `unsafe` (objc2 app delegate) in the app crate · Resolved: Martin OK'd the `unsafe` for this; built with the `.app` packaging in 12d (add the module to the CLAUDE.md exception list then). Windows needs no code: Explorer passes the file as a command-line argument, which already works
+- [x] 2026-11-29 · Step 17 · Martin (Windows check): can v1 convert UTF-16 files? · Resolved: yes, "Convert to UTF-8…" on the encoding error screen, planned in step 17 (spec + ADR 031)
 <!-- Format: - [ ] YYYY-MM-DD · Step NN · question or blocker · what you need from me -->
 
 ---
@@ -42,9 +43,9 @@
 | 07 | Tree view | MVP | ✅ | 2026-11-27 | 2026-11-27 | fe313f8, e202057 |
 | 08 | Raw text view | MVP | ✅ | 2026-11-27 | 2026-11-27 | ebda464 (8a), d4c6a23 (8b) |
 | 09 | Search engine (core) | MVP | ✅ | 2026-11-27 | 2026-11-27 | 2419a48 |
-| 10 | Search UI | MVP | ⚠️ | 2026-11-27 | 2026-11-27 | de4c6e2 (10a), e8bbdd6 (10b) |
+| 10 | Search UI | MVP | ✅ | 2026-11-27 | 2026-11-29 | de4c6e2 (10a), e8bbdd6 (10b) |
 | 11 | Breadcrumbs & copy | MVP | ✅ | 2026-11-28 | 2026-11-28 | fd02f47 (11a), 2bb48fc (fix), d6bf770 (11b) |
-| 12 | MVP hardening & release v0.1.0 | MVP | ⚠️ | 2026-11-28 | 2026-11-29 | 0d249f4, tag v0.1.0 (release run 46251181812) |
+| 12 | MVP hardening & release v0.1.0 | MVP | ✅ | 2026-11-28 | 2026-11-29 | 0d249f4, tag v0.1.0 (release run 46251181812) |
 | 13 | Advanced search (regex, keys/values) | v1 | ⬜ | | | |
 | 14 | JSONPath queries | v1 | ⬜ | | | |
 | 15 | Bookmarks | v1 | ⬜ | | | |
@@ -527,7 +528,7 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 - 023: engines, Armenian ligature rule, whole-word rule, chain stitching, capped store with memory budget, chain starts for navigation beyond the cap, API differences.
 
 ### Step 10 — Search UI
-**Status:** ⚠️ Done with known issues · **Started:** 2026-11-27 · **Finished:** 2026-11-27
+**Status:** ✅ Done · **Started:** 2026-11-27 · **Finished:** 2026-11-29 (Windows shortcut check)
 
 **Plan**
 - [x] Core: dedicated search thread pool (I-014); `SearchHandle::matches_in` (highlights) and a cloneable `SearchNav` for next/prev on a worker; `path::jsonpath` formatting of `PathSegment`s
@@ -547,7 +548,7 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 - [x] Clicking any result (first, middle, last, beyond the stored cap via F3) lands on the right node in the tree and the right bytes in the raw view. (app + screenshots: #1, #3, #12,253, #24,503; `e` with 73 M matches: F3 past #5,000,000; kittests with a cap of 1,000)
 - [x] Changing a toggle re-runs the search instantly; typing cancels the previous search (no stale results). (kittest `toggles_rerun_the_search_and_typing_replaces_it`; a new query drops the old handle, which cancels it)
 - [x] Search works while indexing is still running; paths fill in when the index is ready. (kittest with indexing held; `search_big` on 2 GB during the build)
-- [ ] All keyboard shortcuts work on Windows and macOS. (macOS in the app; kittests with egui set to Windows (Ctrl) and macOS (Cmd, ⌘G) pass. Not run on a real Windows machine yet: I-015, step 12)
+- [x] All keyboard shortcuts work on Windows and macOS. (macOS in the app; kittests with egui set to Windows (Ctrl) and macOS (Cmd, ⌘G) pass; Windows 11 (UTM VM) with the v0.1.0 release by Martin, 2026-11-29: all OK, I-015)
 
 **Quality gates (last run)**
 - [x] fmt · [x] clippy · [x] tests (256 passed, 0 failed, 9 ignored; ignored `search_big` (app and core) pass with `--ignored`) · [x] cargo deny · [x] benches (search faster; others within noise of step 09, see PERF.md). Run 2026-11-27 on M3 Pro, macOS.
@@ -608,7 +609,7 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 ---
 
 ### Step 12 — MVP hardening, benchmarks & release v0.1.0
-**Status:** ⚠️ Done with known issues (Windows checks wait for the UTM phase) · **Started:** 2026-11-28 · **Finished:** 2026-11-29
+**Status:** ✅ Done · **Started:** 2026-11-28 · **Finished:** 2026-11-29
 
 **Plan**
 - 12a performance
@@ -640,8 +641,8 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 - [x] Every MVP target in `overview.md` is met on at least one reference machine, and the numbers are in `docs/PERF.md`. (M3 Pro: first content, index warm / cold, cache re-open, plain / case-insensitive search, first result, expand 1M children, index memory, app memory, 60 fps scrolling in the release build; regex / JSONPath / diff are v1 / v2 targets)
 - [x] Fuzzing finds no crashes in 10 min per target. (2026-11-28: 11 min each for `index_any_bytes`, `search_any`, `pretty_range`, 1.1–1.9 M runs each, 0 crashes; `jsonpath_parse` doesn't exist until step 14)
 - [x] `git tag v0.1.0 && git push --tags` produces a GitHub Release with Windows zip, macOS dmg, Linux tar.gz and checksums. (https://github.com/MartinHar/braceray/releases/tag/v0.1.0)
-- [ ] Downloaded builds launch on a clean Windows machine and a Mac (Apple Silicon) following the README steps. (Mac ✅ Martin 2026-11-29 with rc.1; Windows: UTM phase)
-- [ ] The release checklist in `testing-strategy.md` is completed and pasted into the release PR or issue. (pasted into issue #1; all lines ticked except the clean-Windows one, I-020)
+- [x] Downloaded builds launch on a clean Windows machine and a Mac (Apple Silicon) following the README steps. (Mac: Martin 2026-11-29 with rc.1; Windows 11 VM in UTM: Martin 2026-11-29 with v0.1.0, I-020)
+- [x] The release checklist in `testing-strategy.md` is completed and pasted into the release PR or issue. (issue #1, all lines ticked, closed)
 - [x] `CHANGELOG.md` has a `[0.1.0]` section. (dated 2026-11-29; change the date if the tag is made later)
 
 **Quality gates (last run)**
@@ -654,7 +655,7 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 - 12c–e: icon, About dialog, packaging + release workflow, macOS Open With, README, CHANGELOG `[0.1.0]` release notes; rc.1 dry run; Martin's Mac check of rc.1 (found the hidden "JSON Pointer" settings button → fixed); `v0.1.0` released 2026-11-29.
 
 **Known limitations**
-- Not checked on a real Windows machine yet: the release zip on a clean Windows 10/11 with SmartScreen (I-020), keyboard shortcuts (I-015), x64 index speed (I-004). Planned for the Windows phase on Martin's UTM VM.
+- Windows checked in a Windows 11 VM (UTM, emulated): release zip launch (I-020) and shortcuts (I-015) OK. Index speed on a real x64 machine is still unmeasured (I-004): a VM on Apple Silicon can't measure it.
 
 ---
 
@@ -668,6 +669,11 @@ Newest first. One entry per Claude Code session (keep each entry 3–6 lines).
 - Commits: abc1234, def5678
 - Next: …
 -->
+
+### 2026-11-29 (7) · Windows check, v1 plan
+- Martin checked v0.1.0 on a fresh Windows 11 VM (UTM) with the step-by-step guide: "everything is very good" (launch, files, cache, invalid / UTF-16 messages, all shortcuts) → I-015, I-020 resolved; steps 10 and 12 ✅; checklist issue #1 ticked and closed. I-004 (x64 speed) needs a real PC
+- Martin asked for UTF-16 → UTF-8 conversion in v1 → step 17 spec section + criterion, overview.md limitation, ADR 031
+- Next: step 13 when Martin says so
 
 ### 2026-11-29 (6) · Step 12 release v0.1.0
 - Martin: "do it on your own". `scripts/ci-local.sh mac` green (314 passed, 0 failed, 9 ignored; release build, deny); `main` was already pushed (0d249f4), CI run 46250420547 green on 3 OSes
@@ -815,7 +821,7 @@ Issues found during the build that are not fixed yet.
 | I-001 | 01 | Low | CI doesn't run `cargo test` (Martin's request); egui_kittest harness not proven in CI | 12 | Resolved (step 12: `cargo test --workspace --no-fail-fast` on all 3 OSes; green in run 46114991172 after fixing 3 test races and 2 platform assumptions) |
 | I-002 | 02 | Low | CI doesn't generate the 100 MB fixture set (testing-strategy says it should); add with the test step | 12 | Resolved (step 12: Linux job `fixtures + benches (report)`, green) |
 | I-003 | 04 | Low | Index build is limited by the sequential token consumer (~0.9 s of the 1.18 s for 2 GB). A per-chunk grammar check + parallel stitch could approach memory bandwidth. Targets are met, so only if later profiling needs it | 12 | Open |
-| I-004 | 04 | Low | x86 speed only measured under Rosetta; measure `fast_index_2g` on a real Windows x64 machine (reference machine B) | 12 | Open |
+| I-004 | 04 | Low | x86 speed only measured under Rosetta; measure `fast_index_2g` on a real Windows x64 machine (reference machine B) | Later (needs a real x64 Windows PC) | Open |
 | I-005 | 05 | Low | `index_100m/scalar_index` (the reference oracle only) runs at 139–147 ms or 270–300 ms for identical source depending on the build path: code-alignment sensitivity of its byte loop. Production builders are unaffected. Possible fix: `-C llvm-args=-align-loops=64` for benches, or restructure the loop if it ever matters | 12 | Open |
 | I-007 | 06 | Low | macOS "Open With" / double-click: winit 0.30 doesn't forward `application:openURLs:`; needs an objc2 app delegate (unsafe) and a bundled `.app` (ADR 017) | 12 | Resolved (step 12: `open_requests` Apple Event handler, ADR 030; checked with the bundled app via `open -a`, which sends the same event as Finder) |
 | I-008 | 06 | Low | Status-bar memory shows the resident set, which includes mapped file and cache pages (2.24 GB right after building a 2 GB index). Show heap/private memory instead to match the "app memory excluding the mapped file" target | 12 | Resolved (step 12: heap measured with the `alloc-stats` build, ADR 027; normal builds keep the resident set with a tooltip that explains it) |
@@ -824,8 +830,8 @@ Issues found during the build that are not fixed yet.
 | I-011 | 08 | Low | `index_build::cancel_returns_quickly` flakes (≈ 1 in 4 runs of the whole binary: 57–60 ms vs the 50 ms limit) because the binary's 10,000-case proptests load every core at the same time; passes alone. Reproduced on the step 07 commit. Fix: run it in its own test binary or under a lock with the proptests | 12 | Resolved (step 12: own binary `tests/index_cancel.rs`; 3/3 green while 3 fuzzers ran) |
 | I-012 | 08 | Low | Revealing a value tens of thousands of levels deep (raw click / Go to in `deep_100k`, depth 56,250) costs one 20–60 ms frame: `TreeModel::reveal` expands level by level on the UI thread, O(depth × segments). Fix: insert the whole chain of segments in one pass, or reveal on a worker | 12 | Resolved (step 12: reveals deeper than 2,000 levels run on a worker on a clone of the row model, applied if the tree didn't change (else restarted); `deep_100k` Go to @300000/@450000/@800000: CPU frame max 4.0–7.3 ms (was one 20–60 ms frame), selection in ~0.22 s as before) |
 | I-013 | 08 | Low | Tree and raw panes can't be hidden yet (architecture §7: "either can be hidden"); only the split is resizable. Add View toggles (toolbar + shortcuts) and persist them | 12 | Resolved (step 12: Tree / Raw toggles in the toolbar, Ctrl/Cmd+1 / Ctrl/Cmd+2, never both hidden, saved in the settings; kittest `tests/panes.rs`, checked in the app) |
-| I-015 | 10 | Low | Search shortcuts (Ctrl+F, Ctrl+Shift+F, F3/Shift+F3, Enter/Shift+Enter, Esc) checked on macOS and in kittests with egui told it runs on Windows, but not on a real Windows machine | 12 | Open |
-| I-020 | 12 | Low | The v0.1.0 Windows zip isn't tried on a clean Windows 10/11 machine yet (SmartScreen → Run anyway → app starts; release checklist issue #1) | Windows phase | Open |
+| I-015 | 10 | Low | Search shortcuts (Ctrl+F, Ctrl+Shift+F, F3/Shift+F3, Enter/Shift+Enter, Esc) checked on macOS and in kittests with egui told it runs on Windows, but not on a real Windows machine | 12 | Resolved (2026-11-29: Martin checked every shortcut with the v0.1.0 release in a Windows 11 VM (UTM): all OK) |
+| I-020 | 12 | Low | The v0.1.0 Windows zip isn't tried on a clean Windows 10/11 machine yet (SmartScreen → Run anyway → app starts; release checklist issue #1) | Windows phase | Resolved (2026-11-29: Martin, v0.1.0 zip on a fresh Windows 11 VM in UTM: launches, everything works; checklist issue #1 closed) |
 | I-014 | 09 | Medium | Search workers run on the global rayon pool, which the index build also uses. A search started while a 2 GB index builds may wait for pool threads (up to the build time) before its first result; seen in a test where one search's workers queued ~40 ms behind another's. Fix in step 10: a dedicated search pool (or a few dedicated threads), measured with "first result < 200 ms" during indexing | 10 | Resolved (step 10: own search pool; first result 17–35 ms during a 2 GB build) |
 | I-016 | 11 | Low | Copy path (button, menu, Ctrl/Cmd+Shift+C) of a value tens of thousands of levels deep builds the path on the UI thread, O(depth) row reads: one ~17 ms frame at depth 56,250 (`deep_100k`). Fix: build the path from the address on a worker, together with I-012 | 12 | Resolved (step 12: paths of selections deeper than 2,000 levels are built and formatted on a worker as a copy job ("Copied JSONPath"); `deep_100k`: CPU frame max 3.5–9.4 ms, was ~17 ms) |
 | I-017 | 12 | Low | After closing a tab, the heap returns to baseline but the resident set can stay higher for a while (466–960 MB seen once right after closing a freshly built 2 GB tab) | 12 | Won't fix (step 12, investigated): with the index cache off, RSS is back to 20–60 MB 1 s after every close; with it on, the background cache write keeps the index until the entry is written, and RSS is < 160 MB 8 s after most closes. `mi_collect(true)` on every pool thread after a close (tried with Martin's OK) didn't help (some cycles kept 240–360 MB), so it was not committed; no `unsafe` added. Repeated open/close doesn't grow memory |
