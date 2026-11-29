@@ -28,6 +28,7 @@
 - [x] 2026-11-28 · Step 12 · I-007 macOS "Open With" needs `unsafe` (objc2 app delegate) in the app crate · Resolved: Martin OK'd the `unsafe` for this; built with the `.app` packaging in 12d (add the module to the CLAUDE.md exception list then). Windows needs no code: Explorer passes the file as a command-line argument, which already works
 - [x] 2026-11-29 · Step 17 · Martin (Windows check): can v1 convert UTF-16 files? · Resolved: yes, "Convert to UTF-8…" on the encoding error screen, planned in step 17 (spec + ADR 031)
 - [x] 2026-11-29 · Step 12b · Also offer the five directions as layout settings + a "Layout" preset menu? · Resolved: Martin: not at all. One layout (Native) only (ADR 032)
+- [ ] 2026-11-29 · Step 20 (planned) · JSON Schema validation wants the `jsonschema` crate (MIT, default features off) as a new core dependency · OK to add it when step 20 starts? Not blocking now; fallback is a built-in validator for a keyword subset
 <!-- Format: - [ ] YYYY-MM-DD · Step NN · question or blocker · what you need from me -->
 
 ---
@@ -52,10 +53,14 @@
 | 14 | JSONPath queries | v1 | ⬜ | | | |
 | 15 | Bookmarks | v1 | ⬜ | | | |
 | 16 | NDJSON / JSON Lines | v1 | ⬜ | | | |
+| 16b | Table / grid view (added 2026-11-29, ADR 037) | v1 | ⬜ | | | |
 | 17 | Export JSON / CSV · release v1.0.0 | v1 | ⬜ | | | |
 | 18 | Diff two files · release v2.0.0 | v2 | ⬜ | | | |
+| 19 | Command-line tool (added 2026-11-29, ADR 039) | v2.1 | ⬜ | | | |
+| 20 | JSON Schema validation (added 2026-11-29, ADR 039) | v2.1 | ⬜ | | | |
+| 21 | Type generation · release v2.1.0 (added 2026-11-29, ADR 039) | v2.1 | ⬜ | | | |
 
-**MVP:** 12 / 12 · **v1:** 1 / 6 · **v2:** 0 / 1
+**MVP:** 12 / 12 · **v1:** 1 / 7 · **v2:** 0 / 1 · **v2.1:** 0 / 3
 
 ### MVP time estimate (made 2026-11-25, after step 01)
 About **15–20 working sessions** for steps 02–12, or **2–4 calendar weeks**. At 1–2 sessions a day it's about 2–3 weeks; at a few sessions a week, about 5–6. Step 01 took one session. Update this when real numbers differ.
@@ -718,6 +723,17 @@ Newest first. One entry per Claude Code session (keep each entry 3–6 lines).
 - Commits: abc1234, def5678
 - Next: …
 -->
+
+### 2026-11-29 (14) · Steps 19–21 planned (v2.1)
+- After the Pandia review, Martin OK'd three more features → new phase v2.1: step 19 command-line tool (`braceray-cli`), 20 JSON Schema validation (no DOM), 21 type generation (ADR 039)
+- README: Pandia cells corrected from its own README (10 GB limit, files ≤ 2 GB read into memory)
+- Docs only. Open question for step 20: the `jsonschema` dependency (in *Blockers*)
+
+### 2026-11-29 (13) · Competitor review, step 16b planned
+- Martin asked for alternatives (Dadroit, bigJson, BigJSON/bandusix, Pandia, EmEditor, jless/fx) → added step 16b *Table / grid view* (spec, ADR 037, v1 now 7 steps; step 17 reuses its column discovery)
+- README: "How Braceray compares" grid, built only from facts on each project's own pages (checked 2026-11-29), competitor numbers marked as their claims
+- Docs only; step 13 code in the working tree untouched; not committed
+- Next: continue step 13 (regex finder)
 
 ### 2026-11-29 (12) · Step 12b closed
 - Martin checked the v0.2.0 builds on macOS and Windows (UTM): "all is good"; screenshots skipped → 12b ✅, v1 1 / 6

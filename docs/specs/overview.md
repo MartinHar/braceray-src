@@ -57,10 +57,16 @@ Editors (VS Code, Notepad++), browsers and most JSON viewers parse the whole fil
 - **JSONPath queries** (RFC 9535 subset): `$.users[*].email`, `$..price`, `$.items[?@.price > 10]`
 - **Bookmarks** on nodes (saved per file)
 - **NDJSON / JSON Lines** support
+- **Table / grid view** for arrays of objects and NDJSON records: virtualized rows and columns, sort by column, drill into nested values, copy as TSV (step 16b)
 - **Export**: matching nodes → new JSON file; array of objects → **CSV**
 
 ### v2 (v2.0.0)
 - **Diff two big JSON files**: structural, whitespace-insensitive, optional key-order-insensitive, arrays by index or by key field (e.g. `id`)
+
+### v2.1 (v2.1.0)
+- **Command-line tool** `braceray-cli`: count, search, JSONPath query, get, check, info and export from a terminal, same engine and index cache as the app (step 19)
+- **JSON Schema validation** of huge files without a DOM: violations listed with path and line, click to jump (step 20)
+- **Type generation** from the shape of a node: TypeScript, Rust (serde), Python, Go, JSON Schema (step 21)
 
 ### Explicitly out of scope
 Editing and saving JSON, cloud features, accounts, telemetry, auto-update servers, paid tiers.

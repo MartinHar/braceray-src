@@ -16,7 +16,7 @@ This folder is the complete plan. You give it to Claude Code one step at a time;
 | `overview.md` | What we are building, features per phase, performance targets, project constants |
 | `architecture.md` | Workspace layout, threading model, index design, search design, crate list |
 | `testing-strategy.md` | How every layer is tested (oracle tests, fuzzing, UI tests, perf gates) |
-| `steps/01…18-*.md` | The build steps, in order. Each has goal, implementation notes, acceptance criteria and tests |
+| `steps/01…21-*.md` | The build steps, in order. Each has goal, implementation notes, acceptance criteria and tests |
 
 ## Build order
 
@@ -38,8 +38,12 @@ This folder is the complete plan. You give it to Claude Code one step at a time;
 | 14 | JSONPath queries | v1 | `$.users[*].email`, `$..price`, filters |
 | 15 | Bookmarks | v1 | Saved per file |
 | 16 | NDJSON / JSON Lines | v1 | Record-per-line files |
+| 16b | Table / grid view | v1 | Arrays of objects as a sortable, virtualized table |
 | 17 | Export JSON / CSV | v1 | **v1.0.0** |
 | 18 | Diff two big files | v2 | **v2.0.0** |
+| 19 | Command-line tool | v2.1 | `braceray-cli count / search / query / get / check` |
+| 20 | JSON Schema validation | v2.1 | Violations of a 2 GB file, no DOM |
+| 21 | Type generation | v2.1 | TS / Rust / Python / Go / JSON Schema · **v2.1.0** |
 
 ---
 

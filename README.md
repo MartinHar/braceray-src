@@ -29,8 +29,9 @@ parsed into memory as a whole, so a 2 GB file does not need 20 GB of RAM.
 - A calm native look: sidebar with open and recent files, Tree · Split · Raw (Ctrl/Cmd+1 / 2 / 3),
   dark, light and system themes, six accent colours.
 
-Planned: regex and keys/values search, JSONPath queries, bookmarks, NDJSON (v1); diff of two big
-files (v2). Out of scope: editing, cloud features, accounts, telemetry.
+Planned: regex and keys/values search, JSONPath queries, bookmarks, NDJSON, a table view for
+arrays of objects, export to JSON / CSV (v1); diff of two big files (v2); a command-line tool, JSON Schema
+validation and type generation (v2.1). Out of scope: editing, cloud features, accounts, telemetry.
 
 ## Install
 
@@ -94,6 +95,37 @@ Measured on an Apple M3 Pro (12 cores, 18 GB) with generated test files
 | Case-insensitive search | < 3 s | 21–49 ms | 21–72 ms |
 | Index memory | ≤ 25 % of the file | 21.9 % | 4.2 % |
 | Scrolling tree / raw / results | 60 fps | frames < 16 ms | frames < 16 ms |
+
+## How Braceray compares
+
+Other desktop viewers for large JSON files, as described on their own websites and READMEs
+(checked 2026-11-29). Their size and memory figures are their own claims, not our measurements.
+**✅** yes · **❌** no (they say so) · **🔜** planned · **–** not stated on their pages.
+
+| | **Braceray** | [Dadroit](https://dadroit.com/) | [bigJson](https://github.com/hi-malay/bigjson) | [BigJSON](https://github.com/bandusix/huge-json-viewer) (bandusix) | [Pandia](https://github.com/hendurhance/pandia) |
+|---|---|---|---|---|---|
+| Price | Free | Free for non-commercial use; $98 / yr (Standard), $198 / yr (Advanced) | Free | Free | Free |
+| License | MIT, open source | Proprietary | MIT | MIT | Apache-2.0 |
+| Windows / macOS / Linux | ✅ / ✅ / unofficial | ✅ / ✅ / ✅ | ✅ / ✅ / ✅ | ✅ / ✅ / – | ✅ / ✅ / ✅ |
+| Largest file (stated) | No fixed limit; tested with 2 GB | 50 MB free, 2 GB Standard, 1 TB Advanced | ~3 GB with 16 GB RAM; files larger than RAM "not yet" | 4 GB | 10 GB; editing / validation / compare up to 200 MB |
+| Memory (stated) | File memory-mapped; index 4–22 % of file size | About 1 × file size | Close to the file size | 1.5–2 × file size | Files up to 2 GB read into memory; larger files memory-mapped |
+| Tree view | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Raw text view | ✅ | – | ❌ (not yet) | – | ✅ (code view) |
+| Table / grid view | 🔜 | – | – | – | ✅ |
+| Text search (keys and values) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Regex search | 🔜 | ✅ | – | ✅ | – |
+| JSONPath queries | 🔜 | – | ✅ | – | – |
+| NDJSON / JSON Lines | 🔜 | ✅ | – | ✅ | – |
+| Export to CSV | 🔜 | ✅ | – | ✅ | – |
+| Diff two files | 🔜 | – | ❌ (not yet) | – | ✅ (up to 200 MB) |
+| Editing | ❌ (read-only by design) | – | ❌ | ❌ | ✅ (up to 200 MB) |
+| Index cache (instant re-open) | ✅ | – | – | – | – |
+| Invalid JSON: exact line / column | ✅ | – | – | – | – |
+| Network use | None | – | None | Anonymous usage stats (opt-out) | Daily update check |
+
+Product names are trademarks of their owners and are used only to identify them. Spotted
+something wrong or out of date? Please [open an issue](https://github.com/MartinHar/braceray/issues)
+and we'll fix it.
 
 ## Privacy
 
