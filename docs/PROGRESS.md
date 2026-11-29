@@ -14,7 +14,7 @@
 | **Current step** | 13 — Advanced search (regex, keys/values) |
 | **Status** | ⬜ Not started |
 | **Current sub-task** | — |
-| **Next action** | Martin: OK for I-003 (parallel grammar check, plan in the session log of 2026-11-29 (8)) or skip it; then step 13. Before a risky push: `scripts/ci-local.sh` |
+| **Next action** | Start step 13 (Advanced search: regex, keys/values) when Martin says so. Backlog: nothing open. Before a risky push: `scripts/ci-local.sh` |
 | **Last updated** | 2026-11-29 |
 | **Last session by** | Claude Code |
 | **Latest version** | [v0.1.0](https://github.com/MartinHar/braceray/releases/tag/v0.1.0) (2026-11-29) |
@@ -675,7 +675,7 @@ Newest first. One entry per Claude Code session (keep each entry 3–6 lines).
 - I-004: Martin says indexing on Windows was good → resolved (no numbers). I-005: profiled with `sample`; reverted two loop experiments (noise-level) → won't fix, oracle only
 - Tree markers past the 5 M cap: `search_view::markers` worker + cache; 2 new tests; not checked in the running app through egui-mcp (not on PATH)
 - Tests: 315 passed, 0 failed, 9 ignored · fmt / clippy clean
-- I-003 not started: needs Martin's OK (big change to the index builder, targets already met ~3×)
+- I-003: Martin chose to skip it → won't fix
 
 ### 2026-11-29 (7) · Windows check, v1 plan
 - Martin checked v0.1.0 on a fresh Windows 11 VM (UTM) with the step-by-step guide: "everything is very good" (launch, files, cache, invalid / UTF-16 messages, all shortcuts) → I-015, I-020 resolved; steps 10 and 12 ✅; checklist issue #1 ticked and closed. I-004 (x64 speed) needs a real PC
@@ -827,7 +827,7 @@ Issues found during the build that are not fixed yet.
 |---|---|---|---|---|---|
 | I-001 | 01 | Low | CI doesn't run `cargo test` (Martin's request); egui_kittest harness not proven in CI | 12 | Resolved (step 12: `cargo test --workspace --no-fail-fast` on all 3 OSes; green in run 46114991172 after fixing 3 test races and 2 platform assumptions) |
 | I-002 | 02 | Low | CI doesn't generate the 100 MB fixture set (testing-strategy says it should); add with the test step | 12 | Resolved (step 12: Linux job `fixtures + benches (report)`, green) |
-| I-003 | 04 | Low | Index build is limited by the sequential token consumer (~0.9 s of the 1.18 s for 2 GB). A per-chunk grammar check + parallel stitch could approach memory bandwidth. Targets are met, so only if later profiling needs it | 12 | Open |
+| I-003 | 04 | Low | Index build is limited by the sequential token consumer (~0.9 s of the 1.18 s for 2 GB). A per-chunk grammar check + parallel stitch could approach memory bandwidth. Targets are met, so only if later profiling needs it | 12 | Won't fix (2026-11-29, Martin: skip. Targets met ~3× (2 GB: 1.1–1.7 s vs < 5 s); a parallel grammar check + stitch would cost 2–3 sessions in the index builder for ≈ 0.5 s; cold builds are disk-bound anyway) |
 | I-004 | 04 | Low | x86 speed only measured under Rosetta; measure `fast_index_2g` on a real Windows x64 machine (reference machine B) | Later (needs a real x64 Windows PC) | Resolved (2026-11-29: Martin checked indexing on Windows and found the speed good; no numbers were taken and the check ran in a Windows 11 VM, so a real x64 measurement can still be added to PERF.md when a PC is at hand) |
 | I-005 | 05 | Low | `index_100m/scalar_index` (the reference oracle only) runs at 139–147 ms or 270–300 ms for identical source depending on the build path: code-alignment sensitivity of its byte loop. Production builders are unaffected. Possible fix: `-C llvm-args=-align-loops=64` for benches, or restructure the loop if it ever matters | 12 | Won't fix (2026-11-29: still 265–295 ms in `target/`. `sample` shows `Parser::step` (≈ 2/3) and `string` (≈ 1/3), i.e. the state machine's branches; tight local-index loops for whitespace and strings gave only noise-level gains (p > 0.05) and were reverted to keep the oracle unchanged. Only the test oracle is affected; compare `simd_index_*` in the bench gate, not `scalar_index`) |
 | I-007 | 06 | Low | macOS "Open With" / double-click: winit 0.30 doesn't forward `application:openURLs:`; needs an objc2 app delegate (unsafe) and a bundled `.app` (ADR 017) | 12 | Resolved (step 12: `open_requests` Apple Event handler, ADR 030; checked with the bundled app via `open -a`, which sends the same event as Finder) |
