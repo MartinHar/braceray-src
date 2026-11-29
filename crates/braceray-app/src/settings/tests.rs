@@ -162,3 +162,29 @@ fn default_path_is_absolute() {
         assert!(p.ends_with("settings.json"));
     }
 }
+
+#[test]
+fn search_options_round_trip_and_bad_values() {
+    let s = Settings {
+        remember_search_options: false,
+        search_options: SearchToggles {
+            case_sensitive: true,
+            whole_word: false,
+            regex: true,
+            scope: ScopeChoice::Values,
+        },
+        ..Settings::default()
+    };
+    assert_eq!(Settings::from_json(&s.to_json()), s);
+    assert!(Settings::default().remember_search_options);
+    // A bad scope resets the whole group; missing fields get their defaults.
+    let s = Settings::from_json(r#"{"search_options": {"regex": true, "scope": "both"}}"#);
+    assert_eq!(s.search_options, SearchToggles::default());
+    let s = Settings::from_json(r#"{"search_options": {"scope": "keys"}}"#);
+    assert_eq!(s.search_options.scope, ScopeChoice::Keys);
+    assert!(!s.search_options.regex);
+    assert_eq!(
+        ScopeChoice::Keys.scope(),
+        braceray_core::search::Scope::Keys
+    );
+}

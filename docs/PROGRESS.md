@@ -11,10 +11,10 @@
 ## Current status
 | Field | Value |
 |---|---|
-| **Current step** | 13 — Advanced search (regex, keys/values) |
-| **Status** | 🟦 In progress |
-| **Current sub-task** | 13b app: `.*` toggle, scope chip, inline error, remembered options |
-| **Next action** | Enable `.*` and add the `All ▾` scope chip in `ui/search.rs` |
+| **Current step** | 14 — JSONPath queries |
+| **Status** | ⬜ Not started |
+| **Current sub-task** | — |
+| **Next action** | Start step 14 when Martin says so |
 | **Last updated** | 2026-11-29 |
 | **Last session by** | Claude Code |
 | **Latest version** | [v0.2.0](https://github.com/MartinHar/braceray/releases/tag/v0.2.0) (2026-11-29, Native UI preview; 12b visual checks still open) |
@@ -49,7 +49,7 @@
 | 11 | Breadcrumbs & copy | MVP | ✅ | 2026-11-28 | 2026-11-28 | fd02f47 (11a), 2bb48fc (fix), d6bf770 (11b) |
 | 12 | MVP hardening & release v0.1.0 | MVP | ✅ | 2026-11-28 | 2026-11-29 | 0d249f4, tag v0.1.0 (release run 46251181812) |
 | 12b | UI redesign: Native look (ADR 032) | v1 | ✅ | 2026-11-29 | 2026-11-29 | 7026fb6 … eab8cf2, released in v0.2.0 (5cd5a79) |
-| 13 | Advanced search (regex, keys/values) | v1 | 🟦 | 2026-11-29 | | |
+| 13 | Advanced search (regex, keys/values) | v1 | ✅ | 2026-11-29 | 2026-11-29 | d99e98c (13a), 13b (the commit after 4fbd8a0) |
 | 14 | JSONPath queries | v1 | ⬜ | | | |
 | 15 | Bookmarks | v1 | ⬜ | | | |
 | 16 | NDJSON / JSON Lines | v1 | ⬜ | | | |
@@ -60,7 +60,7 @@
 | 20 | JSON Schema validation (added 2026-11-29, ADR 039) | v2.1 | ⬜ | | | |
 | 21 | Type generation · release v2.1.0 (added 2026-11-29, ADR 039) | v2.1 | ⬜ | | | |
 
-**MVP:** 12 / 12 · **v1:** 1 / 7 · **v2:** 0 / 1 · **v2.1:** 0 / 3
+**MVP:** 12 / 12 · **v1:** 2 / 7 · **v2:** 0 / 1 · **v2.1:** 0 / 3
 
 ### MVP time estimate (made 2026-11-25, after step 01)
 About **15–20 working sessions** for steps 02–12, or **2–4 calendar weeks**. At 1–2 sessions a day it's about 2–3 weeks; at a few sessions a week, about 5–6. Step 01 took one session. Update this when real numbers differ.
@@ -714,7 +714,7 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 ---
 
 ### Step 13 — Advanced search (regex, keys/values)
-**Status:** 🟦 In progress · **Started:** 2026-11-29 · **Finished:** —
+**Status:** ✅ Done · **Started:** 2026-11-29 · **Finished:** 2026-11-29
 
 **Plan**
 - 13a core (`braceray-core::search`)
@@ -725,20 +725,24 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
   - [x] Fuzz: `search_any` with regex and scope flags
   - [x] Benches `search_regex_100m`, `search_scope_100m`; 2 GB timings in PERF.md
 - 13b app
-  - [ ] `.*` toggle on; scope chip `All ▾` (All / Keys / Values) in the field; regex limits in the tooltip; inline error under the field
-  - [ ] Setting "Remember search options" (default on): case, word, regex, scope saved and restored
-  - [ ] kittests: toggles re-run, scope menu, invalid regex error; check in the app with egui-mcp
-  - [ ] Docs: ADR, CHANGELOG, README features / shortcuts if changed
+  - [x] `.*` toggle on; scope chip `All ▾` (All / Keys / Values) in the field; regex limits in the tooltip; inline error under the field; narrow fields (< 320 pt) hide × and shrink the chip (overlap walker at 900 × 560)
+  - [x] Setting "Remember search options" (default on): case, word, regex, scope saved and restored
+  - [x] kittests (`tests/search_advanced.rs`): regex toggle, scope menu, invalid regex error under the field, remembered options; checked in the debug app with egui-mcp (10 MB orders: `SKU-\d{5}` regex 30,043 values / 0 keys, literal 0; `(` → "Unclosed group at position 10" under the field; options saved)
+  - [x] Docs: ADR 038, CHANGELOG, README (features, "Planned" line, comparison row; marked "next release")
 
 **Acceptance criteria** (copied from the step file)
-- [ ] Regex counts equal `Regex::find_iter().count()` on fixtures ≤ 100 MB (with matches that don't cross newlines), with chunk sizes down to 64 B.
-- [ ] Keys / Values counts equal a serde-tree walk count (proptest + golden fixtures), including keys containing `":"` and escaped quotes.
-- [ ] 2 GB warm: simple regex (`\b[A-Z]{3}-\d{4}\b`) < 5 s; Keys-scope literal < 3 s.
-- [ ] A catastrophic pattern (`(a+)+$` style) can't hang the app: the size limit or cancel works within 100 ms.
-- [ ] Invalid regex shows an inline error.
+- [x] Regex counts equal `Regex::find_iter().count()` on fixtures ≤ 100 MB (with matches that don't cross newlines), with chunk sizes down to 64 B. (proptest `regex_matches_find_iter`: 12 patterns, chunks 64 / 65 / 127 / 4096, offsets and lengths equal; generated 4 MB orders at 4096 / 1 MiB; `regex_and_scope_on_a_100m_fixture` (ignored, release) on 100 MB at 4096 / 65,537 / 1 MiB; fuzz `search_any` with regex, 115 k runs)
+- [x] Keys / Values counts equal a serde-tree walk count (proptest + golden fixtures), including keys containing `":"` and escaped quotes. (proptest vs a walk of the generated tree, whose strings include `\"`, `\\`, `:` and `{`; serde walks of 4 golden fixtures, 4 MB generated orders and the 100 MB fixture; `keys_with_colons_quotes_and_escapes`)
+- [x] 2 GB warm: simple regex (`\b[A-Z]{3}-\d{4}\b`) < 5 s; Keys-scope literal < 3 s. (0.10 s / 0.18 s minified; with 6.1 M matches `\b[A-Z]{3}-\d{5}\b` 0.23 s; Keys `email` 0.21 / 0.28 s; PERF.md)
+- [x] A catastrophic pattern (`(a+)+$` style) can't hang the app: the size limit or cancel works within 100 ms. (regex is linear time; 50 MB program / DFA limits with a message; regex chunks ≤ 1 MiB; `tests/search_cancel.rs`: `(a+)+$` and `(\w+\s?)+x\d` stop < 100 ms, the keys / values state pass too)
+- [x] Invalid regex shows an inline error. (under the field + "Error" in the field + results header; kittest `invalid_regex_shows_an_inline_error`, seen in the app)
 
 **Quality gates (last run)**
-- [ ] fmt · [ ] clippy · [ ] tests · [ ] cargo deny · [ ] benches
+- [x] fmt · [x] clippy · [x] tests (360 passed, 0 failed, 11 ignored) · [x] cargo deny · [x] benches (`search` group: plain search within 10 % of step 09) — 2026-11-29, M3 Pro
+
+**Known limitations**
+- Regex matches never contain a line break and are cut at 64 KiB; patterns that can match empty text are refused (ADR 038).
+- A keys / values search reads the file once more first (string states); on 2 GB that is part of the 0.1–0.3 s above.
 
 ---
 
@@ -752,6 +756,13 @@ Newest first. One entry per Claude Code session (keep each entry 3–6 lines).
 - Commits: abc1234, def5678
 - Next: …
 -->
+
+### 2026-11-29 (14) · Step 13 advanced search
+- Did: 13a core (regex engine with match rules + readable errors, keys / values scope via string-state checkpoints and a SIMD cursor, oracle / cancel / fuzz tests, benches, 2 GB timings); 13b app (`.*`, `All ▾` chip, inline error, remembered options, narrow-field layout, kittests, egui-mcp check), ADR 038
+- Tests: 360 passed, 0 failed, 11 ignored; clippy, fmt, deny clean; fuzz `search_any` 115 k runs clean
+- Commits: d99e98c (13a), 13b after 4fbd8a0 (braceray-e8's 16b docs). Both sessions share one git index: commits got mixed twice and were undone by soft resets; split cleanly in the end
+- README: regex / keys-values marked "next release"
+- Next: step 14 when Martin says so
 
 ### 2026-11-29 (14) · Steps 19–21 planned (v2.1)
 - After the Pandia review, Martin OK'd three more features → new phase v2.1: step 19 command-line tool (`braceray-cli`), 20 JSON Schema validation (no DOM), 21 type generation (ADR 039)

@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Regex search: the `.*` toggle in the search field (Rust regex syntax, Unicode). `^` and `$` match at line starts and ends; a match stops at a line break and at 64 KiB; patterns that can match empty text are refused. An invalid pattern shows its problem right under the field ("Unclosed group at position 1").
+- Search in keys or values: the `All ▾` chip in the search field (Keys only / Values only). A match counts when it lies inside one key or one value (a string with its quotes, a number, `true`, `false` or `null`). Works with plain text and regex, also while the file is still being indexed.
+- Settings → Search → Remember search options (on by default): match case, whole word, regex and keys / values come back at the next start.
+
+### Changed
+- On the narrowest windows the search field hides its × button (Esc still clears) and shrinks the scope chip to its arrow, so the typed text keeps room.
+
 ## [0.2.0] - 2026-11-29
 
 A new native look for macOS and Windows: a sidebar with the open and recent files, one toolbar

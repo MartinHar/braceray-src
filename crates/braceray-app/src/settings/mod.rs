@@ -10,6 +10,7 @@ use std::sync::mpsc::{self, Sender};
 
 use braceray_core::cache::CacheSettings;
 use braceray_core::path::{DEFAULT_JS_ROOT, PathFormat};
+use braceray_core::search::Scope;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -45,6 +46,56 @@ impl ThemeChoice {
             ThemeChoice::Light => "Light",
         }
     }
+}
+
+/// Where search matches may be (the search field's `All ▾` chip).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ScopeChoice {
+    /// Anywhere.
+    #[default]
+    All,
+    /// Object keys only.
+    Keys,
+    /// Values only.
+    Values,
+}
+
+impl ScopeChoice {
+    /// All choices, in menu order.
+    pub const ALL: [ScopeChoice; 3] = [ScopeChoice::All, ScopeChoice::Keys, ScopeChoice::Values];
+
+    /// Short label (the chip).
+    pub fn label(self) -> &'static str {
+        match self {
+            ScopeChoice::All => "All",
+            ScopeChoice::Keys => "Keys",
+            ScopeChoice::Values => "Values",
+        }
+    }
+
+    /// The core scope.
+    pub fn scope(self) -> Scope {
+        match self {
+            ScopeChoice::All => Scope::All,
+            ScopeChoice::Keys => Scope::Keys,
+            ScopeChoice::Values => Scope::Values,
+        }
+    }
+}
+
+/// The search toggles, saved when "Remember search options" is on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SearchToggles {
+    /// `Aa`.
+    pub case_sensitive: bool,
+    /// `ab`.
+    pub whole_word: bool,
+    /// `.*`.
+    pub regex: bool,
+    /// `All ▾`.
+    pub scope: ScopeChoice,
 }
 
 /// Which content panes are shown (the toolbar's Tree · Split · Raw).
@@ -130,6 +181,10 @@ pub struct Settings {
     pub recent_files: Vec<PathBuf>,
     /// Recent search texts, newest first.
     pub search_history: Vec<String>,
+    /// Restore the search toggles (`Aa`, `ab`, `.*`, scope) at the next start.
+    pub remember_search_options: bool,
+    /// The last search toggles (kept up to date while `remember_search_options` is on).
+    pub search_options: SearchToggles,
 }
 
 /// Allowed range of [`Settings::index_cache_max_bytes`]: 64 MiB ..= 1 TiB.
@@ -175,6 +230,8 @@ impl Default for Settings {
             results_height: DEFAULT_RESULTS_HEIGHT,
             recent_files: Vec::new(),
             search_history: Vec::new(),
+            remember_search_options: true,
+            search_options: SearchToggles::default(),
         }
     }
 }
@@ -218,6 +275,12 @@ impl Settings {
             results_height: field(&obj, "results_height", d.results_height),
             recent_files: field(&obj, "recent_files", d.recent_files),
             search_history: field(&obj, "search_history", d.search_history),
+            remember_search_options: field(
+                &obj,
+                "remember_search_options",
+                d.remember_search_options,
+            ),
+            search_options: field(&obj, "search_options", d.search_options),
         };
         s.validate();
         s

@@ -409,3 +409,39 @@ fn scoped_search_progress_counts_both_passes() {
     assert_eq!(h.progress(), 1.0);
     assert_eq!(h.get(0), Some(Match { offset: 12, len: 6 }));
 }
+
+/// The 100 MB criterion: regex vs `find_iter` and keys / values vs a serde walk on the
+/// bench fixture (`target/bench-fixtures/orders_100m.json`, created by `cargo bench
+/// --bench search` or here). Release only:
+/// `cargo test -p braceray-core --release --test search_scope -- --ignored`.
+#[test]
+#[ignore = "100 MB; run in release"]
+fn regex_and_scope_on_a_100m_fixture() {
+    use gen_fixtures::orders::{RecordsOpts, generate_orders};
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/bench-fixtures");
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("orders_100m.json");
+    if !path.exists() {
+        let opts = RecordsOpts {
+            size: 100 << 20,
+            seed: 42,
+            minified: false,
+        };
+        generate_orders(&path, opts).unwrap();
+    }
+    check_serde(&path, &["id", "email", "\"name\"", "true"]);
+    let bytes = Arc::new(std::fs::read(&path).unwrap());
+    for pattern in [
+        r"\b[A-Z]{3}-\d{5}\b",
+        r#""[a-z_]+": \d+"#,
+        r"[a-z0-9.]+@[a-z]+\.[a-z]+",
+    ] {
+        let want = find_iter(&bytes, pattern, true);
+        for chunk in [4096, 65_537, 1 << 20] {
+            let h = search(&bytes, &regex_query(pattern, true, Scope::All), chunk, 1000);
+            assert_eq!(h.count(), want.len() as u64, "{pattern} chunk {chunk}");
+            let first: Vec<_> = want.iter().take(1000).copied().collect();
+            assert_eq!(all(&h), first, "{pattern} chunk {chunk}");
+        }
+    }
+}

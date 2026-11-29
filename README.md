@@ -23,13 +23,13 @@ parsed into memory as a whole, so a 2 GB file does not need 20 GB of RAM.
 - **Raw view** next to the tree, syntax-highlighted, pretty-printed on the fly for minified
   files, synced with the tree both ways; Go to line, `line:col`, `@offset` or path.
 - **Search** at disk speed with an exact match count, a results list with JSON paths, F3 / Shift+F3,
-  match case and whole word.
+  match case and whole word; regex and keys-only / values-only search (next release).
 - **Breadcrumbs and copy**: path as JSONPath, jq, JavaScript or JSON Pointer; value raw,
   formatted or minified (big values in the background, or export to a file).
 - A calm native look: sidebar with open and recent files, Tree · Split · Raw (Ctrl/Cmd+1 / 2 / 3),
   dark, light and system themes, six accent colours.
 
-Planned: regex and keys/values search, JSONPath queries, bookmarks, NDJSON, a table view for
+Planned: JSONPath queries, bookmarks, NDJSON, a table view for
 arrays of objects, export to JSON / CSV (v1); diff of two big files (v2); a command-line tool, JSON Schema
 validation and type generation (v2.1). Out of scope: editing, cloud features, accounts, telemetry.
 
@@ -113,7 +113,7 @@ Other desktop viewers for large JSON files, as described on their own websites a
 | Raw text view | ✅ | – | ❌ (not yet) | – | ✅ (code view) |
 | Table / grid view | 🔜 | – | – | – | ✅ |
 | Text search (keys and values) | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Regex search | 🔜 | ✅ | – | ✅ | – |
+| Regex search | ✅ (next release) | ✅ | – | ✅ | – |
 | JSONPath queries | 🔜 | – | ✅ | – | – |
 | NDJSON / JSON Lines | 🔜 | ✅ | – | ✅ | – |
 | Export to CSV | 🔜 | ✅ | – | ✅ | – |

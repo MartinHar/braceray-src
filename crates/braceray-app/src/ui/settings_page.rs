@@ -17,6 +17,8 @@ use crate::theme::{self, Accent, Platform, Tokens};
 pub const TITLE: &str = "Settings";
 /// Accessible name of the index cache switch.
 pub const CACHE_SWITCH: &str = "Cache indexes on disk";
+/// Label of the "remember search options" switch.
+pub const REMEMBER_SWITCH: &str = "Remember search options";
 /// Widest the page's column gets.
 const COLUMN: f32 = 640.0;
 /// Height of a row.
@@ -155,6 +157,14 @@ fn page(
     });
 
     group(ui, t, "Search", |g| {
+        g.row(
+            REMEMBER_SWITCH,
+            Some("Aa, ab, .* and All / Keys / Values come back at the next start"),
+            |ui| {
+                switch(ui, &mut settings.remember_search_options, REMEMBER_SWITCH);
+                None
+            },
+        );
         g.row(
             "Max stored results",
             Some("The count is always exact; F3 reaches matches past this"),

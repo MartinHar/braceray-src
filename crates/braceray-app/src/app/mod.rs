@@ -123,6 +123,11 @@ impl BracerayApp {
     pub fn new(config: AppConfig) -> Self {
         let store = SettingsStore::new(config.settings_path);
         let settings = store.load();
+        let search = if settings.remember_search_options {
+            SearchBar::with_toggles(settings.search_options)
+        } else {
+            SearchBar::default()
+        };
         BracerayApp {
             settings,
             store,
@@ -137,7 +142,7 @@ impl BracerayApp {
             show_shortcuts: false,
             about: crate::ui::about::About::default(),
             goto: None,
-            search: SearchBar::default(),
+            search,
             cache_info: CacheInfo::Unavailable,
             cache_job: None,
             missing_recent: HashSet::new(),
@@ -422,6 +427,11 @@ impl BracerayApp {
     fn run_search(&mut self, ctx: &egui::Context, repaint: &Repaint) {
         if let Some(wait) = self.search.tick() {
             ctx.request_repaint_after(wait);
+        }
+        let toggles = self.search.toggles();
+        if self.settings.remember_search_options && self.settings.search_options != toggles {
+            self.settings.search_options = toggles;
+            self.store.save(&self.settings);
         }
         let max = usize::try_from(self.settings.max_stored_results).unwrap_or(usize::MAX);
         if let Some(tab) = self.tabs.get_mut(self.active)

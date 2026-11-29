@@ -1,4 +1,6 @@
-//! The search field in the toolbar: `[🔍 search text…  Aa ab .*  33 / 490,665  ↑ ↓ ×]`.
+//! The search field in the toolbar:
+//! `[🔍 search text…  All ▾  Aa ab .*  33 / 490,665  ↑ ↓ ×]`, with an invalid regex's
+//! message right under it.
 //! The text and toggles belong to the app (one bar for every tab); each tab runs the
 //! settled query on its own file.
 
@@ -10,6 +12,7 @@ use eframe::egui::{self, Key, RichText, Role};
 use super::Action;
 use super::icons::{self, Icon};
 use crate::search_view::TabSearch;
+use crate::settings::{ScopeChoice, SearchToggles};
 use crate::theme;
 
 /// Typing waits this long before the search starts.
@@ -34,8 +37,16 @@ pub const CLEAR: &str = "Clear search";
 pub const HISTORY: &str = "Search history";
 /// See [`CASE`].
 pub const RESULTS: &str = "Results";
-/// Tooltip of the features that arrive with step 13.
-pub const COMING: &str = "Coming in v1";
+/// Accessible name of the scope chip (its value is "All", "Keys" or "Values").
+pub const SCOPE: &str = "Search in";
+/// Tooltip of `.*`: the regex rules (ADR 038).
+pub const REGEX_TIP: &str = "Regular expression (Rust regex syntax). ^ and $ match at line \
+                             starts and ends; a match stops at a line break and at 64 KiB; \
+                             patterns that can match empty text aren't allowed.";
+/// Tooltip of the scope chip.
+pub const SCOPE_TIP: &str = "Search in keys, values or everywhere. A match must lie inside \
+                             one key or one value (a string with its quotes, a number, true, \
+                             false or null).";
 
 /// The bar's state.
 #[derive(Debug)]
@@ -46,6 +57,10 @@ pub struct SearchBar {
     pub case_sensitive: bool,
     /// `ab|`.
     pub whole_word: bool,
+    /// `.*`.
+    pub regex: bool,
+    /// `All ▾`.
+    pub scope: ScopeChoice,
     /// The query tabs run (the text lags behind typing by [`DEBOUNCE`]).
     pub settled: SearchQuery,
     edited_at: Option<Instant>,
@@ -65,6 +80,8 @@ impl Default for SearchBar {
             text: String::new(),
             case_sensitive: false,
             whole_word: false,
+            regex: false,
+            scope: ScopeChoice::All,
             settled: SearchQuery::default(),
             edited_at: None,
             last_edit: None,
@@ -76,13 +93,35 @@ impl Default for SearchBar {
 }
 
 impl SearchBar {
+    /// An empty bar with these toggles (remembered search options).
+    pub fn with_toggles(t: SearchToggles) -> Self {
+        SearchBar {
+            case_sensitive: t.case_sensitive,
+            whole_word: t.whole_word,
+            regex: t.regex,
+            scope: t.scope,
+            ..SearchBar::default()
+        }
+    }
+
+    /// The toggles as saved in the settings.
+    pub fn toggles(&self) -> SearchToggles {
+        SearchToggles {
+            case_sensitive: self.case_sensitive,
+            whole_word: self.whole_word,
+            regex: self.regex,
+            scope: self.scope,
+        }
+    }
+
     /// The query of the current text and toggles.
     pub fn query(&self) -> SearchQuery {
         SearchQuery {
             text: self.text.clone(),
             case_sensitive: self.case_sensitive,
             whole_word: self.whole_word,
-            ..SearchQuery::default()
+            regex: self.regex,
+            scope: self.scope.scope(),
         }
     }
 
@@ -112,6 +151,9 @@ impl SearchBar {
     }
 }
 
+/// Fields narrower than this drop × and shrink the scope chip.
+const NARROW: f32 = 320.0;
+
 /// Height of the search field.
 pub const HEIGHT: f32 = 30.0;
 
@@ -129,6 +171,11 @@ pub fn show(
     let t = theme::tokens(ui);
     let (rect, _) = ui.allocate_exact_size(egui::vec2(width, HEIGHT), egui::Sense::hover());
     let error = search.is_some_and(|s| s.error.is_some());
+    if let Some(message) = search.and_then(|s| s.error.as_deref())
+        && !bar.text.is_empty()
+    {
+        show_error(ui.ctx(), rect, message);
+    }
     if bar.has_focus {
         ui.painter()
             .rect_filled(rect.expand(3.0), theme::ROUNDING + 3, t.accent_soft);
@@ -159,15 +206,20 @@ pub fn show(
     let ui = &mut field_ui;
     ui.spacing_mut().item_spacing.x = 2.0;
 
-    // Right to left: clear, ↓, ↑, count, toggles; then the magnifier and the text.
-    let clear = ui
-        .add_enabled_ui(!bar.text.is_empty(), |ui| {
-            icons::sized_button(ui, Icon::Close, CLEAR, "Clear (Esc)", false, 22.0, 12.0)
-        })
-        .inner;
-    if clear.clicked() {
-        bar.text.clear();
-        bar.settle();
+    // Right to left: clear, ↓, ↑, count, toggles, scope; then the magnifier and the text.
+    // A narrow field (the smallest windows) drops × (Esc clears) and shrinks the scope
+    // chip to its chevron, so the text keeps room.
+    let narrow = width < NARROW;
+    if !narrow {
+        let clear = ui
+            .add_enabled_ui(!bar.text.is_empty(), |ui| {
+                icons::sized_button(ui, Icon::Close, CLEAR, "Clear (Esc)", false, 22.0, 12.0)
+            })
+            .inner;
+        if clear.clicked() {
+            bar.text.clear();
+            bar.settle();
+        }
     }
     let has = search.is_some_and(|s| s.count() > 0);
     for (icon, name, tip, action) in [
@@ -200,7 +252,8 @@ pub fn show(
     let mut short = search.map(TabSearch::short_count_text).unwrap_or_default();
     // The text keeps at least 64 pt: past that, the count drops its "/ total" (the
     // tooltip and the results header still have it).
-    let fixed = 3.0 * 26.0 + 26.0 + 16.0; // toggles, magnifier, gaps
+    let chip = if narrow { 24.0 } else { 44.0 };
+    let fixed = 3.0 * 26.0 + chip + 26.0 + 16.0; // toggles, scope chip, magnifier, gaps
     let count_w = ui
         .painter()
         .layout_no_wrap(short.clone(), egui::FontId::proportional(12.0), t.muted)
@@ -224,15 +277,12 @@ pub fn show(
         r.widget_info(|| egui::WidgetInfo::labeled(Role::Label, true, &full));
         ui.add_space(4.0);
     }
-    let regex = ui
-        .add_enabled_ui(false, |ui| tiny_toggle(ui, &mut false, ".*", REGEX))
-        .inner
-        .on_disabled_hover_text(COMING);
-    let _ = regex;
-    let before = (bar.case_sensitive, bar.whole_word);
-    tiny_toggle(ui, &mut bar.whole_word, "ab", WORD);
-    tiny_toggle(ui, &mut bar.case_sensitive, "Aa", CASE);
-    if before != (bar.case_sensitive, bar.whole_word) {
+    let before = bar.toggles();
+    tiny_toggle(ui, &mut bar.regex, ".*", REGEX, REGEX_TIP);
+    tiny_toggle(ui, &mut bar.whole_word, "ab", WORD, WORD);
+    tiny_toggle(ui, &mut bar.case_sensitive, "Aa", CASE, CASE);
+    scope_chip(ui, &mut bar.scope, narrow);
+    if before != bar.toggles() {
         bar.settle();
     }
 
@@ -355,13 +405,19 @@ fn field_keys(
 }
 
 /// A small text toggle inside the field (`Aa`, `ab`, `.*`): faint, accent when on.
-fn tiny_toggle(ui: &mut egui::Ui, value: &mut bool, text: &str, name: &str) -> egui::Response {
+fn tiny_toggle(
+    ui: &mut egui::Ui,
+    value: &mut bool,
+    text: &str,
+    name: &str,
+    tip: &str,
+) -> egui::Response {
     let t = theme::tokens(ui);
     let font = egui::FontId::new(11.0, egui::FontFamily::Monospace);
     let galley = ui.painter().layout_no_wrap(text.to_owned(), font, t.faint);
     let size = egui::vec2(galley.size().x + 10.0, 20.0);
     let (rect, r) = ui.allocate_exact_size(size, egui::Sense::click());
-    let r = r.on_hover_text(name);
+    let r = r.on_hover_text(tip);
     r.widget_info(|| egui::WidgetInfo::selected(Role::CheckBox, ui.is_enabled(), *value, name));
     if r.clicked() {
         *value = !*value;
@@ -381,4 +437,103 @@ fn tiny_toggle(ui: &mut egui::Ui, value: &mut bool, text: &str, name: &str) -> e
         ui.painter().galley(pos, galley, color);
     }
     r
+}
+
+/// Menu labels of the scope choices.
+fn scope_menu_label(s: ScopeChoice) -> &'static str {
+    match s {
+        ScopeChoice::All => "Keys and values",
+        ScopeChoice::Keys => "Keys only",
+        ScopeChoice::Values => "Values only",
+    }
+}
+
+/// The scope chip (`All ▾`, accent when not All) and its menu. `compact`: only the
+/// chevron (`K ▾` / `V ▾` when a scope is chosen).
+fn scope_chip(ui: &mut egui::Ui, scope: &mut ScopeChoice, compact: bool) {
+    let t = theme::tokens(ui);
+    let font = egui::FontId::proportional(11.5);
+    let text = match (compact, *scope) {
+        (false, s) => s.label(),
+        (true, ScopeChoice::All) => "",
+        (true, ScopeChoice::Keys) => "K",
+        (true, ScopeChoice::Values) => "V",
+    };
+    let galley = ui.painter().layout_no_wrap(text.to_owned(), font, t.muted);
+    let pad = if text.is_empty() { 16.0 } else { 22.0 };
+    let size = egui::vec2(galley.size().x + pad, 20.0);
+    let (rect, r) = ui.allocate_exact_size(size, egui::Sense::click());
+    let r = if compact {
+        r.on_hover_text(format!(
+            "{SCOPE}: {}. {SCOPE_TIP}",
+            scope_menu_label(*scope)
+        ))
+    } else {
+        r.on_hover_text(SCOPE_TIP)
+    };
+    let value = scope.label();
+    r.widget_info(|| {
+        let mut info = egui::WidgetInfo::labeled(Role::ComboBox, true, SCOPE);
+        info.current_text_value = Some(value.to_owned());
+        info
+    });
+    let popup_id = egui::Popup::default_response_id(&r);
+    if r.clicked() {
+        egui::Popup::toggle_id(ui.ctx(), popup_id);
+    }
+    if ui.is_rect_visible(rect) {
+        let on = *scope != ScopeChoice::All;
+        let (fill, color) = if on {
+            (t.accent_soft, t.accent_text)
+        } else if r.hovered() {
+            (t.hover, t.text)
+        } else {
+            (egui::Color32::TRANSPARENT, t.muted)
+        };
+        ui.painter().rect_filled(rect, 5.0, fill);
+        let pos = egui::pos2(rect.left() + 6.0, rect.center().y - galley.size().y / 2.0);
+        ui.painter().galley(pos, galley, color);
+        let chevron = egui::Rect::from_center_size(
+            egui::pos2(rect.right() - 8.0, rect.center().y),
+            egui::vec2(10.0, 10.0),
+        );
+        icons::paint(ui.painter(), chevron, Icon::ChevronDown, color);
+    }
+    egui::Popup::new(popup_id, ui.ctx().clone(), rect, ui.layer_id())
+        .kind(egui::PopupKind::Menu)
+        .open_memory(None)
+        .show(|ui| {
+            ui.set_min_width(150.0);
+            for choice in ScopeChoice::ALL {
+                if ui
+                    .selectable_label(*scope == choice, scope_menu_label(choice))
+                    .clicked()
+                {
+                    *scope = choice;
+                    ui.close();
+                }
+            }
+        });
+}
+
+/// The message of an invalid query right under the search field at `field`.
+pub fn show_error(ctx: &egui::Context, field: egui::Rect, message: &str) {
+    egui::Area::new(egui::Id::unique("search_error"))
+        .order(egui::Order::Foreground)
+        .fixed_pos(field.left_bottom() + egui::vec2(0.0, 4.0))
+        .interactable(false)
+        .show(ctx, |ui| {
+            let t = theme::tokens(ui);
+            egui::Frame::new()
+                .fill(t.bg)
+                .stroke(egui::Stroke::new(1.0, t.error))
+                .corner_radius(6.0)
+                .inner_margin(egui::Margin::symmetric(8, 4))
+                .show(ui, |ui| {
+                    ui.set_max_width(field.width());
+                    ui.add(egui::Label::new(
+                        RichText::new(message).size(12.0).color(t.error),
+                    ));
+                });
+        });
 }
