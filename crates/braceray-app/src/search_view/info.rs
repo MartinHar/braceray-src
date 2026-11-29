@@ -1,10 +1,12 @@
-//! Path and line of the result rows on screen, computed on a worker (finding a match's
-//! path may build a big container's checkpoint table) and kept in a small LRU cache.
+//! Path, line and preview text of the result rows on screen, computed on a worker
+//! (finding a match's path may build a big container's checkpoint table, and the preview
+//! reads file pages that may not be in memory yet) and kept in a small LRU cache.
 
 use std::collections::HashMap;
 
 use braceray_core::job::{JobEvent, JobHandle, Repaint};
 use braceray_core::path::jsonpath;
+use braceray_core::search::Match;
 
 use crate::tree_view::{TreeView, navigator};
 
@@ -18,6 +20,8 @@ pub struct RowInfo {
     pub path: String,
     /// 1-based line of the match.
     pub line: u64,
+    /// Text around the match: `(before, match, after)` (see `ui::results::preview`).
+    pub preview: (String, String, String),
 }
 
 type InfoJob = JobHandle<(), Vec<(u64, RowInfo)>>;
@@ -73,9 +77,9 @@ impl InfoCache {
         self.job.is_some()
     }
 
-    /// Starts a job for the `offsets` not cached yet, unless one runs. Needs the full
+    /// Starts a job for the `matches` not cached yet, unless one runs. Needs the full
     /// index (paths and lines over the preview would be wrong past its end).
-    pub fn request(&mut self, offsets: &[u64], tree: &TreeView, repaint: &Repaint) {
+    pub fn request(&mut self, matches: &[Match], tree: &TreeView, repaint: &Repaint) {
         if tree.is_preview() {
             return;
         }
@@ -86,10 +90,10 @@ impl InfoCache {
         if self.job.is_some() {
             return;
         }
-        let missing: Vec<u64> = offsets
+        let missing: Vec<Match> = matches
             .iter()
             .copied()
-            .filter(|o| !self.map.contains_key(o))
+            .filter(|m| !self.map.contains_key(&m.offset))
             .collect();
         if missing.is_empty() {
             return;
@@ -102,8 +106,9 @@ impl InfoCache {
             move |ctx| {
                 let nav = navigator(&doc, &source, &cache);
                 let mut out = Vec::with_capacity(missing.len());
-                for off in missing {
+                for m in missing {
                     ctx.cancel().check()?;
+                    let off = m.offset;
                     let path = nav.path_of(&nav.node_at_offset(off));
                     let line = nav.index().lines().line_of(nav.bytes(), off);
                     out.push((
@@ -111,6 +116,7 @@ impl InfoCache {
                         RowInfo {
                             path: jsonpath(nav.bytes(), &path),
                             line,
+                            preview: crate::ui::results::preview(nav.bytes(), m),
                         },
                     ));
                 }

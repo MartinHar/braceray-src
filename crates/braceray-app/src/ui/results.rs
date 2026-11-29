@@ -116,8 +116,8 @@ pub fn show(
         .collect();
     out.rows_drawn = rows.len();
     if let Some(tree) = tree {
-        let offsets: Vec<u64> = rows.iter().map(|(_, m)| m.offset).collect();
-        search.info.request(&offsets, tree, cx.repaint);
+        let matches: Vec<Match> = rows.iter().map(|(_, m)| *m).collect();
+        search.info.request(&matches, tree, cx.repaint);
     }
 
     let font = FontId::monospace(12.5);
@@ -130,7 +130,12 @@ pub fn show(
     let accent = theme::accent(ui);
     let weak = ui.visuals().weak_text_color();
     let text_color = ui.visuals().text_color();
-    let bytes = tree.map(|t| t.document().bytes());
+    // While the index builds, previews are read here (the indexer is reading the file, so
+    // its pages are in memory); afterwards they come with the path from the worker, so a
+    // jump through cold parts of a big file never reads the disk on the UI thread.
+    let bytes = tree
+        .filter(|t| t.is_preview())
+        .map(|t| t.document().bytes());
     let selected_bg = ui.visuals().selection.bg_fill;
     let current = search.current.and_then(|c| c.index);
 
@@ -168,7 +173,11 @@ pub fn show(
             font.clone(),
             if info.is_some() { accent } else { weak },
         );
-        let (before, hit, after) = bytes.map(|b| preview(b, *m)).unwrap_or_default();
+        let (before, hit, after) = match (&info, bytes) {
+            (Some(r), _) => r.preview.clone(),
+            (None, Some(b)) => preview(b, *m),
+            (None, None) => (String::new(), String::new(), String::new()),
+        };
         let prev_rect = Rect::from_min_max(
             pos2(path_rect.right() + 8.0, top),
             pos2(list.right() - line_w, top + ROW_HEIGHT),

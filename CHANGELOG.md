@@ -65,6 +65,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Crash handler: on a bug the app saves a crash log in its settings folder and shows "Braceray hit a bug" with the log path and an "Open issue on GitHub" button (prefilled issue in the browser; nothing is sent automatically).
 
 ### Changed
+- Search results: the text around each match is read in the background together with its path, so scrolling through millions of results never waits for the disk.
 - Big minified files: opening a record that holds a huge nested array or object (100 MB+) no longer stalls the UI; its end is found in the background (a "loading…" row shows meanwhile) and remembered.
 - Revealing a value tens of thousands of levels deep (Go to, a raw-view click, a search jump) and copying its path no longer stall a frame: above 2,000 levels the work runs in the background.
 - The tree or the raw pane can be hidden: **Tree** / **Raw** toggles in the toolbar or Ctrl/Cmd+1 / Ctrl/Cmd+2 (one always stays visible); the layout is remembered.

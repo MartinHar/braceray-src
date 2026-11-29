@@ -14,7 +14,7 @@
 | **Current step** | 12 — MVP hardening & release v0.1.0 |
 | **Status** | 🟦 In progress |
 | **Current sub-task** | 12d dry run / 12e release (everything else of 12a–12e is done) |
-| **Next action** | Push the local commits (Martin's OK); watch CI (first Windows run of `build.rs`); with Martin's OK tag `v0.1.0-rc.1` to dry-run release.yml; open item 12a frame-time re-check in the release build; then CHANGELOG `[0.1.0]` + release checklist issue + Martin tags `v0.1.0` |
+| **Next action** | Push the local commits (Martin's OK); watch CI (first Windows run of `build.rs`); with Martin's OK tag `v0.1.0-rc.1` to dry-run release.yml; then CHANGELOG `[0.1.0]` + release checklist issue + Martin tags `v0.1.0` |
 | **Last updated** | 2026-11-28 |
 | **Last session by** | Claude Code |
 | **Latest version** | — (no release yet) |
@@ -615,7 +615,7 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
   - [x] `gen-fixtures bench-big`: generate the 2 GB fixtures if missing; open → first content, full index (warm, cold with `--cold`), index memory, re-open from cache, search cs / ci (rare + common), first result, expand root, peak RSS; Markdown rows for PERF.md, ✅/❌ vs overview.md, non-zero exit on a miss
   - [x] Run it on M3P (both 2 GB files): every measured target met; cold run by Martin with `sudo`: index 2.78 / 3.48 s, first content 16 / 20 ms ✅
   - [x] "App memory excluding the mapped file < 300 MB + index": `alloc-stats` measurement build (ADR 027): 476 MB steady with a 471 MB index, 979 MB peak while building, 5 MB from cache ✅
-  - [ ] Frame-time check of tree / raw / results on the 2 GB file with the overlay (`Ctrl+Shift+D`, exists since step 07: p50 / p99 / max over 600 frames) — re-check in the release build
+  - [x] Frame-time check of tree / raw / results on the 2 GB file with the overlay (`Ctrl+Shift+D`, exists since step 07: p50 / p99 / max over 600 frames) — re-check in the release build (2026-11-29, release + debug assertions: p99 tree 3.9 / raw 3.3 / results 7–13.8 ms ✅; rare single results frames 28–52 ms; result previews moved to the info worker)
 - 12b robustness
   - [x] Fuzz all targets ≥ 10 min each (`index_any_bytes`, `search_any`, `pretty_range`; `jsonpath_parse` comes with step 14); fix crashes, add inputs to the corpus
   - [x] Panic hook: crash log in the config dir + dialog "Braceray hit a bug. Log saved to … [Open issue on GitHub]" (prefilled issue URL, nothing sent)
@@ -637,7 +637,7 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
   - [ ] Martin: tag `v0.1.0`, try the downloads on clean Windows + Apple Silicon
 
 **Acceptance criteria** (copied from the step file)
-- [ ] Every MVP target in `overview.md` is met on at least one reference machine, and the numbers are in `docs/PERF.md`.
+- [x] Every MVP target in `overview.md` is met on at least one reference machine, and the numbers are in `docs/PERF.md`. (M3 Pro: first content, index warm / cold, cache re-open, plain / case-insensitive search, first result, expand 1M children, index memory, app memory, 60 fps scrolling in the release build; regex / JSONPath / diff are v1 / v2 targets)
 - [x] Fuzzing finds no crashes in 10 min per target. (2026-11-28: 11 min each for `index_any_bytes`, `search_any`, `pretty_range`, 1.1–1.9 M runs each, 0 crashes; `jsonpath_parse` doesn't exist until step 14)
 - [ ] `git tag v0.1.0 && git push --tags` produces a GitHub Release with Windows zip, macOS dmg, Linux tar.gz and checksums.
 - [ ] Downloaded builds launch on a clean Windows machine and a Mac (Apple Silicon) following the README steps.
@@ -664,6 +664,12 @@ Newest first. One entry per Claude Code session (keep each entry 3–6 lines).
 - Commits: abc1234, def5678
 - Next: …
 -->
+
+### 2026-11-29 · Step 12
+- Did: 12a frame-time re-check in a release build (with debug assertions for egui-mcp): tree / raw / results p99 ≤ 13.8 ms ✅ (PERF.md). Result previews now come from the info worker. Lesson: a stale app instance held the inspection port, so the first measurements of the day went to it; check the launch log for "listening on" before trusting numbers
+- Tests: 310 passed, 0 failed, 9 ignored · fmt/clippy/deny clean
+- Commits: see git log (`perf: result previews on the worker …`); 8 commits not pushed
+- Next: Martin's OK to push → CI (first Windows run of build.rs) → `v0.1.0-rc.1` dry run (Martin's OK) → `[0.1.0]` + release checklist → Martin tags `v0.1.0`
 
 ### 2026-11-28 (4) · Step 12
 - Did: 12c icon (tools/icon renders SVG → PNG / .ico / .icns, window icon) + About dialog with full third-party license texts (cargo about); 12d Info.plist + make-app.sh, Windows resources (build.rs/winresource), release.yml (macOS steps run locally: universal binary, dmg), I-007 macOS Open With via an Apple Event handler (checked with the bundled app); 12e README (screenshot, install, shortcuts, performance, privacy), version 0.1.0. Found and fixed a raw-view panic on a search jump to a non-ASCII match (I-019, Martin saw the crash dialog from a scripted run)
