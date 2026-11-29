@@ -1,11 +1,15 @@
-//! Match engines: which finder runs for a query, whole-word filtering and the longest
-//! possible match (architecture.md §4).
+//! Match engines: which finder runs for a query, whole-word and scope filtering and the
+//! longest possible match (architecture.md §4).
 
 use aho_corasick::{AhoCorasick, Input, MatchKind};
 use memchr::memmem;
 use regex::bytes::{Regex, RegexBuilder};
 
 use crate::error::Error;
+
+use super::pattern::{self, MAX_REGEX_MATCH};
+use super::scope::ScopeCursor;
+use super::{Scope, SearchQuery};
 
 /// The finder chosen for a query.
 enum Finder {
@@ -16,12 +20,15 @@ enum Finder {
     AsciiCi(AhoCorasick),
     /// Non-ASCII query, Unicode case-insensitive (simple case folding).
     Unicode(Regex),
+    /// A regular expression query (step 13; whole word is part of the pattern).
+    Pattern(Regex),
 }
 
 /// A compiled query: finds the leftmost acceptable match starting at or after a position.
 pub(crate) struct Engine {
     finder: Finder,
     whole_word: bool,
+    scope: Scope,
     /// Upper bound of a match length in bytes (chunks overlap by `max_len - 1`).
     max_len: usize,
 }
@@ -33,7 +40,28 @@ pub(crate) fn is_word_byte(b: u8) -> bool {
 }
 
 impl Engine {
-    /// Compiles `text`. `None` for an empty query (nothing to search).
+    /// Compiles a query. `None` for an empty text (nothing to search).
+    pub(crate) fn for_query(q: &SearchQuery) -> Result<Option<Engine>, Error> {
+        if q.text.is_empty() {
+            return Ok(None);
+        }
+        if q.regex {
+            let re = pattern::compile(&q.text, q.case_sensitive, q.whole_word)?;
+            return Ok(Some(Engine {
+                finder: Finder::Pattern(re),
+                whole_word: false,
+                scope: q.scope,
+                max_len: MAX_REGEX_MATCH,
+            }));
+        }
+        let engine = Engine::new(&q.text, q.case_sensitive, q.whole_word)?;
+        Ok(engine.map(|e| Engine {
+            scope: q.scope,
+            ..e
+        }))
+    }
+
+    /// Compiles a plain-text query (scope All). `None` for an empty query.
     pub(crate) fn new(
         text: &str,
         case_sensitive: bool,
@@ -71,8 +99,14 @@ impl Engine {
         Ok(Some(Engine {
             finder,
             whole_word,
+            scope: Scope::All,
             max_len,
         }))
+    }
+
+    /// Where matches may be.
+    pub(crate) fn scope(&self) -> Scope {
+        self.scope
     }
 
     /// Upper bound of a match length in bytes (≥ 1).
@@ -95,19 +129,28 @@ impl Engine {
             Finder::Unicode(re) => re
                 .find_at(&hay[..end_limit], from)
                 .map(|m| (m.start(), m.end())),
+            Finder::Pattern(re) => pattern::find(re, hay, from, end_limit),
         }
     }
 
     /// The leftmost *acceptable* match `(start, end)` with `start >= from` that ends at or
     /// before `end_limit`. With whole word on, a match whose first (last) byte is a word
-    /// byte must not have a word byte right before (after) it; a rejected candidate
-    /// doesn't consume anything, so the search goes on at `start + 1`. The word check
-    /// looks at `hay` beyond `end_limit` when needed.
-    pub(crate) fn find(&self, hay: &[u8], from: usize, end_limit: usize) -> Option<(usize, usize)> {
+    /// byte must not have a word byte right before (after) it; with a scope, `scope` must
+    /// accept it (it lies inside one key / value token). A rejected candidate doesn't
+    /// consume anything, so the search goes on at `start + 1`. The word check looks at
+    /// `hay` beyond `end_limit` when needed.
+    pub(crate) fn find(
+        &self,
+        hay: &[u8],
+        from: usize,
+        end_limit: usize,
+        mut scope: Option<&mut ScopeCursor<'_>>,
+    ) -> Option<(usize, usize)> {
         let mut pos = from;
         loop {
             let (s, e) = self.find_raw(hay, pos, end_limit)?;
-            if !self.whole_word || is_whole_word(hay, s, e) {
+            let word_ok = !self.whole_word || is_whole_word(hay, s, e);
+            if word_ok && scope.as_deref_mut().is_none_or(|c| c.accepts(s, e)) {
                 return Some((s, e));
             }
             pos = s + 1;
@@ -156,7 +199,7 @@ mod tests {
     fn all(engine: &Engine, hay: &[u8]) -> Vec<(usize, usize)> {
         let mut out = Vec::new();
         let mut pos = 0;
-        while let Some((s, e)) = engine.find(hay, pos, hay.len()) {
+        while let Some((s, e)) = engine.find(hay, pos, hay.len(), None) {
             out.push((s, e));
             pos = e;
         }
@@ -247,9 +290,9 @@ mod tests {
     #[test]
     fn find_respects_the_end_limit_but_checks_words_beyond_it() {
         let e = engine("cat", true, true);
-        assert_eq!(e.find(b"cats", 0, 3), None);
-        assert_eq!(e.find(b"cat ", 0, 3), Some((0, 3)));
-        assert_eq!(e.find(b"cat", 1, 3), None);
+        assert_eq!(e.find(b"cats", 0, 3, None), None);
+        assert_eq!(e.find(b"cat ", 0, 3, None), Some((0, 3)));
+        assert_eq!(e.find(b"cat", 1, 3, None), None);
     }
 
     #[test]

@@ -12,10 +12,21 @@
 //! (`ЁЛКА` finds `ёлка`), plus the Armenian ligature `և` ≡ `եվ` / `եւ`. Whole word
 //! requires that a match whose first (last) byte is a word byte (ASCII letter, digit,
 //! `_`, or any byte of a non-ASCII character) has no word byte right before (after) it.
+//!
+//! **Regex** (`regex::bytes`, Unicode, multi-line `^` / `$`): a match never contains a
+//! line break and is at most [`MAX_REGEX_MATCH`] bytes (longer matches are cut there);
+//! patterns that can match empty text are rejected. Whole word wraps the pattern in
+//! `\b(?:…)\b`. **Scope:** [`Scope::Keys`] / [`Scope::Values`] keep matches that lie
+//! inside one object key / one value token (a string with its quotes, a number or a
+//! literal); a rejected candidate doesn't consume, like a failed whole-word check.
 
 mod chain;
 mod engine;
+mod pattern;
 mod run;
+mod scope;
+
+pub use pattern::MAX_REGEX_MATCH;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -25,15 +36,15 @@ use crate::job::Repaint;
 
 use run::Shared;
 
-/// Where a match may be (step 13 adds `Keys` and `Values`).
+/// Where a match may be.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Scope {
     /// Anywhere in the file.
     #[default]
     All,
-    /// Only inside object keys (step 13).
+    /// Only inside object keys (the key string, quotes included).
     Keys,
-    /// Only inside values (step 13).
+    /// Only inside values: strings that aren't keys, numbers, `true`, `false`, `null`.
     Values,
 }
 
@@ -46,9 +57,9 @@ pub struct SearchQuery {
     pub case_sensitive: bool,
     /// Only whole words (default: off).
     pub whole_word: bool,
-    /// Treat `text` as a regular expression (step 13; not supported yet).
+    /// Treat `text` as a regular expression (`regex` crate syntax).
     pub regex: bool,
-    /// Where matches may be (only [`Scope::All`] for now).
+    /// Where matches may be.
     pub scope: Scope,
 }
 
@@ -65,7 +76,8 @@ impl SearchQuery {
 /// Tuning knobs (the defaults suit the app; tests use tiny chunks).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SearchOptions {
-    /// Bytes per work unit (default 8 MiB, minimum 1).
+    /// Bytes per work unit (default 8 MiB, minimum 1; regex searches use at most
+    /// [`REGEX_CHUNK`] so a slow pattern still stops quickly when cancelled).
     pub chunk_size: usize,
     /// How many matches are kept for [`SearchHandle::get`] (default 5,000,000, ≈ 60 MB).
     /// Beyond it the count stays exact and next / previous scan on demand.
@@ -84,6 +96,9 @@ impl Default for SearchOptions {
         }
     }
 }
+
+/// Largest chunk of a regex search (1 MiB).
+pub const REGEX_CHUNK: usize = 1 << 20;
 
 /// One match: `len` bytes at byte `offset` of the searched content.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -104,8 +119,10 @@ impl Match {
 /// Starts a search over `bytes` (usually an `Arc<Document>`) on the search thread pool.
 ///
 /// `repaint` is called whenever more results are published and when the search ends.
-/// Dropping the handle cancels the search. Errors: [`Error::SearchUnsupported`] for regex
-/// or key/value scope (step 13), [`Error::SearchQuery`] if the query can't be compiled.
+/// Dropping the handle cancels the search. A keys / values search first reads the file
+/// once to learn where strings are (counted in [`SearchHandle::progress`]). Errors:
+/// [`Error::Regex`] for an invalid regex, [`Error::SearchQuery`] if a plain query can't be
+/// compiled.
 ///
 /// # Example
 /// ```
@@ -120,6 +137,14 @@ impl Match {
 /// assert_eq!(search.count(), 2);
 /// assert_eq!(search.get(0), Some(Match { offset: 10, len: 6 }));
 /// assert_eq!(search.next_after(10).map(|m| m.offset), Some(29));
+///
+/// // Keys only, with a regex: `"name"` is a key, `Needle` and `needle` are values.
+/// use braceray_core::search::Scope;
+/// let bytes = Arc::new(br#"{"name": "Needle", "tags": ["name"]}"#.to_vec());
+/// let q = SearchQuery { regex: true, scope: Scope::Keys, ..SearchQuery::new("na.e") };
+/// let search = start_search(bytes, &q, SearchOptions::default(), no_repaint())?;
+/// search.wait();
+/// assert_eq!(search.count(), 1);
 /// # Ok::<(), braceray_core::Error>(())
 /// ```
 pub fn start_search<B>(
@@ -131,23 +156,19 @@ pub fn start_search<B>(
 where
     B: AsRef<[u8]> + Send + Sync + 'static,
 {
-    if query.regex {
-        return Err(Error::SearchUnsupported { feature: "Regex" });
-    }
-    if query.scope != Scope::All {
-        return Err(Error::SearchUnsupported {
-            feature: "Keys-only and values-only",
-        });
-    }
     let hay: run::Bytes = bytes;
-    let engine = engine::Engine::new(&query.text, query.case_sensitive, query.whole_word)?;
-    let Some(engine) = engine else {
+    let Some(engine) = engine::Engine::for_query(query)? else {
         return Ok(SearchHandle { shared: None });
+    };
+    let chunk_size = if query.regex {
+        options.chunk_size.min(REGEX_CHUNK)
+    } else {
+        options.chunk_size
     };
     let shared = Arc::new(Shared::new(
         hay,
         engine,
-        options.chunk_size as u64,
+        chunk_size as u64,
         options.max_stored_results,
         repaint,
     ));

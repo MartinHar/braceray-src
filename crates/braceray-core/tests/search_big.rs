@@ -1,4 +1,5 @@
-//! Big-file search checks (step 09 acceptance criteria). They need the 2 GB fixtures:
+//! Big-file search checks (step 09 and 13 acceptance criteria). They need the 2 GB
+//! fixtures:
 //!
 //! ```sh
 //! gen-fixtures orders --size 2g --out fixtures-data/orders_2g.json
@@ -12,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use braceray_core::Document;
 use braceray_core::job::no_repaint;
-use braceray_core::search::{SearchOptions, SearchQuery, start_search};
+use braceray_core::search::{Scope, SearchOptions, SearchQuery, start_search};
 
 fn fixtures() -> Vec<PathBuf> {
     let dir = std::env::var_os("BRACERAY_FIXTURES")
@@ -145,5 +146,65 @@ fn manifest_counts_and_speed_on_2g() {
         let cancel = t.elapsed();
         eprintln!("{name}: cancel took {cancel:?}");
         assert!(cancel < Duration::from_millis(50));
+    }
+}
+
+/// Step 13: regex and keys / values scope on the 2 GB files (warm), plus first result and
+/// cancel of a scoped search.
+#[test]
+#[ignore = "needs fixtures-data/orders_2g.json"]
+fn regex_and_scope_speed_on_2g() {
+    for path in fixtures() {
+        let doc = Document::open(&path).unwrap();
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        let _ = timed(&doc, &SearchQuery::new("NEEDLE_RARE"), 1); // fault the mapping in
+        for (text, cs) in [
+            (r"\b[A-Z]{3}-\d{4}\b", true),
+            (r"\b[A-Z]{3}-\d{4}\b", false),
+            (r"\b[A-Z]{3}-\d{5}\b", true), // the fixture's SKUs: many matches
+            (r#""[a-z_]+": \d+"#, true),
+            (r"[a-z0-9.]+@[a-z]+\.[a-z]+", true),
+            (r"Ереван|東京", false),
+        ] {
+            let q = SearchQuery {
+                case_sensitive: cs,
+                regex: true,
+                ..SearchQuery::new(text)
+            };
+            let (count, t) = timed(&doc, &q, 2);
+            eprintln!("{name}: regex {text:<28} cs={cs} {count:>10} in {t:>10.2?}");
+            assert!(t < Duration::from_secs(5), "{text}: {t:?}");
+        }
+        for (text, scope) in [
+            ("email", Scope::Keys),
+            ("email", Scope::Values),
+            ("NEEDLE_RARE", Scope::Keys),
+            ("NEEDLE_RARE", Scope::Values),
+            ("true", Scope::Values),
+        ] {
+            let q = SearchQuery {
+                scope,
+                ..SearchQuery::new(text)
+            };
+            let (count, t) = timed(&doc, &q, 2);
+            eprintln!("{name}: {scope:?} {text:<14} {count:>10} in {t:>10.2?}");
+            assert!(t < Duration::from_secs(3), "{text} {scope:?}: {t:?}");
+        }
+        let t = Instant::now();
+        let q = SearchQuery {
+            scope: Scope::Keys,
+            ..SearchQuery::new("email")
+        };
+        let h = start_search(doc.clone(), &q, SearchOptions::default(), no_repaint()).unwrap();
+        while h.stored() == 0 {
+            assert!(t.elapsed() < Duration::from_secs(5));
+            std::thread::yield_now();
+        }
+        eprintln!(
+            "{name}: first Keys \"email\" result after {:?}",
+            t.elapsed()
+        );
+        h.cancel();
+        h.wait();
     }
 }

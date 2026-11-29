@@ -7,9 +7,10 @@ use std::time::{Duration, Instant};
 
 use crate::job::{CancelToken, Progress, Repaint};
 
-use super::Match;
 use super::chain::{ChunkScan, Scanner};
 use super::engine::Engine;
+use super::scope::StringStates;
+use super::{Match, Scope};
 
 /// The searched bytes (a [`Document`](crate::Document), or any byte buffer in tests).
 pub(crate) type Bytes = Arc<dyn AsRef<[u8]> + Send + Sync>;
@@ -36,6 +37,14 @@ pub(crate) fn pool() -> Option<&'static rayon::ThreadPool> {
     .as_ref()
 }
 
+/// Runs `f` on the search pool (or the global pool without one).
+fn on_pool(f: impl FnOnce() + Send + 'static) {
+    match pool() {
+        Some(p) => p.spawn(f),
+        None => rayon::spawn(f),
+    }
+}
+
 /// Worker threads a search uses by default.
 pub(crate) fn default_workers() -> usize {
     pool().map_or_else(rayon::current_num_threads, |p| p.current_num_threads())
@@ -52,6 +61,8 @@ pub(crate) struct Shared {
     pub progress: Progress,
     pub repaint: Repaint,
     pub started: Instant,
+    /// String states of a keys / values search, computed before the chunks are scanned.
+    states: OnceLock<StringStates>,
     next_chunk: AtomicUsize,
     active: AtomicUsize,
     /// Published count + raw counts of finished, unpublished chunks.
@@ -97,6 +108,8 @@ impl Shared {
     ) -> Shared {
         let len = (*hay).as_ref().len() as u64;
         let chunk_size = chunk_size.max(1);
+        // A scoped search reads the file twice: string states first, then the search.
+        let passes = if engine.scope() == Scope::All { 1 } else { 2 };
         let n_chunks = len.div_ceil(chunk_size) as usize;
         let pending = Pending {
             slots: (0..n_chunks).map(|_| None).collect(),
@@ -109,9 +122,10 @@ impl Shared {
             n_chunks,
             cap,
             cancel: CancelToken::new(),
-            progress: Progress::new(len),
+            progress: Progress::new(passes * len),
             repaint,
             started: Instant::now(),
+            states: OnceLock::new(),
             next_chunk: AtomicUsize::new(0),
             active: AtomicUsize::new(0),
             count: AtomicU64::new(0),
@@ -133,6 +147,7 @@ impl Shared {
             engine: &self.engine,
             bytes: self.bytes(),
             cancel: &self.cancel,
+            states: self.states.get(),
         }
     }
 
@@ -142,20 +157,36 @@ impl Shared {
         (s, (s + self.chunk_size).min(len))
     }
 
-    /// Starts `workers` tasks on the rayon pool.
+    /// Starts `workers` tasks on the search pool. A keys / values search first computes
+    /// the string states (in parallel, on the same pool), then starts the workers.
     pub(crate) fn spawn(self: &Arc<Self>, workers: usize) {
         let workers = workers.clamp(1, self.n_chunks.max(1));
         if self.n_chunks == 0 {
             return;
         }
-        self.active.store(workers, Ordering::SeqCst);
-        let pool = pool();
+        if self.engine.scope() == Scope::All {
+            self.active.store(workers, Ordering::SeqCst);
+            self.spawn_workers(workers);
+            return;
+        }
+        // The preparing task counts as active until the workers are counted in.
+        self.active.store(1, Ordering::SeqCst);
+        let me = self.clone();
+        on_pool(move || {
+            let states = StringStates::build(me.bytes(), &me.cancel, &me.progress);
+            if let Some(states) = states {
+                let _ = me.states.set(states);
+                me.active.fetch_add(workers, Ordering::SeqCst);
+                me.spawn_workers(workers);
+            }
+            me.worker_done();
+        });
+    }
+
+    fn spawn_workers(self: &Arc<Self>, workers: usize) {
         for _ in 0..workers {
             let me = self.clone();
-            match pool {
-                Some(p) => p.spawn(move || me.work()),
-                None => rayon::spawn(move || me.work()),
-            }
+            on_pool(move || me.work());
         }
     }
 
@@ -184,6 +215,11 @@ impl Shared {
             self.progress.add(e - s);
             self.publish(k, scan);
         }
+        self.worker_done();
+    }
+
+    /// A task ends; the last one wakes waiters (a cancelled search ends here).
+    fn worker_done(&self) {
         let mut pending = self.pending.lock().unwrap_or_else(|p| p.into_inner());
         if self.active.fetch_sub(1, Ordering::SeqCst) == 1 {
             // The last worker: wake waiters (a cancelled search ends here).

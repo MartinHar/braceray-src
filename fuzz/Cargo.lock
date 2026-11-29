@@ -19,14 +19,16 @@ checksum = "3bc62ac97cc33321f50863d514c3bc38a453947a8f9e781137e47c7401020aed"
 
 [[package]]
 name = "braceray-core"
-version = "0.0.0"
+version = "0.2.0"
 dependencies = [
  "aho-corasick",
  "bytemuck",
+ "libc",
  "memchr",
  "memmap2",
  "rayon",
  "regex",
+ "regex-syntax",
  "serde",
  "serde_json",
  "thiserror",
@@ -40,6 +42,7 @@ version = "0.0.0"
 dependencies = [
  "braceray-core",
  "libfuzzer-sys",
+ "regex",
  "serde",
  "serde_json",
 ]

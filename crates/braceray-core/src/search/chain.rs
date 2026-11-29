@@ -11,8 +11,9 @@
 use crate::error::Error;
 use crate::job::CancelToken;
 
-use super::Match;
 use super::engine::Engine;
+use super::scope::{ScopeCursor, StringStates};
+use super::{Match, Scope};
 
 /// Matches the worker keeps per chunk without asking the memory budget.
 pub(crate) const FREE_HEAD: usize = 64;
@@ -52,6 +53,9 @@ pub(crate) struct Scanner<'a> {
     pub engine: &'a Engine,
     pub bytes: &'a [u8],
     pub cancel: &'a CancelToken,
+    /// String states for a keys / values scope (`None` until they are computed; a scoped
+    /// walk finds nothing without them).
+    pub states: Option<&'a StringStates>,
 }
 
 /// Cancel check interval, in matches.
@@ -69,10 +73,15 @@ impl Scanner<'_> {
         let len = self.bytes.len();
         let end = (end as usize).min(len);
         let limit = end.saturating_add(self.engine.max_len() - 1).min(len);
+        let mut cursor = match (self.engine.scope(), self.states) {
+            (Scope::All, _) => None,
+            (scope, Some(states)) => Some(ScopeCursor::new(self.bytes, states, scope)),
+            (_, None) => return Ok(()),
+        };
         let mut pos = from as usize;
         let mut n = 0u64;
         while pos < end {
-            let Some((s, e)) = self.engine.find(self.bytes, pos, limit) else {
+            let Some((s, e)) = self.engine.find(self.bytes, pos, limit, cursor.as_mut()) else {
                 break;
             };
             if s >= end {
@@ -225,6 +234,7 @@ mod tests {
             engine: &engine,
             bytes: hay,
             cancel: &cancel,
+            states: None,
         };
         let len = hay.len() as u64;
         let (mut carry, mut count, mut stored) = (0, 0, Vec::new());

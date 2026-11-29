@@ -12,9 +12,9 @@
 | Field | Value |
 |---|---|
 | **Current step** | 13 — Advanced search (regex, keys/values) |
-| **Status** | ⬜ Not started |
-| **Current sub-task** | — |
-| **Next action** | Start step 13 when Martin says so |
+| **Status** | 🟦 In progress |
+| **Current sub-task** | 13b app: `.*` toggle, scope chip, inline error, remembered options |
+| **Next action** | Enable `.*` and add the `All ▾` scope chip in `ui/search.rs` |
 | **Last updated** | 2026-11-29 |
 | **Last session by** | Claude Code |
 | **Latest version** | [v0.2.0](https://github.com/MartinHar/braceray/releases/tag/v0.2.0) (2026-11-29, Native UI preview; 12b visual checks still open) |
@@ -49,7 +49,7 @@
 | 11 | Breadcrumbs & copy | MVP | ✅ | 2026-11-28 | 2026-11-28 | fd02f47 (11a), 2bb48fc (fix), d6bf770 (11b) |
 | 12 | MVP hardening & release v0.1.0 | MVP | ✅ | 2026-11-28 | 2026-11-29 | 0d249f4, tag v0.1.0 (release run 46251181812) |
 | 12b | UI redesign: Native look (ADR 032) | v1 | ✅ | 2026-11-29 | 2026-11-29 | 7026fb6 … eab8cf2, released in v0.2.0 (5cd5a79) |
-| 13 | Advanced search (regex, keys/values) | v1 | ⬜ | | | |
+| 13 | Advanced search (regex, keys/values) | v1 | 🟦 | 2026-11-29 | | |
 | 14 | JSONPath queries | v1 | ⬜ | | | |
 | 15 | Bookmarks | v1 | ⬜ | | | |
 | 16 | NDJSON / JSON Lines | v1 | ⬜ | | | |
@@ -98,7 +98,7 @@ Fill in with real measurements (details and machine info in `docs/PERF.md`). Mar
 | Re-open from cache (2 GB) | < 1 s | 14 ms (pretty, entry 471 MB) / 3.6 ms (minified), warm | M3P | 05 | ✅ |
 | Plain search count, warm (2 GB) | < 1.5 s | 19–20 ms (72–93 ms first search on a fresh mapping) | M3P | 09 | ✅ |
 | Case-insensitive search (2 GB) | < 3 s | 19–82 ms (ASCII), 30 ms Unicode; `e` with 110 M matches 298 ms | M3P | 09 | ✅ |
-| Simple regex (2 GB) | < 5 s | | | 13 | — |
+| Simple regex (2 GB) | < 5 s | `\b[A-Z]{3}-\d{4}\b` 0.10 s; `\b[A-Z]{3}-\d{5}\b` (6.1 M matches) 0.23 s, minified 0.35 s; keys-scope literal 0.10–0.28 s (target < 3 s) | M3P | 13 | ✅ |
 | First search result | < 200 ms | UI: 17–35 ms from the search start to the result row on screen (also while indexing); 187–222 ms from the keystroke incl. the 150 ms debounce | M3P | 10 | ✅ |
 | `$..price` JSONPath (2 GB) | < 5 s | | | 14 | — |
 | Expand 1M-child node | < 200 ms | < 0.01 ms in the app (groups); 10M array 56 ns bench; deep group children ~110 ms warm in the background | M3P | 07 | ✅ |
@@ -710,6 +710,35 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 - Settings is a page now (Martin, ADR 036), covered by `tests/native.rs` and the overlap walker.
 - Windows (UTM): title bar, Segoe UI, Fluent selection and glyphs checked by Martin with v0.2.0 ("all is good").
 - No side-by-side screenshots in the repo (Martin skipped them).
+
+---
+
+### Step 13 — Advanced search (regex, keys/values)
+**Status:** 🟦 In progress · **Started:** 2026-11-29 · **Finished:** —
+
+**Plan**
+- 13a core (`braceray-core::search`)
+  - [x] Regex finder: `RegexBuilder` (size / DFA limits 50 MB, Unicode, multi-line `^`/`$`, case toggle); whole word = `\b(?:…)\b`; a match is cut at its first line break and at 64 KiB (`MAX_REGEX_MATCH`); empty-matching patterns rejected; regex chunks ≤ 1 MiB so cancel stays < 100 ms
+  - [x] Inline error text from `regex-syntax` ("Unclosed group at position 1"); size-limit error in plain words
+  - [x] Scope filter: string-state table every 64 KiB (phase A/B summaries of the index builder, computed by the search job in parallel, cancellable, counted in progress), cursor classifier: token = string (quotes included) / scalar; key = string followed by `:`; a match must lie inside one token. Needs only the bytes (works while indexing)
+  - [x] Oracle tests: regex vs `find_iter` (non-empty, no line breaks) with chunk sizes 64 B … 8 MiB; Keys / Values vs a serde tree walk (proptest + golden fixtures, keys with `":"` and escaped quotes); boundary matrix
+  - [x] Fuzz: `search_any` with regex and scope flags
+  - [x] Benches `search_regex_100m`, `search_scope_100m`; 2 GB timings in PERF.md
+- 13b app
+  - [ ] `.*` toggle on; scope chip `All ▾` (All / Keys / Values) in the field; regex limits in the tooltip; inline error under the field
+  - [ ] Setting "Remember search options" (default on): case, word, regex, scope saved and restored
+  - [ ] kittests: toggles re-run, scope menu, invalid regex error; check in the app with egui-mcp
+  - [ ] Docs: ADR, CHANGELOG, README features / shortcuts if changed
+
+**Acceptance criteria** (copied from the step file)
+- [ ] Regex counts equal `Regex::find_iter().count()` on fixtures ≤ 100 MB (with matches that don't cross newlines), with chunk sizes down to 64 B.
+- [ ] Keys / Values counts equal a serde-tree walk count (proptest + golden fixtures), including keys containing `":"` and escaped quotes.
+- [ ] 2 GB warm: simple regex (`\b[A-Z]{3}-\d{4}\b`) < 5 s; Keys-scope literal < 3 s.
+- [ ] A catastrophic pattern (`(a+)+$` style) can't hang the app: the size limit or cancel works within 100 ms.
+- [ ] Invalid regex shows an inline error.
+
+**Quality gates (last run)**
+- [ ] fmt · [ ] clippy · [ ] tests · [ ] cargo deny · [ ] benches
 
 ---
 

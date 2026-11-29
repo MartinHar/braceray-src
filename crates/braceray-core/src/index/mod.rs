@@ -2,7 +2,7 @@
 //! (architecture.md §3).
 
 mod build;
-mod chunk;
+pub(crate) mod chunk;
 mod lines;
 mod node;
 mod parser;

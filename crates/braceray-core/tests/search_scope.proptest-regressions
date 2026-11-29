@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc a3e13d1437bcc63cc0d3fa6a0a1c897409a6b9994d02da7d9e39997996d1855f # shrinks to tree = Null, lay = Random(["\r\n"]), pattern = "^\\s*\\S", cs = false, chunk = 64
+cc 512d0db34279fbcedeb79db60a9292735ecaecebd6aa76dd25d9e1584b84f3b2 # shrinks to tree = Obj([("", Obj([("", Null), ("", Null), ("", Obj([("", Null), ("", Null), ("", Null), ("", Null), ("", Num("0"))]))]))]), lay = Random(["\n", "", ""]), pattern = "\":\\s*\\d", cs = false, chunk = 64

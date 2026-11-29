@@ -33,20 +33,21 @@ fn query_longer_than_the_file() {
 }
 
 #[test]
-fn regex_and_scope_are_not_supported_yet() {
-    let bytes = Arc::new(b"x".to_vec());
+fn invalid_regex_is_an_error() {
     let q = SearchQuery {
         regex: true,
-        ..SearchQuery::new("x")
+        ..SearchQuery::new("(abc")
     };
-    let e = start_search(bytes.clone(), &q, SearchOptions::default(), no_repaint());
-    assert!(matches!(e, Err(Error::SearchUnsupported { .. })));
-    let q = SearchQuery {
-        scope: Scope::Keys,
-        ..SearchQuery::new("x")
-    };
-    let e = start_search(bytes, &q, SearchOptions::default(), no_repaint());
-    assert!(matches!(e, Err(Error::SearchUnsupported { .. })));
+    let e = start_search(
+        Arc::new(b"x".to_vec()),
+        &q,
+        SearchOptions::default(),
+        no_repaint(),
+    );
+    match e {
+        Err(Error::Regex { message }) => assert_eq!(message, "Unclosed group at position 1"),
+        _ => panic!("expected a regex error"),
+    }
 }
 
 #[test]

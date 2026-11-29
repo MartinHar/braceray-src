@@ -126,11 +126,12 @@ pub enum Error {
         message: String,
     },
 
-    /// The search asks for a feature that isn't available yet.
-    #[error("{feature} search isn't available yet.")]
-    SearchUnsupported {
-        /// The feature, such as `"Regex"`.
-        feature: &'static str,
+    /// The regular expression is invalid or too big (shown under the search field as is,
+    /// for example "Unclosed group at position 1").
+    #[error("{message}")]
+    Regex {
+        /// What is wrong, with the position in the pattern when there is one.
+        message: String,
     },
 
     /// A formatted copy would be larger than the limit.
