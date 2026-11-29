@@ -139,6 +139,9 @@ fn wait_search(h: &mut Harness<'_, BracerayApp>) {
 /// value if that isn't a container, holds the current match. (Checking only that no job
 /// runs could pass before the reveal job even started, on slow CI runners.)
 fn wait_jump(h: &mut Harness<'_, BracerayApp>) {
+    // A key press is only queued; let the app see it first, or the wait could end before
+    // the jump even started (seen on the Windows runner: selection still on the root).
+    h.step();
     step_until(h, "jump", |a| {
         let t = &a.tabs[0];
         !t.search.is_stepping()
