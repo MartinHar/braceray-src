@@ -136,6 +136,13 @@ fn open_shows_progress_then_done_and_cancel_works() {
     step_until(&mut h, "indexing state", |a| {
         a.tabs.len() == 2 && matches!(a.tabs[1].state, TabState::Indexing { .. })
     });
+    // Click Cancel once the preview is shown: before that, the progress view's Cancel is
+    // replaced by the preview strip's when the preview arrives, and a click on the old
+    // button is lost (I-010, seen on the Windows runner).
+    step_until(&mut h, "preview", |a| {
+        a.tabs[1].tree.as_ref().is_some_and(|t| t.is_preview())
+    });
+    h.run_steps(2);
     h.get_by_label("Cancel").click();
     step_until(&mut h, "cancel", |a| {
         matches!(a.tabs[1].state, TabState::Cancelled)

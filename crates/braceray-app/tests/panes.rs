@@ -56,7 +56,9 @@ fn visible(h: &Harness<'_, BracerayApp>) -> (bool, bool) {
     )
 }
 
-fn saved(dir: &Path) -> (bool, bool) {
+fn saved(h: &Harness<'_, BracerayApp>, dir: &Path) -> (bool, bool) {
+    // Settings are written by a background thread.
+    h.state().settings_store().flush();
     let s = Settings::from_json(&std::fs::read_to_string(dir.join("settings.json")).unwrap());
     (s.show_tree, s.show_raw)
 }
@@ -71,13 +73,13 @@ fn panes_toggle_from_toolbar_and_keys_and_persist() {
     h.get_by_label("Raw pane").click();
     h.run_steps(3);
     assert_eq!(visible(&h), (true, false));
-    assert_eq!(saved(dir.path()), (true, false));
+    assert_eq!(saved(&h, dir.path()), (true, false));
 
     // Hiding the tree too would leave nothing: the raw pane comes back instead.
     h.key_press_modifiers(Modifiers::COMMAND, Key::Num1);
     h.run_steps(3);
     assert_eq!(visible(&h), (false, true));
-    assert_eq!(saved(dir.path()), (false, true));
+    assert_eq!(saved(&h, dir.path()), (false, true));
     assert_eq!(
         h.state().tabs[0].panes.focus,
         braceray_app::panes::Pane::Raw,
