@@ -11,14 +11,14 @@
 ## Current status
 | Field | Value |
 |---|---|
-| **Current step** | 12 — MVP hardening & release v0.1.0 |
-| **Status** | 🟦 In progress |
-| **Current sub-task** | 12e release: `[0.1.0]` + checklist ready locally; waiting for Martin's push + tag |
-| **Next action** | (Martin) When ready: push the local commits (f113347 tooltip, 4cbbb73 settings fix, CHANGELOG `[0.1.0]` + checklist) — Martin said "push later"; then open the release issue with `docs/releases/v0.1.0-checklist.md` and tag `v0.1.0` (fix the CHANGELOG date if not 2026-11-29). Windows checks (zip on a clean machine, I-015 shortcuts) in the Windows phase on the UTM VM. Before a risky push: `scripts/ci-local.sh` |
+| **Current step** | 13 — Advanced search (regex, keys/values) |
+| **Status** | ⬜ Not started |
+| **Current sub-task** | — |
+| **Next action** | Start step 13 (when Martin says so). Open from step 12: Windows checks in the Windows phase on Martin's UTM VM (I-020 release zip on a clean Windows, I-015 shortcuts, I-004 x64 speed); then tick the Windows line in release issue #1 and close it. Optional: delete the `v0.1.0-rc.1` pre-release (Martin's call). Before a risky push: `scripts/ci-local.sh` |
 | **Last updated** | 2026-11-29 |
 | **Last session by** | Claude Code |
-| **Latest version** | — (no release yet) |
-| **CI on `main`** | Run 46228334674 (commit 507b751): Windows ✅ macOS ✅ Linux ✅ fixtures + benches ✅ deny ✅ |
+| **Latest version** | [v0.1.0](https://github.com/MartinHar/braceray/releases/tag/v0.1.0) (2026-11-29) |
+| **CI on `main`** | Run 46250420547 (commit 0d249f4): Windows ✅ macOS ✅ Linux ✅ fixtures + benches ✅ deny ✅ · Release run 46251181812 ✅ |
 
 ## Blockers / questions for Martin
 - [x] 2026-11-25 · Step 01 · GitHub repo `MartinHar/braceray` doesn't exist yet · Resolved: Martin approved a public repo; asked that CI not run tests until near the end
@@ -44,7 +44,7 @@
 | 09 | Search engine (core) | MVP | ✅ | 2026-11-27 | 2026-11-27 | 2419a48 |
 | 10 | Search UI | MVP | ⚠️ | 2026-11-27 | 2026-11-27 | de4c6e2 (10a), e8bbdd6 (10b) |
 | 11 | Breadcrumbs & copy | MVP | ✅ | 2026-11-28 | 2026-11-28 | fd02f47 (11a), 2bb48fc (fix), d6bf770 (11b) |
-| 12 | MVP hardening & release v0.1.0 | MVP | 🟦 | 2026-11-28 | | |
+| 12 | MVP hardening & release v0.1.0 | MVP | ⚠️ | 2026-11-28 | 2026-11-29 | 0d249f4, tag v0.1.0 (release run 46251181812) |
 | 13 | Advanced search (regex, keys/values) | v1 | ⬜ | | | |
 | 14 | JSONPath queries | v1 | ⬜ | | | |
 | 15 | Bookmarks | v1 | ⬜ | | | |
@@ -52,7 +52,7 @@
 | 17 | Export JSON / CSV · release v1.0.0 | v1 | ⬜ | | | |
 | 18 | Diff two files · release v2.0.0 | v2 | ⬜ | | | |
 
-**MVP:** 11 / 12 · **v1:** 0 / 5 · **v2:** 0 / 1
+**MVP:** 12 / 12 · **v1:** 0 / 5 · **v2:** 0 / 1
 
 ### MVP time estimate (made 2026-11-25, after step 01)
 About **15–20 working sessions** for steps 02–12, or **2–4 calendar weeks**. At 1–2 sessions a day it's about 2–3 weeks; at a few sessions a week, about 5–6. Step 01 took one session. Update this when real numbers differ.
@@ -608,7 +608,7 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 ---
 
 ### Step 12 — MVP hardening, benchmarks & release v0.1.0
-**Status:** 🟦 In progress · **Started:** 2026-11-28 · **Finished:** —
+**Status:** ⚠️ Done with known issues (Windows checks wait for the UTM phase) · **Started:** 2026-11-28 · **Finished:** 2026-11-29
 
 **Plan**
 - 12a performance
@@ -634,14 +634,14 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 - 12e docs & release
   - [x] README: screenshot/GIF, features, Install (SmartScreen / Gatekeeper steps), build from source, shortcuts, performance table, privacy, license (screenshot of `orders_2g` with a search, taken with egui-mcp; `docs/images/screenshot.png`)
   - [x] `CHANGELOG.md` `[0.1.0]`, version 0.1.0 in the workspace, release checklist (2026-11-29: `[0.1.0] - 2026-11-29` rewritten as user-facing release notes (the release workflow publishes this section; the step-by-step dev entries are in git history); checklist filled in `docs/releases/v0.1.0-checklist.md`, Mac lines from Martin's rc.1 check; Windows line waits for the UTM phase. Issue not opened yet: goes up with the push)
-  - [ ] Martin: tag `v0.1.0`, try the downloads on clean Windows + Apple Silicon
+  - [x] Tag `v0.1.0` (Claude Code at Martin's request, 2026-11-29, on 0d249f4 after `ci-local.sh mac` and CI run 46250420547 green) → release run 46251181812 green, release not a pre-release, 4 assets, SHA256SUMS verified, dmg universal (x86_64 arm64) with a valid ad-hoc signature, version 0.1.0; checklist issue #1. Apple Silicon download tried by Martin with rc.1 (same code but the 2 UI fixes); clean Windows → UTM phase (I-020)
 
 **Acceptance criteria** (copied from the step file)
 - [x] Every MVP target in `overview.md` is met on at least one reference machine, and the numbers are in `docs/PERF.md`. (M3 Pro: first content, index warm / cold, cache re-open, plain / case-insensitive search, first result, expand 1M children, index memory, app memory, 60 fps scrolling in the release build; regex / JSONPath / diff are v1 / v2 targets)
 - [x] Fuzzing finds no crashes in 10 min per target. (2026-11-28: 11 min each for `index_any_bytes`, `search_any`, `pretty_range`, 1.1–1.9 M runs each, 0 crashes; `jsonpath_parse` doesn't exist until step 14)
-- [ ] `git tag v0.1.0 && git push --tags` produces a GitHub Release with Windows zip, macOS dmg, Linux tar.gz and checksums.
+- [x] `git tag v0.1.0 && git push --tags` produces a GitHub Release with Windows zip, macOS dmg, Linux tar.gz and checksums. (https://github.com/MartinHar/braceray/releases/tag/v0.1.0)
 - [ ] Downloaded builds launch on a clean Windows machine and a Mac (Apple Silicon) following the README steps. (Mac ✅ Martin 2026-11-29 with rc.1; Windows: UTM phase)
-- [ ] The release checklist in `testing-strategy.md` is completed and pasted into the release PR or issue.
+- [ ] The release checklist in `testing-strategy.md` is completed and pasted into the release PR or issue. (pasted into issue #1; all lines ticked except the clean-Windows one, I-020)
 - [x] `CHANGELOG.md` has a `[0.1.0]` section. (dated 2026-11-29; change the date if the tag is made later)
 
 **Quality gates (last run)**
@@ -651,6 +651,10 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 - 12a: `gen-fixtures bench-big` (`tools/fixtures/src/bench_big/`); first run on M3P recorded in PERF.md (all measured targets ✅).
 - 12b UI pass (egui-mcp, optimized debug build, scratch HOME): every catalogue fixture opened; tab closed at 0.3 / 1 / 2.5 s of indexing, during a 73 M-match search and during 900 MB raw / pretty copies (no panic, heap to baseline); file appended / overwritten / deleted / truncated during and after indexing. Found and fixed: SIGBUS on truncation (`mmap::guard`, ADR 028).
 - 12b: `alloc_stats` measurement feature (ADR 027, Martin OK'd the `unsafe`), heap numbers in PERF.md. `crash` module (panic hook, crash log, dialog process, prefilled issue URL; ADR 026); unit tests + `tests/crash.rs` runs the binary with `--crash-test`; dialog checked on macOS.
+- 12c–e: icon, About dialog, packaging + release workflow, macOS Open With, README, CHANGELOG `[0.1.0]` release notes; rc.1 dry run; Martin's Mac check of rc.1 (found the hidden "JSON Pointer" settings button → fixed); `v0.1.0` released 2026-11-29.
+
+**Known limitations**
+- Not checked on a real Windows machine yet: the release zip on a clean Windows 10/11 with SmartScreen (I-020), keyboard shortcuts (I-015), x64 index speed (I-004). Planned for the Windows phase on Martin's UTM VM.
 
 ---
 
@@ -664,6 +668,12 @@ Newest first. One entry per Claude Code session (keep each entry 3–6 lines).
 - Commits: abc1234, def5678
 - Next: …
 -->
+
+### 2026-11-29 (6) · Step 12 release v0.1.0
+- Martin: "do it on your own". `scripts/ci-local.sh mac` green (314 passed, 0 failed, 9 ignored; release build, deny); `main` was already pushed (0d249f4), CI run 46250420547 green on 3 OSes
+- Opened release checklist issue #1; tagged `v0.1.0` on 0d249f4 → release run 46251181812 green: https://github.com/MartinHar/braceray/releases/tag/v0.1.0 (not pre-release; zip / dmg / tar.gz + SHA256SUMS verified; dmg universal, ad-hoc signature valid, 0.1.0)
+- Step 12 ⚠️: only the Windows checks are left (I-020, I-015, I-004) for the UTM phase. MVP 12 / 12
+- Next: step 13 when Martin says so
 
 ### 2026-11-29 (5) · Step 12 release prep
 - Did: CHANGELOG `[Unreleased]` (a step-by-step dev diary: "empty window", "placeholder icon", Fixed entries for bugs that never shipped) → `[0.1.0] - 2026-11-29` as user-facing release notes; checked the release workflow's awk extracts it. Release checklist filled in `docs/releases/v0.1.0-checklist.md` (Mac ✅ from Martin's rc.1 check, Windows waits for UTM)
@@ -815,6 +825,7 @@ Issues found during the build that are not fixed yet.
 | I-012 | 08 | Low | Revealing a value tens of thousands of levels deep (raw click / Go to in `deep_100k`, depth 56,250) costs one 20–60 ms frame: `TreeModel::reveal` expands level by level on the UI thread, O(depth × segments). Fix: insert the whole chain of segments in one pass, or reveal on a worker | 12 | Resolved (step 12: reveals deeper than 2,000 levels run on a worker on a clone of the row model, applied if the tree didn't change (else restarted); `deep_100k` Go to @300000/@450000/@800000: CPU frame max 4.0–7.3 ms (was one 20–60 ms frame), selection in ~0.22 s as before) |
 | I-013 | 08 | Low | Tree and raw panes can't be hidden yet (architecture §7: "either can be hidden"); only the split is resizable. Add View toggles (toolbar + shortcuts) and persist them | 12 | Resolved (step 12: Tree / Raw toggles in the toolbar, Ctrl/Cmd+1 / Ctrl/Cmd+2, never both hidden, saved in the settings; kittest `tests/panes.rs`, checked in the app) |
 | I-015 | 10 | Low | Search shortcuts (Ctrl+F, Ctrl+Shift+F, F3/Shift+F3, Enter/Shift+Enter, Esc) checked on macOS and in kittests with egui told it runs on Windows, but not on a real Windows machine | 12 | Open |
+| I-020 | 12 | Low | The v0.1.0 Windows zip isn't tried on a clean Windows 10/11 machine yet (SmartScreen → Run anyway → app starts; release checklist issue #1) | Windows phase | Open |
 | I-014 | 09 | Medium | Search workers run on the global rayon pool, which the index build also uses. A search started while a 2 GB index builds may wait for pool threads (up to the build time) before its first result; seen in a test where one search's workers queued ~40 ms behind another's. Fix in step 10: a dedicated search pool (or a few dedicated threads), measured with "first result < 200 ms" during indexing | 10 | Resolved (step 10: own search pool; first result 17–35 ms during a 2 GB build) |
 | I-016 | 11 | Low | Copy path (button, menu, Ctrl/Cmd+Shift+C) of a value tens of thousands of levels deep builds the path on the UI thread, O(depth) row reads: one ~17 ms frame at depth 56,250 (`deep_100k`). Fix: build the path from the address on a worker, together with I-012 | 12 | Resolved (step 12: paths of selections deeper than 2,000 levels are built and formatted on a worker as a copy job ("Copied JSONPath"); `deep_100k`: CPU frame max 3.5–9.4 ms, was ~17 ms) |
 | I-017 | 12 | Low | After closing a tab, the heap returns to baseline but the resident set can stay higher for a while (466–960 MB seen once right after closing a freshly built 2 GB tab) | 12 | Won't fix (step 12, investigated): with the index cache off, RSS is back to 20–60 MB 1 s after every close; with it on, the background cache write keeps the index until the entry is written, and RSS is < 160 MB 8 s after most closes. `mi_collect(true)` on every pool thread after a close (tried with Martin's OK) didn't help (some cycles kept 240–360 MB), so it was not committed; no `unsafe` added. Repeated open/close doesn't grow memory |
