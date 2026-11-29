@@ -53,14 +53,23 @@ fn main() -> eframe::Result {
     // macOS Finder "Open With" / double-click arrives as an Apple Event, not as an argument.
     braceray_app::open_requests::install();
 
+    let mut viewport = egui::ViewportBuilder::default()
+        .with_title("Braceray")
+        .with_app_id("braceray")
+        .with_inner_size([1400.0, 900.0])
+        .with_min_inner_size([900.0, 560.0])
+        .with_drag_and_drop(true)
+        .with_icon(window_icon());
+    if cfg!(target_os = "macos") {
+        // Full-size content view: the traffic lights sit in the sidebar (step 12b).
+        // Windows and Linux keep the system title bar (Snap Layouts, caption buttons).
+        viewport = viewport
+            .with_fullsize_content_view(true)
+            .with_titlebar_shown(false)
+            .with_title_shown(false);
+    }
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_title("Braceray")
-            .with_app_id("braceray")
-            .with_inner_size([1400.0, 900.0])
-            .with_min_inner_size([900.0, 600.0])
-            .with_drag_and_drop(true)
-            .with_icon(window_icon()),
+        viewport,
         ..Default::default()
     };
     eframe::run_native(
@@ -72,6 +81,7 @@ fn main() -> eframe::Result {
             braceray_app::open_requests::set_wake(&cc.egui_ctx);
             let mut app = BracerayApp::new(AppConfig::from_env());
             app.use_system_font();
+            app.use_native_titlebar();
             if let Some(file) = file {
                 app.open_path(file);
             }

@@ -170,6 +170,15 @@ impl BracerayApp {
         self.system_font = true;
     }
 
+    /// macOS: the window has a full-size content view (set up in `main.rs`): keep the
+    /// traffic lights' corner free and make the empty toolbar a window drag area. No-op
+    /// elsewhere (the system title bar stays).
+    pub fn use_native_titlebar(&mut self) {
+        if cfg!(target_os = "macos") {
+            self.top_inset = layout::TITLEBAR_HEIGHT;
+        }
+    }
+
     /// Test hook: from now on, keep every text put on the clipboard (see
     /// [`copies`](Self::copies)). Real clipboards can't be read back in UI tests, and
     /// one test step may run several frames.

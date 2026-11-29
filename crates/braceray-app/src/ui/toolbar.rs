@@ -30,8 +30,8 @@ pub struct ToolbarContext<'a> {
     pub active: usize,
     /// Current pane mode.
     pub mode: PaneMode,
-    /// The sidebar is shown.
-    pub sidebar: bool,
+    /// Space kept free at the left end (the macOS traffic lights).
+    pub left_inset: f32,
     /// Search history.
     pub history: &'a [String],
 }
@@ -46,6 +46,9 @@ pub fn show(
     let t = theme::tokens(ui);
     ui.horizontal_centered(|ui| {
         ui.spacing_mut().item_spacing.x = 10.0;
+        if cx.left_inset > 0.0 {
+            ui.add_space(cx.left_inset);
+        }
         let tip = format!("Show or hide the sidebar ({})", shortcut(ui, "0"));
         if icons::button(ui, Icon::Sidebar, SIDEBAR, &tip, false).clicked() {
             actions.push(Action::ToggleSidebar);

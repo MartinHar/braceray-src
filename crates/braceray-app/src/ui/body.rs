@@ -82,7 +82,8 @@ pub fn show(
                 let panel = egui::Panel::left(("tree_pane", tab_id))
                     .resizable(true)
                     .default_size((full_width * 0.45).max(260.0))
-                    .size_range(200.0..=(full_width - 200.0).max(200.0))
+                    // The raw pane keeps room for its header (Source · Pretty | Original · Go to).
+                    .size_range(200.0..=(full_width - 340.0).max(200.0))
                     .frame(egui::Frame::NONE)
                     .show(ui, |ui| draw_tree(ui, &mut rows_drawn));
                 Some(panel.response.rect)

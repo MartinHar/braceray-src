@@ -13,8 +13,8 @@
 |---|---|
 | **Current step** | 12b — UI redesign: Native look |
 | **Status** | 🟦 In progress (started 2026-11-29) |
-| **Current sub-task** | 12b-4 platforms |
-| **Next action** | 12b-4: macOS full-size content view + traffic lights in the sidebar (drag area); then 12b-5 overlap walker + kittests, frame times, screenshots, README / docs. Before a risky push: `scripts/ci-local.sh` |
+| **Current sub-task** | 12b-5 tests and docs |
+| **Next action** | 12b-5: kittests (sidebar, accent / inspector / sidebar persistence), frame p99 in the release build, README screenshot + shortcuts, Martin's visual check on macOS (traffic lights) and Windows (UTM). Before a risky push: `scripts/ci-local.sh` |
 | **Last updated** | 2026-11-29 |
 | **Last session by** | Claude Code |
 | **Latest version** | [v0.1.0](https://github.com/MartinHar/braceray/releases/tag/v0.1.0) (2026-11-29) |
@@ -680,8 +680,8 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
   - [x] Raw view + results colours from the tokens (syntax, line numbers, current line, match highlight)
   - [x] Empty / error / indexing / UTF-16 / invalid banner restyled (centred, one primary button, text-button secondaries)
 - 12b-4 platforms
-  - [ ] macOS: full-size content view, transparent title bar, traffic lights in the sidebar's top 52 px (drag area), Finder-style selected item
-  - [ ] Windows / Linux: system title bar, Fluent-style selected item (fill + 3 px bar)
+  - [x] macOS: full-size content view, transparent title bar, traffic lights in the sidebar's top 52 px (drag area, double-click zooms), Finder-style selected item (traffic-light position not seen yet: no screen-recording permission for Claude; Martin to look)
+  - [x] Windows / Linux: system title bar, Fluent-style selected item (fill + 3 px bar) (code path only; UTM check pending)
 - 12b-5 tests and docs
   - [ ] kittest: overlap walker (900 × 560, 1280 × 800, 1920 × 1080, both themes); sidebar; segmented control + shortcuts; search toggles; inspector resize persists; path bar; accent persists; existing kittests updated
   - [ ] Frame p99 < 16 ms on `orders_2g.json` (release build, overlay)
@@ -689,7 +689,7 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 
 **Acceptance criteria** (copied from the step file)
 - [ ] The app matches the reference design's *Chosen: Native* section in light and dark on macOS and Windows (side-by-side screenshots in the PR / PROGRESS).
-- [ ] No widget overlaps another at any window size down to the minimum (900 × 560): kittest walks the accesskit tree at 900 × 560, 1280 × 800 and 1920 × 1080 and asserts that the rects of sibling interactive widgets don't intersect and every label is fully inside its parent.
+- [x] No widget overlaps another at any window size down to the minimum (900 × 560): kittest walks the accesskit tree at 900 × 560, 1280 × 800 and 1920 × 1080 and asserts that the rects of sibling interactive widgets don't intersect and every label is fully inside its parent. (`tests/layout.rs`, both themes, every panel on screen. egui wraps widgets in bounds-less containers, so "siblings" = widgets under the same window / dialog / menu; labels checked against interactive widgets and the window; a planted overlap is caught by `the_walker_finds_an_overlap`. It found the Source header overlapping Pretty | Original at 900 px, fixed)
 - [x] All six accents × light / dark: text on the accent and every text token on its background ≥ 4.5:1 (unit test computes WCAG contrast from the token table). (`theme::palette` tests: every text/background pair the UI draws, both platforms; the reference `faint` / punctuation greys and light strings / numbers are a shade darker or lighter to pass, matched text is drawn in `text` on the highlight, ADR 033)
 - [ ] Accent and pane mode (Tree / Split / Raw), sidebar width and visibility, results height are saved in the settings and restored.
 - [ ] Every existing feature is reachable as before: open (button, dialog, drag & drop, recent, Open With), close, switch file, search + toggles + history, results, breadcrumbs + siblings, copy path / value, Go to, settings, About, shortcuts dialog; all existing kittests pass (labels updated where the UI text changed).

@@ -36,12 +36,18 @@ pub fn header(
     child.spacing_mut().item_spacing.x = 6.0;
     right(&mut child);
     child.with_layout(Layout::left_to_right(Align::Center), |ui| {
-        ui.label(
-            RichText::new(title)
-                .font(theme::fonts::semibold(theme::fonts::SMALL_SIZE))
-                .color(t.muted),
+        ui.add(
+            egui::Label::new(
+                RichText::new(title)
+                    .font(theme::fonts::semibold(theme::fonts::SMALL_SIZE))
+                    .color(t.muted),
+            )
+            .truncate(),
         );
-        left(ui);
+        // Extras only where they fit (never under the controls on the right).
+        if ui.available_width() > 60.0 {
+            left(ui);
+        }
     });
 }
 

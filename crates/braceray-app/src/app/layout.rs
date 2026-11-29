@@ -11,6 +11,28 @@ use crate::ui::{self, Action};
 
 /// Height of the path bar.
 pub const PATH_BAR_HEIGHT: f32 = 28.0;
+/// macOS: height of the traffic lights' strip at the top of the sidebar.
+pub const TITLEBAR_HEIGHT: f32 = 52.0;
+/// macOS: width the traffic lights need when the sidebar is hidden.
+const TRAFFIC_LIGHTS_WIDTH: f32 = 78.0;
+
+/// Makes `rect` move the window when dragged and zoom it on a double click (macOS
+/// full-size content view). Registered before the widgets on top of it, which win.
+fn window_drag_area(ui: &egui::Ui, rect: egui::Rect, id: &str) {
+    let r = ui.interact(
+        rect,
+        egui::Id::unique(("window_drag", id)),
+        egui::Sense::click_and_drag(),
+    );
+    if r.drag_started_by(egui::PointerButton::Primary) {
+        ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);
+    }
+    if r.double_clicked() {
+        let maximized = ui.input(|i| i.viewport().maximized.unwrap_or(false));
+        ui.ctx()
+            .send_viewport_cmd(egui::ViewportCommand::Maximized(!maximized));
+    }
+}
 
 /// Stores a dragged panel size in `slot`; `true` when it should be saved (changed and the
 /// pointer is up).
@@ -52,11 +74,19 @@ impl BracerayApp {
                     .inner_margin(egui::Margin::symmetric(12, 0)),
             )
             .show(ui, |ui| {
+                if self.top_inset > 0.0 {
+                    window_drag_area(ui, ui.max_rect(), "toolbar");
+                }
                 let cx = ui::toolbar::ToolbarContext {
                     tab: self.tabs.get(self.active),
                     active: self.active,
                     mode: self.settings.pane_mode,
-                    sidebar: self.settings.sidebar_visible,
+                    // macOS without the sidebar: the traffic lights are in the toolbar.
+                    left_inset: if self.top_inset > 0.0 && !self.settings.sidebar_visible {
+                        TRAFFIC_LIGHTS_WIDTH
+                    } else {
+                        0.0
+                    },
                     history: &self.settings.search_history,
                 };
                 ui::toolbar::show(ui, &cx, &mut self.search, actions);
@@ -94,6 +124,11 @@ impl BracerayApp {
                     .inner_margin(egui::Margin::symmetric(10, 0)),
             )
             .show(ui, |ui| {
+                if self.top_inset > 0.0 {
+                    let mut strip = ui.max_rect();
+                    strip.set_height(self.top_inset);
+                    window_drag_area(ui, strip.expand2(egui::vec2(10.0, 0.0)), "sidebar");
+                }
                 let cx = ui::sidebar::SidebarContext {
                     tabs: &self.tabs,
                     active: self.active,
