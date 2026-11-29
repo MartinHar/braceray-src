@@ -52,14 +52,14 @@ pub struct TreeContext<'a> {
     /// The tree has the keyboard focus.
     pub keys: bool,
     /// The tab's search, for match markers.
-    pub search: Option<&'a crate::search_view::TabSearch>,
+    pub search: Option<&'a mut crate::search_view::TabSearch>,
 }
 
 /// Draws the tree into the remaining space of `ui`.
 pub fn show(
     ui: &mut egui::Ui,
     tree: &mut TreeView,
-    cx: TreeContext<'_>,
+    mut cx: TreeContext<'_>,
     actions: &mut Vec<Action>,
 ) {
     if let Some(ask) = tree.ask_continue {
@@ -180,9 +180,9 @@ pub fn show(
             palette.text,
         );
         badge(&painter, row_rect, row, palette.punct);
-        if let (Some(search), RowItem::Value(v)) = (cx.search, &row.item) {
+        if let (Some(search), RowItem::Value(v)) = (cx.search.as_deref_mut(), &row.item) {
             let start = v.child.key.map_or(v.child.value.start, |k| k.start);
-            if search.has_stored_in(start, v.child.value.end) {
+            if search.marker(start, v.child.value.end) {
                 let current = search
                     .current
                     .is_some_and(|c| c.m.offset >= start && c.m.offset < v.child.value.end);
@@ -209,6 +209,9 @@ pub fn show(
             clicked = Some((index, true));
         }
         response.context_menu(|ui| context_menu(ui, tree, index, row, actions, cx.repaint));
+    }
+    if let Some(search) = cx.search {
+        search.request_markers(cx.repaint);
     }
     if let Some((index, toggle)) = clicked {
         tree.selected = Some(index);

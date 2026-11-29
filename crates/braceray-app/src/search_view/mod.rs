@@ -13,9 +13,11 @@ use crate::format;
 
 mod copy;
 mod info;
+mod markers;
 
 pub use copy::{COPY_TO_FILE_ABOVE, CopyOutcome, CopyPaths};
 pub use info::{InfoCache, RowInfo};
+pub use markers::MarkerCache;
 
 /// How long a toast ("Wrapped to top") stays.
 pub const TOAST: Duration = Duration::from_millis(1800);
@@ -106,6 +108,8 @@ pub struct TabSearch {
     pub pending_jump: Option<Match>,
     /// Path and line of result rows.
     pub info: InfoCache,
+    /// Tree markers beyond the stored cap.
+    pub markers: MarkerCache,
     /// Scroll position of the results list in rows.
     pub scroll: f64,
     /// Bring this result row into view on the next frame.
@@ -135,6 +139,7 @@ impl Default for TabSearch {
             nav_job: None,
             pending_jump: None,
             info: InfoCache::default(),
+            markers: MarkerCache::default(),
             scroll: 0.0,
             scroll_to: None,
             list_selected: None,
@@ -180,6 +185,7 @@ impl TabSearch {
         self.nav_job = None;
         self.pending_jump = None;
         self.info.clear();
+        self.markers = MarkerCache::default();
         self.copy = CopyPaths::default();
         self.retry_step = None;
         self.scroll = 0.0;
@@ -254,13 +260,39 @@ impl TabSearch {
         self.handle.as_ref()?.get(i)
     }
 
-    /// `true` if a stored match starts in `start..end` (tree markers; never scans).
+    /// `true` if a stored match starts in `start..end` (never scans).
     pub fn has_stored_in(&self, start: u64, end: u64) -> bool {
         let Some(h) = &self.handle else {
             return false;
         };
         let i = h.index_of_offset(start).unwrap_or_else(|i| i);
         h.get(i).is_some_and(|m| m.offset < end)
+    }
+
+    /// Tree marker: `true` if a match starts in `start..end`. Stored matches answer at
+    /// once. Past the last stored match of a capped, finished search the answer comes
+    /// from a worker ([`request_markers`](Self::request_markers)); until it arrives this
+    /// returns `false`.
+    pub fn marker(&mut self, start: u64, end: u64) -> bool {
+        if self.has_stored_in(start, end) {
+            return true;
+        }
+        let Some(h) = &self.handle else {
+            return false;
+        };
+        // Every match before the last stored one is stored (they are kept in order).
+        let last = h.stored().checked_sub(1).and_then(|i| h.get(i));
+        if !h.is_done() || !h.is_capped() || last.is_none_or(|l| end <= l.offset) {
+            return false;
+        }
+        self.markers.get(start, end).unwrap_or(false)
+    }
+
+    /// Starts the worker for the markers asked this frame (see [`marker`](Self::marker)).
+    pub fn request_markers(&mut self, repaint: &Repaint) {
+        if let Some(h) = &self.handle {
+            self.markers.request(h.nav(), repaint);
+        }
     }
 
     /// Matches starting in `start..end` (raw view highlights), at most `limit`.
@@ -323,6 +355,7 @@ impl TabSearch {
             c.index = h.index_of_offset(c.m.offset).ok();
         }
         self.info.poll();
+        self.markers.poll();
         self.copy.poll();
         if self
             .toast

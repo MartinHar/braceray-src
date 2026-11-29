@@ -61,7 +61,7 @@ pub fn show(
                     repaint,
                     rows_drawn,
                     keys: focus == Pane::Tree || !show_raw,
-                    search: Some(&tab.search),
+                    search: Some(&mut tab.search),
                 };
                 tree::show(ui, view, cx, actions);
             };

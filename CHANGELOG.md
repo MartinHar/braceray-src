@@ -6,6 +6,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Searches with more than 5,000,000 matches (Settings → Max stored results): tree rows past the last stored match now get their match marker too. It is found in the background for the rows on screen and appears a moment later.
+
 ## [0.1.0] - 2026-11-29
 
 First release: a read-only viewer that opens 2 GB+ JSON files in under a second and searches
