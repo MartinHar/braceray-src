@@ -1,0 +1,848 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Braceray UI directions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* ---------- Page (outside the mockups) ---------- */
+:root {
+  --page-bg: #f3f4f6; --page-card: #ffffff; --page-text: #15191e; --page-muted: #5b6470;
+  --page-line: #e2e5e9; --page-accent: #0a8fb0;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --page-bg: #0b0d10; --page-card: #13161b; --page-text: #e4e8ed; --page-muted: #96a0ac;
+    --page-line: #242a31; --page-accent: #2cc5e8;
+  }
+}
+:root[data-theme="dark"] {
+  --page-bg: #0b0d10; --page-card: #13161b; --page-text: #e4e8ed; --page-muted: #96a0ac;
+  --page-line: #242a31; --page-accent: #2cc5e8;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--page-bg); color: var(--page-text);
+  font: 15px/1.55 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.page { max-width: 2560px; margin: 0 auto; padding: 40px 32px 80px; }
+.intro { max-width: 860px; }
+.intro h1 { font-size: 30px; line-height: 1.2; margin: 0 0 10px; letter-spacing: -0.02em; }
+.intro p { color: var(--page-muted); margin: 0 0 10px; }
+.toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0 8px; }
+.toc a {
+  text-decoration: none; color: var(--page-text); background: var(--page-card);
+  border: 1px solid var(--page-line); border-radius: 999px; padding: 6px 14px; font-size: 14px;
+}
+.toc a:hover { border-color: var(--page-accent); }
+.toc b { color: var(--page-accent); margin-right: 6px; }
+section.dir { margin-top: 56px; }
+.dir-head { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: baseline; margin-bottom: 6px; }
+.dir-head h2 { margin: 0; font-size: 22px; letter-spacing: -0.01em; }
+.dir-head .num { color: var(--page-accent); font-weight: 700; margin-right: 8px; }
+.dir-head .feel { color: var(--page-muted); font-size: 14px; }
+.dir ul { margin: 6px 0 18px; padding-left: 20px; color: var(--page-muted); max-width: 1100px; }
+.dir li { margin: 2px 0; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+@media (max-width: 1100px) { .pair { grid-template-columns: minmax(0, 1fr); } }
+.shot { min-width: 0; }
+.shot .label { font-size: 12px; color: var(--page-muted); margin: 0 0 6px 2px; text-transform: uppercase; letter-spacing: .06em; }
+.fit { width: 100%; position: relative; overflow: hidden; border-radius: 12px; }
+.fit > .mock { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+.note {
+  margin-top: 40px; padding: 18px 20px; border: 1px solid var(--page-line); border-radius: 12px;
+  background: var(--page-card); color: var(--page-muted); max-width: 1100px; font-size: 14px;
+}
+.note b { color: var(--page-text); }
+.accentbar {
+  position: sticky; top: 0; z-index: 5; margin: 24px -32px 0; padding: 12px 32px;
+  background: color-mix(in srgb, var(--page-bg) 88%, transparent);
+  border-bottom: 1px solid var(--page-line); backdrop-filter: saturate(1.2);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px;
+}
+.accentbar .lbl { font-size: 13px; color: var(--page-muted); margin-right: 4px; }
+.swatch {
+  display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px 0 8px;
+  border: 1px solid var(--page-line); border-radius: 999px; background: var(--page-card);
+  color: var(--page-text); font: 500 13px Inter, sans-serif; cursor: pointer;
+}
+.swatch i { width: 18px; height: 18px; border-radius: 50%; display: block; }
+.swatch[aria-pressed="true"] { border-color: var(--page-text); box-shadow: 0 0 0 1px var(--page-text); }
+.swatch:focus-visible { outline: 2px solid var(--page-accent); outline-offset: 2px; }
+.chosen { margin-top: 36px; padding: 24px; border-radius: 16px; background: var(--page-card); border: 1px solid var(--page-line); }
+.chosen h3 { margin: 22px 0 8px; font-size: 15px; }
+.chosen h3:first-of-type { margin-top: 10px; }
+.chosen .diff { color: var(--page-muted); font-size: 14px; margin: 0 0 12px; max-width: 1100px; }
+.divider { margin: 64px 0 0; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--page-muted); border-top: 1px solid var(--page-line); padding-top: 18px; }
+
+/* ---------- Mockup tokens ---------- */
+.mock {
+  width: 1200px; height: 760px; display: flex; flex-direction: column;
+  border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+  background: var(--bg); color: var(--text);
+  font: 13px/1.35 var(--ui); -webkit-font-smoothing: antialiased;
+  --ui: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --rowh: 24px; --mfs: 12.5px; --ind: 16px;
+}
+.mock.light {
+  --bg: #ffffff; --panel: #f7f8fa; --panel2: #ffffff; --line: #e5e8ec; --line2: #eef0f3;
+  --text: #1b2128; --muted: #56616d; --faint: #6f7a86; --hover: #f1f3f6;
+  --accent: #0a7f9e; --on-accent: #ffffff; --accent-soft: rgba(10,127,158,.10);
+  --hl: rgba(10,127,158,.16); --hl-cur: #0a7f9e; --sel: rgba(10,127,158,.10); --sel-line: rgba(10,127,158,.45);
+  --k: #1d5fa8; --s: #2f7d32; --n: #b4530f; --b: #7a3fd1; --p: #7a8592;
+  --field: #f2f4f7; --shadow: 0 1px 2px rgba(16,24,40,.06), 0 8px 24px rgba(16,24,40,.06);
+}
+.mock.dark {
+  --bg: #0e1116; --panel: #12161c; --panel2: #161b22; --line: #232a33; --line2: #1b2129;
+  --text: #dbe2ea; --muted: #9aa5b2; --faint: #7a8594; --hover: #1a2028;
+  --accent: #2cc5e8; --on-accent: #04212b; --accent-soft: rgba(44,197,232,.12);
+  --hl: rgba(44,197,232,.22); --hl-cur: #2cc5e8; --sel: rgba(44,197,232,.12); --sel-line: rgba(44,197,232,.5);
+  --k: #8cc4ff; --s: #9fd69a; --n: #f2b37b; --b: #c9a6ff; --p: #6f7b8a;
+  --field: #1a2028; --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.35);
+}
+
+/* ---------- Shared pieces ---------- */
+.mock svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.mock .sm svg, .mock svg.sm { width: 14px; height: 14px; }
+.row { display: flex; align-items: center; min-width: 0; }
+.col { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.grow { flex: 1 1 0; min-width: 0; min-height: 0; }
+.tl { display: flex; gap: 8px; padding: 0 14px 0 16px; flex: none; }
+.tl i { width: 12px; height: 12px; border-radius: 50%; display: block; }
+.tl i:nth-child(1) { background: #ff5f57; } .tl i:nth-child(2) { background: #febc2e; } .tl i:nth-child(3) { background: #28c840; }
+.ib {
+  width: 28px; height: 28px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center;
+  color: var(--muted); flex: none; border: 0; background: transparent; padding: 0; font: inherit;
+}
+.ib.on { color: var(--accent); background: var(--accent-soft); }
+.ib.dim { opacity: .4; }
+.faint { color: var(--faint); } .muted { color: var(--muted); }
+.mono { font-family: var(--mono); }
+.sep { width: 1px; align-self: stretch; background: var(--line); flex: none; }
+.hsep { height: 1px; background: var(--line); flex: none; }
+mark.m { background: var(--hl); color: inherit; border-radius: 3px; padding: 0 1px; }
+mark.m.cur { background: var(--hl-cur); color: var(--on-accent); }
+.seg { display: inline-flex; background: var(--field); border-radius: 8px; padding: 2px; gap: 2px; flex: none; }
+.seg span { padding: 3px 10px; border-radius: 6px; color: var(--muted); font-size: 12px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; }
+.seg span.on { background: var(--panel2); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+.mock.dark .seg span.on { background: #262e38; }
+.chip { font-size: 11px; padding: 2px 7px; border-radius: 6px; background: var(--field); color: var(--muted); font-weight: 500; flex: none; }
+.kbd { font-family: var(--ui); font-size: 11px; color: var(--faint); border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; line-height: 17px; flex: none; }
+.btn {
+  height: 28px; padding: 0 10px; border-radius: 7px; display: inline-flex; align-items: center; gap: 6px;
+  color: var(--muted); font-size: 12px; font-weight: 500; flex: none;
+}
+.btn.ghost:hover { background: var(--hover); }
+.btn.line { border: 1px solid var(--line); }
+
+/* search field */
+.sf {
+  display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 6px 0 10px;
+  background: var(--field); border: 1px solid transparent; border-radius: 8px; min-width: 0;
+}
+.sf.focus { border-color: var(--sel-line); background: var(--bg); box-shadow: 0 0 0 3px var(--accent-soft); }
+.sf .q { flex: 1 1 auto; min-width: 0; color: var(--text); white-space: nowrap; overflow: hidden; }
+.sf .q::after { content: ""; display: inline-block; width: 1px; height: 14px; background: var(--accent); vertical-align: -2px; margin-left: 1px; }
+.sf .count { font-size: 12px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sf .tg { font: 600 11px var(--mono); color: var(--faint); padding: 2px 5px; border-radius: 5px; }
+.sf .tg.on { color: var(--accent); background: var(--accent-soft); }
+.sf .tg.off { opacity: .45; }
+
+/* breadcrumb */
+.crumb { display: flex; align-items: center; gap: 2px; min-width: 0; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.crumb span { padding: 2px 6px; border-radius: 5px; }
+.crumb span.last { color: var(--text); font-weight: 500; }
+.crumb i { color: var(--faint); font-style: normal; opacity: .7; }
+
+/* tree */
+.tree { font-family: var(--mono); font-size: var(--mfs); overflow: hidden; padding: 4px 0; }
+.tr { height: var(--rowh); display: flex; align-items: center; gap: 6px; padding-right: 12px; position: relative; white-space: nowrap; }
+.tr.sel { background: var(--sel); }
+.tr.sel::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--accent); }
+.tr .tw { width: 14px; height: 14px; color: var(--faint); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.tr .tw svg { width: 12px; height: 12px; stroke-width: 2; }
+.tr .key { color: var(--k); flex: none; }
+.tr .key.idx, .tr .key.grp { color: var(--muted); }
+.tr .key.root { color: var(--text); font-weight: 600; }
+.tr .colon { color: var(--p); margin-left: -4px; }
+.tr .val { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tr .cnt { color: var(--faint); flex: none; }
+.tr .dot { position: absolute; right: 10px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); opacity: .55; }
+.tr .dot.cur { opacity: 1; box-shadow: 0 0 0 3px var(--accent-soft); }
+.tr .ty { margin-left: auto; color: var(--faint); font-family: var(--ui); font-size: 11px; flex: none; padding-right: 14px; }
+.v-s { color: var(--s); } .v-n { color: var(--n); } .v-b { color: var(--b); } .v-p { color: var(--p); }
+
+/* raw */
+.raw { font-family: var(--mono); font-size: var(--mfs); overflow: hidden; padding: 4px 0; }
+.rl { height: var(--rowh); display: flex; align-items: center; white-space: nowrap; }
+.rl .ln { width: 64px; text-align: right; padding-right: 16px; color: var(--faint); flex: none; font-variant-numeric: tabular-nums; opacity: .8; }
+.rl.cur { background: var(--sel); }
+.rl.cur .ln { color: var(--accent); opacity: 1; }
+.rl .code { white-space: pre; overflow: hidden; }
+.t-k { color: var(--k); } .t-s { color: var(--s); } .t-n { color: var(--n); } .t-b { color: var(--b); } .t-p { color: var(--p); }
+
+/* results */
+.res .ri { display: grid; align-items: center; column-gap: 12px; white-space: nowrap; }
+.res .path { font-family: var(--mono); font-size: 12px; color: var(--text); overflow: hidden; text-overflow: ellipsis; }
+.res .snip { font-family: var(--mono); font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.res .line { font-size: 11.5px; color: var(--faint); font-variant-numeric: tabular-nums; text-align: right; }
+.res .num { font-size: 11.5px; color: var(--faint); font-variant-numeric: tabular-nums; text-align: right; }
+.res .ri.cur { background: var(--sel); }
+.res .ri.cur .path { color: var(--accent); }
+
+/* status bar */
+.status { height: 26px; display: flex; align-items: center; gap: 18px; padding: 0 14px; font-size: 11.5px; color: var(--muted); border-top: 1px solid var(--line); flex: none; white-space: nowrap; }
+.status .r { margin-left: auto; }
+.status .ok { display: inline-flex; align-items: center; gap: 6px; }
+.status .ok::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #2fb36b; }
+
+/* ---------- 1 · Editor ---------- */
+.v1 { --rowh: 22px; --mfs: 12px; }
+.v1 .title { height: 36px; display: flex; align-items: center; background: var(--panel); border-bottom: 1px solid var(--line); flex: none; }
+.v1 .title .t { flex: 1; text-align: center; font-size: 12px; color: var(--muted); padding-right: 80px; }
+.v1 .act { width: 48px; background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 0; flex: none; }
+.v1 .act .ib { width: 34px; height: 34px; border-radius: 8px; }
+.v1 .act .ib svg { width: 19px; height: 19px; }
+.v1 .act .ib.on { background: transparent; color: var(--text); position: relative; }
+.v1 .act .ib.on::before { content: ""; position: absolute; left: -7px; top: 7px; bottom: 7px; width: 2px; background: var(--accent); border-radius: 2px; }
+.v1 .side { width: 312px; background: var(--panel); border-right: 1px solid var(--line); flex: none; }
+.v1 .side-h { height: 36px; display: flex; align-items: center; padding: 0 8px 0 14px; font-size: 11px; letter-spacing: .08em; font-weight: 600; color: var(--muted); }
+.v1 .side .sf { margin: 0 12px; background: var(--bg); border-color: var(--line); }
+.v1 .side .meta { display: flex; align-items: center; padding: 10px 14px 8px; font-size: 12px; color: var(--muted); }
+.v1 .res .ri { grid-template-columns: minmax(0,1fr) auto; padding: 5px 14px; row-gap: 1px; }
+.v1 .res .ri .snip { grid-column: 1 / -1; }
+.v1 .tabs { height: 36px; display: flex; align-items: stretch; background: var(--panel); border-bottom: 1px solid var(--line); flex: none; }
+.v1 .tab { display: flex; align-items: center; gap: 8px; padding: 0 12px 0 14px; font-size: 12.5px; color: var(--muted); border-right: 1px solid var(--line); }
+.v1 .tab.on { background: var(--bg); color: var(--text); box-shadow: inset 0 2px 0 var(--accent); margin-bottom: -1px; }
+.v1 .crumbbar { height: 30px; display: flex; align-items: center; padding: 0 8px 0 10px; border-bottom: 1px solid var(--line2); flex: none; }
+.v1 .ph { height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 14px; font-size: 11px; letter-spacing: .07em; font-weight: 600; color: var(--faint); flex: none; }
+.v1 .status { background: var(--panel); }
+
+/* ---------- 2 · Quiet ---------- */
+.v2.light { --bg: #f6f7f9; --panel2: #ffffff; --line: #e6e8ec; --field: #eef0f3; }
+.v2.dark { --bg: #0c0d10; --panel2: #15171b; --line: #24272d; --field: #1c1f24; }
+.v2 .top { height: 60px; display: flex; align-items: center; gap: 12px; padding-right: 14px; flex: none; }
+.v2 .file { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border-radius: 8px; font-weight: 600; font-size: 13px; }
+.v2 .file .chip { font-weight: 500; }
+.v2 .top .sf { height: 38px; border-radius: 10px; width: 520px; margin: 0 auto; background: var(--panel2); border-color: var(--line); box-shadow: var(--shadow); font-size: 13.5px; }
+.v2 .sub { height: 32px; display: flex; align-items: center; padding: 0 16px 0 14px; flex: none; }
+.v2 .body { display: flex; gap: 12px; padding: 4px 14px 0; flex: 1; min-height: 0; }
+.v2 .card { background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; min-width: 0; box-shadow: var(--shadow); }
+.v2 .ch { height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 14px; font-weight: 600; font-size: 12.5px; flex: none; }
+.v2 .res .ri { grid-template-columns: minmax(0,1fr) auto; padding: 8px 14px; row-gap: 3px; border-top: 1px solid var(--line2); }
+.v2 .res .ri .snip { grid-column: 1 / -1; }
+.v2 .res .ri.cur { box-shadow: inset 2px 0 0 var(--accent); }
+.v2 .foot { height: 34px; display: flex; align-items: center; gap: 18px; padding: 0 16px; font-size: 11.5px; color: var(--faint); flex: none; }
+
+/* ---------- 3 · Native ---------- */
+.v3 { --ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif; }
+.v3.light { --sidebar: #eceef1; --toolbar: #f6f6f7; }
+.v3.dark { --sidebar: #1c1e22; --toolbar: #202227; --bg: #17191d; --line: #2a2d33; --panel2: #1e2025; }
+.v3 .sidebar { width: 220px; background: var(--sidebar); border-right: 1px solid var(--line); flex: none; padding: 0 10px; }
+.v3 .sidebar .tlrow { height: 52px; display: flex; align-items: center; margin: 0 -10px; }
+.v3 .sec { font-size: 11px; font-weight: 600; color: var(--faint); padding: 14px 8px 6px; }
+.v3 .it { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-radius: 7px; color: var(--text); font-size: 13px; white-space: nowrap; }
+.v3 .it .sz { margin-left: auto; color: var(--faint); font-size: 11.5px; }
+.v3 .it.on { background: var(--accent); color: var(--on-accent); }
+.v3 .it.on .sz { color: var(--on-accent); opacity: .8; }
+.v3 .it svg { color: var(--accent); }
+.v3 .it.on svg { color: var(--on-accent); }
+.v3 .it.dim { color: var(--muted); }
+.v3 .toolbar { height: 52px; display: flex; align-items: center; gap: 14px; padding: 0 12px 0 16px; background: var(--toolbar); border-bottom: 1px solid var(--line); flex: none; }
+.v3 .ttl b { display: block; font-size: 13px; font-weight: 600; }
+.v3 .ttl span { font-size: 11px; color: var(--faint); }
+.v3 .toolbar .sf { width: 300px; height: 30px; border-radius: 8px; background: var(--bg); border-color: var(--line); }
+.v3 .pane-h { height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 14px; font-size: 11.5px; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--line2); flex: none; }
+.v3 .insp { height: 214px; border-top: 1px solid var(--line); background: var(--panel2); flex: none; }
+.v3 .res .ri { grid-template-columns: 56px 200px minmax(0,1fr) 92px; padding: 0 14px; height: 26px; }
+.v3 .res .ri:nth-child(even) { background: var(--panel); }
+.v3 .res .ri.cur { background: var(--accent); }
+.v3 .res .ri.cur .path, .v3 .res .ri.cur .snip, .v3 .res .ri.cur .line, .v3 .res .ri.cur .num { color: var(--on-accent); }
+.v3 .res .ri.cur mark.m { background: rgba(255,255,255,.3); color: inherit; }
+.v3 .pathbar { height: 28px; display: flex; align-items: center; gap: 12px; padding: 0 12px; border-top: 1px solid var(--line); background: var(--toolbar); font-size: 11.5px; color: var(--muted); flex: none; white-space: nowrap; }
+
+/* 3 on Windows: system title bar, Segoe UI, Fluent selection */
+.v3.win { --ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+.v3.win.light { --sidebar: #f3f3f3; --toolbar: #fafafa; --bg: #ffffff; }
+.v3.win.dark { --sidebar: #202020; --toolbar: #272727; --bg: #1c1c1c; --line: #2e2e2e; --panel2: #232323; --panel: #1f1f1f; }
+.v3 .wtitle { height: 32px; display: flex; align-items: center; background: var(--sidebar); flex: none; font-size: 12px; color: var(--text); }
+.v3 .wtitle .app { display: flex; align-items: center; gap: 8px; padding-left: 12px; }
+.v3 .wtitle .caps { margin-left: auto; display: flex; height: 100%; }
+.v3 .wtitle .caps span { width: 46px; display: flex; align-items: center; justify-content: center; color: var(--text); }
+.v3 .wtitle .caps svg { width: 10px; height: 10px; stroke-width: 1; }
+.v3.win .sidebar { padding-top: 6px; }
+.v3.win .it { border-radius: 5px; position: relative; }
+.v3.win .it.on { background: var(--hover); color: var(--text); }
+.v3.win.dark .it.on { background: #2d2d2d; }
+.v3.win .it.on svg { color: var(--accent); }
+.v3.win .it.on .sz { color: var(--faint); opacity: 1; }
+.v3.win .it.on::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; background: var(--accent); }
+.v3.win .res .ri.cur { background: var(--sel); }
+.v3.win .res .ri.cur .path { color: var(--accent); }
+.v3.win .res .ri.cur .snip { color: var(--muted); }
+.v3.win .res .ri.cur .line, .v3.win .res .ri.cur .num { color: var(--faint); }
+.v3.win .res .ri.cur mark.m { background: var(--hl-cur); color: var(--on-accent); }
+
+/* ---------- 4 · Focus ---------- */
+.v4 { --rowh: 30px; --mfs: 13px; --ind: 18px; }
+.v4.light { --bg: #ffffff; --panel: #f8f9fb; }
+.v4 .top { height: 54px; display: flex; align-items: center; gap: 10px; padding-right: 14px; border-bottom: 1px solid var(--line); flex: none; }
+.v4 .ptab { height: 32px; padding: 0 12px; border-radius: 8px; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.v4 .ptab.on { background: var(--field); color: var(--text); font-weight: 500; }
+.v4 .top .sf { width: 360px; margin-left: auto; }
+.v4 .sub { height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 14px 0 20px; flex: none; }
+.v4 .sub .crumb { font-size: 14px; }
+.v4 .thead { height: 32px; display: grid; grid-template-columns: 360px minmax(0,1fr) 110px; align-items: center; padding: 0 0 0 20px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); font-weight: 600; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--panel); flex: none; }
+.v4 .tree { padding: 0; }
+.v4 .tr { display: grid; grid-template-columns: 360px minmax(0,1fr) 110px; gap: 0; padding-right: 0; border-bottom: 1px solid var(--line2); }
+.v4 .tr .kc { display: flex; align-items: center; gap: 6px; min-width: 0; padding-left: 20px; overflow: hidden; }
+.v4 .tr .vc { min-width: 0; overflow: hidden; text-overflow: ellipsis; padding-right: 16px; }
+.v4 .tr .tc { color: var(--faint); font-family: var(--ui); font-size: 11.5px; }
+.v4 .drawer { width: 372px; border-left: 1px solid var(--line); background: var(--panel); flex: none; }
+.v4 .dh { height: 48px; display: flex; align-items: center; gap: 8px; padding: 0 10px 0 16px; flex: none; }
+.v4 .res .ri { grid-template-columns: minmax(0,1fr) auto; margin: 0 10px 6px; padding: 9px 12px; row-gap: 4px; border-radius: 9px; background: var(--bg); border: 1px solid var(--line); }
+.v4 .res .ri .snip { grid-column: 1 / -1; }
+.v4 .res .ri.cur { border-color: var(--sel-line); background: var(--sel); }
+
+/* ---------- 5 · Classic, refined ---------- */
+.v5 .top { height: 50px; display: flex; align-items: center; gap: 10px; padding-right: 12px; background: var(--panel); border-bottom: 1px solid var(--line); flex: none; }
+.v5 .tab { height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 10px 0 12px; border-radius: 8px; font-size: 12.5px; color: var(--muted); }
+.v5 .tab.on { background: var(--bg); color: var(--text); font-weight: 500; box-shadow: 0 0 0 1px var(--line); }
+.v5 .top .sf { width: 430px; margin-left: auto; background: var(--bg); border-color: var(--line); }
+.v5 .ph { height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 12px; border-bottom: 1px solid var(--line2); flex: none; }
+.v5 .drawer { height: 222px; border-top: 1px solid var(--line); flex: none; }
+.v5 .dh { height: 36px; display: flex; align-items: center; gap: 10px; padding: 0 8px 0 14px; flex: none; }
+.v5 .colh { display: grid; grid-template-columns: 64px 220px minmax(0,1fr) 92px; column-gap: 12px; padding: 0 14px; height: 26px; align-items: center; font-size: 11px; color: var(--faint); font-weight: 600; letter-spacing: .05em; text-transform: uppercase; border-top: 1px solid var(--line2); border-bottom: 1px solid var(--line2); flex: none; }
+.v5 .res .ri { grid-template-columns: 64px 220px minmax(0,1fr) 92px; padding: 0 14px; height: 24px; }
+.v5 .status { background: var(--panel); }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="intro">
+    <h1>Braceray: five UI directions</h1>
+    <p>The same moment in every version: <b>orders_2g.json</b> (2.15 GB) is open, the search “Ереван” has 490,665 matches, and match 33 is selected. Each version shows light and dark.</p>
+    <p>Everything here can be built in egui: flat panels, 1 px lines, rounded corners, simple shadows, bundled fonts (Inter + JetBrains Mono, both OFL). No blur or glass effects. Pick one by its number, or say “3, but with the results from 2”.</p>
+    <nav class="toc" aria-label="Versions">
+      <a href="#v1"><b>1</b>Editor</a>
+      <a href="#v2"><b>2</b>Quiet</a>
+      <a href="#v3"><b>3</b>Native</a>
+      <a href="#v4"><b>4</b>Focus</a>
+      <a href="#v5"><b>5</b>Classic, refined</a>
+    </nav>
+  </header>
+
+  <div class="accentbar" role="group" aria-label="Accent colour">
+    <span class="lbl">Accent colour (changes every mockup on this page):</span>
+    <span id="swatches" style="display:contents"></span>
+  </div>
+
+  <section class="chosen" id="chosen">
+    <div class="dir-head"><h2><span class="num">✓</span>Chosen: Native</h2><span class="feel">macOS and Windows</span></div>
+    <h3>macOS</h3>
+    <p class="diff">Traffic lights sit inside the sidebar’s top; the toolbar is part of the window frame. System font (SF Pro). The selected file is filled with the accent colour, as in Finder.</p>
+    <div class="pair" data-version="3" data-platform="mac"></div>
+    <h3>Windows 11</h3>
+    <p class="diff">The real Windows title bar stays (— ☐ ✕ on the right, Snap Layouts and double-click to maximize keep working); the toolbar starts below it. Segoe UI Variable. The selected file gets a light fill and a small accent bar, as in File Explorer and Settings. (On a Mac this page shows a fallback font instead of Segoe UI.)</p>
+    <div class="pair" data-version="3" data-platform="win"></div>
+  </section>
+
+  <p class="divider">All five directions (kept for comparison)</p>
+
+  <section class="dir" id="v1">
+    <div class="dir-head"><h2><span class="num">1</span>Editor</h2><span class="feel">Zed / VS Code</span></div>
+    <ul>
+      <li>An activity bar on the left switches the sidebar between Search, Bookmarks (v1) and Settings; search lives in the sidebar with its results under it.</li>
+      <li>The editor area has file tabs, a breadcrumb bar, then tree and raw side by side. Dense rows, everything flush with 1 px lines.</li>
+      <li>Best for: people who live in an IDE all day.</li>
+    </ul>
+    <div class="pair" data-version="1"></div>
+  </section>
+
+  <section class="dir" id="v2">
+    <div class="dir-head"><h2><span class="num">2</span>Quiet</h2><span class="feel">Linear / Raycast</span></div>
+    <ul>
+      <li>One top bar with a big, centred search field (⌘F, or ⌘K for commands); the file switcher sits top left.</li>
+      <li>Tree, raw and results are three soft cards with space around them; results are on the right, each with path and context on two lines.</li>
+      <li>Best for: a calm, modern look with lots of air.</li>
+    </ul>
+    <div class="pair" data-version="2"></div>
+  </section>
+
+  <section class="dir" id="v3">
+    <div class="dir-head"><h2><span class="num">3</span>Native</h2><span class="feel">Apple (Finder / Xcode)</span></div>
+    <ul>
+      <li>A sidebar lists open and recent files; a unified toolbar holds the title, a Tree · Split · Raw switch and the search field.</li>
+      <li>Results open as an inspector at the bottom with zebra rows; the path and status sit in a Finder-style path bar at the very bottom.</li>
+      <li>Best for: feeling at home on macOS (on Windows the same layout uses the system font and caption buttons).</li>
+    </ul>
+    <div class="pair" data-version="3"></div>
+  </section>
+
+  <section class="dir" id="v4">
+    <div class="dir-head"><h2><span class="num">4</span>Focus</h2><span class="feel">one pane at a time</span></div>
+    <ul>
+      <li>One big pane: Tree, Raw or Both, switched with a segmented control. The tree becomes a table with Key, Value and Type columns and larger rows.</li>
+      <li>Search results open as a drawer on the right that pushes the content over (nothing covers anything).</li>
+      <li>Best for: reading values comfortably, smaller screens and laptops.</li>
+    </ul>
+    <div class="pair" data-version="4"></div>
+  </section>
+
+  <section class="dir" id="v5">
+    <div class="dir-head"><h2><span class="num">5</span>Classic, refined</h2><span class="feel">today’s layout, cleaned up</span></div>
+    <ul>
+      <li>The three toolbars become one: tabs on the left, search in the middle, pane toggles and settings on the right.</li>
+      <li>The breadcrumb moves into the tree’s header, Pretty / Original into the raw view’s header; results stay a bottom drawer, now with column headers.</li>
+      <li>Best for: the smallest change from what exists, with the clutter and the grey pills gone.</li>
+    </ul>
+    <div class="pair" data-version="5"></div>
+  </section>
+
+  <div class="note">
+    <b>What changes in every version:</b> one accent colour used only for focus, selection and matches; no type badge on every tree row (the type shows by colour, and in version 4 in its own column); no grey pill buttons; fewer, larger click targets; match markers as small dots instead of side bars; one search field instead of a row of separate controls.
+  </div>
+</div>
+
+<script>
+/* ---------- Icons ---------- */
+const I = {
+  search: '<svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>',
+  right: '<svg viewBox="0 0 16 16"><path d="M6 3.5 10.5 8 6 12.5"/></svg>',
+  down: '<svg viewBox="0 0 16 16"><path d="M3.5 6 8 10.5 12.5 6"/></svg>',
+  up: '<svg viewBox="0 0 16 16"><path d="M3.5 10 8 5.5 12.5 10"/></svg>',
+  x: '<svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>',
+  file: '<svg viewBox="0 0 16 16"><path d="M4 1.8h5l3 3v9.4H4z"/><path d="M9 1.8v3h3"/></svg>',
+  braces: '<svg viewBox="0 0 16 16"><path d="M6 2.5c-1.6 0-2 .7-2 2v1.6c0 .9-.5 1.4-1.5 1.9 1 .5 1.5 1 1.5 1.9v1.6c0 1.3.4 2 2 2M10 2.5c1.6 0 2 .7 2 2v1.6c0 .9.5 1.4 1.5 1.9-1 .5-1.5 1-1.5 1.9v1.6c0 1.3-.4 2-2 2"/></svg>',
+  tree: '<svg viewBox="0 0 16 16"><path d="M3 3h4M5 3v9.5h3M5 7.5h3"/><rect x="9" y="6" width="4.5" height="3" rx="1"/><rect x="9" y="11" width="4.5" height="3" rx="1"/></svg>',
+  code: '<svg viewBox="0 0 16 16"><path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"/></svg>',
+  list: '<svg viewBox="0 0 16 16"><path d="M5.5 4h8M5.5 8h8M5.5 12h8"/><circle cx="2.6" cy="4" r=".6"/><circle cx="2.6" cy="8" r=".6"/><circle cx="2.6" cy="12" r=".6"/></svg>',
+  gear: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v1.8M8 12.4v1.8M1.8 8h1.8M12.4 8h1.8M3.6 3.6l1.3 1.3M11.1 11.1l1.3 1.3M3.6 12.4l1.3-1.3M11.1 4.9l1.3-1.3"/></svg>',
+  copy: '<svg viewBox="0 0 16 16"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3.5v-.2c0-.8-.6-1.3-1.3-1.3H3.8c-.8 0-1.3.6-1.3 1.3v5.4c0 .8.6 1.3 1.3 1.3h.2"/></svg>',
+  bookmark: '<svg viewBox="0 0 16 16"><path d="M4.5 2.5h7v11L8 11l-3.5 2.5z"/></svg>',
+  pLeft: '<svg viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M6.5 3v10"/></svg>',
+  pRight: '<svg viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M9.5 3v10"/></svg>',
+  pBottom: '<svg viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M2 9.5h12"/></svg>',
+  goto: '<svg viewBox="0 0 16 16"><path d="M3 8h9M9 4.5 12.5 8 9 11.5"/></svg>',
+  clock: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.8"/><path d="M8 4.8V8l2.2 1.4"/></svg>',
+  cmd: '<svg viewBox="0 0 16 16"><path d="M6 6h4v4H6zM6 6H4.5A1.5 1.5 0 1 1 6 4.5zM10 6V4.5A1.5 1.5 0 1 1 11.5 6zM10 10h1.5a1.5 1.5 0 1 1-1.5 1.5zM6 10v1.5A1.5 1.5 0 1 1 4.5 10z"/></svg>',
+  folder: '<svg viewBox="0 0 16 16"><path d="M2 4.5c0-.6.4-1 1-1h3.2l1.3 1.5H13c.6 0 1 .4 1 1v6.5c0 .6-.4 1-1 1H3c-.6 0-1-.4-1-1z"/></svg>',
+};
+
+/* ---------- Data ---------- */
+const NEEDLE = 'Ереван';
+function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function hl(text, cur) {
+  return esc(text).split(NEEDLE).join(`<mark class="m${cur ? ' cur' : ''}">${NEEDLE}</mark>`);
+}
+
+// depth, key, kind: root | grp | idx | key ; val, vt (s n b p), cnt, open, mark (soft/cur), sel, type
+const TREE = [
+  { d: 0, k: '$', kind: 'root', cnt: '[2,450,341]', open: true, type: 'array' },
+  { d: 1, k: '[0 … 999]', kind: 'grp', cnt: '1,000 items', open: true, type: 'group' },
+  { d: 2, k: '[196]', kind: 'idx', cnt: '{10}', type: 'object' },
+  { d: 2, k: '[197]', kind: 'idx', cnt: '{10}', type: 'object' },
+  { d: 2, k: '[198]', kind: 'idx', cnt: '{10}', open: true, mark: 'soft', type: 'object' },
+  { d: 3, k: 'id', val: '100198', vt: 'n', type: 'number' },
+  { d: 3, k: 'uuid', val: '"e370f52a-8ac0-4563-853a-272288b14a45"', vt: 's', type: 'string' },
+  { d: 3, k: 'customer', cnt: '{4}', type: 'object' },
+  { d: 3, k: 'items', cnt: '[1]', type: 'array' },
+  { d: 3, k: 'total', val: '2349.09', vt: 'n', type: 'number' },
+  { d: 3, k: 'paid', val: 'true', vt: 'b', type: 'bool' },
+  { d: 3, k: 'notes', val: '"Армения, Ереван key: value, list: [1, 2]"', vt: 's', mark: 'soft', type: 'string · 40 B' },
+  { d: 3, k: 'created_at', val: '"2026-10-13T18:52:25Z"', vt: 's', type: 'string' },
+  { d: 2, k: '[199]', kind: 'idx', cnt: '{10}', open: true, mark: 'cur', type: 'object' },
+  { d: 3, k: 'id', val: '100199', vt: 'n', type: 'number' },
+  { d: 3, k: 'uuid', val: '"ddfb8eea-0627-4567-896f-cdeb678f5638"', vt: 's', type: 'string' },
+  { d: 3, k: 'customer', cnt: '{4}', open: true, type: 'object' },
+  { d: 4, k: 'name', val: '"Chloé O\'Brien"', vt: 's', type: 'string' },
+  { d: 4, k: 'email', val: '"lilit.199@mail.example.net"', vt: 's', type: 'string' },
+  { d: 4, k: 'country', val: '"AM"', vt: 's', type: 'string' },
+  { d: 3, k: 'items', cnt: '[1]', type: 'array' },
+  { d: 3, k: 'total', val: '421.66', vt: 'n', type: 'number' },
+  { d: 3, k: 'paid', val: 'true', vt: 'b', type: 'bool' },
+  { d: 3, k: 'score', val: '-3.2e-4', vt: 'n', type: 'number' },
+  { d: 3, k: 'notes', val: '"Армения, Ереван Call first\\r\\nthen knock"', vt: 's', mark: 'cur', sel: true, type: 'string · 43 B' },
+  { d: 3, k: 'meta', cnt: '{2}', type: 'object' },
+  { d: 3, k: 'created_at', val: '"2026-01-21T22:34:29Z"', vt: 's', type: 'string' },
+  { d: 2, k: '[200]', kind: 'idx', cnt: '{10}', type: 'object' },
+  { d: 2, k: '[201]', kind: 'idx', cnt: '{10}', type: 'object' },
+  { d: 2, k: '[202]', kind: 'idx', cnt: '{10}', type: 'object' },
+];
+
+const RAW_START = 7778;
+const RAW = [
+  '  {',
+  '    "id": 100199,',
+  '    "uuid": "ddfb8eea-0627-4567-896f-cdeb678f5638",',
+  '    "total": 421.66,',
+  '    "paid": true,',
+  '    "score": -3.2e-4,',
+  '    "notes": "Армения, Ереван Call first\\r\\nthen knock",',
+  '    "meta": {',
+  '      "gift": true,',
+  '      "wrap": []',
+  '    },',
+  '    "created_at": "2026-01-21T22:34:29Z"',
+  '  },',
+  '  {',
+  '    "id": 100200,',
+  '    "uuid": "7ca22c5d-6b61-4ec6-bb2a-074d9dae168d",',
+  '    "customer": {',
+  '      "name": "Chloé O\'Brien",',
+  '      "email": "lilit.200@mail.example.net",',
+  '      "country": "BR",',
+  '      "tags": []',
+  '    },',
+  '    "items": [',
+  '      {',
+  '        "sku": "SKU-97179",',
+  '        "title": "Widget [large]",',
+  '        "qty": 4,',
+  '        "price": 14.63,',
+  '        "discount": -2.5e-1',
+  '      },',
+  '      {',
+  '        "sku": "SKU-41624",',
+];
+const RAW_CUR = 6; // index of the current match line
+
+const RESULTS = [
+  [25, '$[160].notes', '…"notes": " Армения, Ереван", "meta": {}, "created_at": "2025-02-05…', '6,237'],
+  [26, '$[165].notes', '…"notes": "Армения, Ереван Deliver to: \\"Main St, 5\\" [rear door]"…', '6,440'],
+  [27, '$[166].notes', '…5\\" [rear door] Армения, Ереван", "meta": {}, "created_at"…', '6,493'],
+  [28, '$[175].notes', '…"notes": "Армения, Ереван", "meta": {}, "created_at": "2025-04-14…', '6,824'],
+  [29, '$[178].notes', '…"notes": " Армения, Ереван", "meta": { "gift": true, "wrap"…', '6,933'],
+  [30, '$[186].notes', '…京都渋谷区 Армения, Ереван", "meta": { "gift": true…', '7,257'],
+  [31, '$[190].notes', '…"notes": "Армения, Ереван Հանդիպում ժամը 5-ին"…', '7,424'],
+  [32, '$[198].notes', '…"notes": "Армения, Ереван key: value, list: [1, 2]", "meta"…', '7,756'],
+  [33, '$[199].notes', '…"notes": "Армения, Ереван Call first\\r\\nthen knock", "meta": {…', '7,785'],
+  [34, '$[204].notes', '…"notes": "Ереван, ул. Абовяна 12", "meta": {}, "created_at"…', '7,901'],
+  [35, '$[211].notes', '…"notes": "Армения, Ереван", "meta": { "gift": false…', '8,066'],
+  [36, '$[215].notes', '…"notes": " Армения, Ереван Leave at the door", "meta"…', '8,140'],
+  [37, '$[223].notes', '…"notes": "Ереван 0010", "meta": {}, "created_at": "2025-07-30…', '8,377'],
+  [38, '$[230].notes', '…"notes": "Армения, Ереван", "meta": { "gift": true…', '8,512'],
+];
+const CUR_RESULT = 33;
+
+/* ---------- Renderers ---------- */
+function treeRow(r, o = {}) {
+  const ind = o.ind ?? 16;
+  const pad = 10 + r.d * ind;
+  const tw = r.cnt !== undefined ? `<span class="tw">${r.open ? I.down : I.right}</span>` : '<span class="tw"></span>';
+  const keyCls = r.kind ? `key ${r.kind}` : 'key';
+  const colon = r.kind ? '' : '<span class="colon">:</span>';
+  const value = r.val !== undefined
+    ? `<span class="val v-${r.vt}">${r.vt === 's' ? hl(r.val, r.mark === 'cur') : esc(r.val)}</span>`
+    : `<span class="cnt">${esc(r.cnt)}</span>`;
+  const dot = r.mark && r.cnt !== undefined && !o.noDots ? `<span class="dot${r.mark === 'cur' ? ' cur' : ''}"></span>` : '';
+  const ty = o.types ? `<span class="ty">${r.type}</span>` : '';
+  return `<div class="tr${r.sel ? ' sel' : ''}" style="padding-left:${pad}px">${tw}<span class="${keyCls}">${esc(r.k)}</span>${colon}${value}${ty}${dot}</div>`;
+}
+function tree(o = {}) {
+  const rows = TREE.slice(o.from ?? 0, o.to ?? TREE.length);
+  return `<div class="tree grow">${rows.map(r => treeRow(r, o)).join('')}</div>`;
+}
+function tableTree() {
+  return `<div class="tree grow">${TREE.map(r => {
+    const tw = r.cnt !== undefined ? `<span class="tw">${r.open ? I.down : I.right}</span>` : '<span class="tw"></span>';
+    const keyCls = r.kind ? `key ${r.kind}` : 'key';
+    const v = r.val !== undefined
+      ? `<span class="v-${r.vt}">${r.vt === 's' ? hl(r.val, r.mark === 'cur') : esc(r.val)}</span>`
+      : `<span class="cnt">${esc(r.cnt)}</span>`;
+    return `<div class="tr${r.sel ? ' sel' : ''}"><div class="kc" style="padding-left:${20 + r.d * 18}px">${tw}<span class="${keyCls}">${esc(r.k)}</span></div><div class="vc">${v}</div><div class="tc">${r.type}</div></div>`;
+  }).join('')}</div>`;
+}
+function tokens(line, cur) {
+  const re = /("(?:[^"\\]|\\.)*")(\s*:)?|(-?\d[\d.eE+\-]*)|\b(true|false|null)\b|([{}\[\],])/g;
+  let out = '', last = 0, m;
+  while ((m = re.exec(line))) {
+    out += esc(line.slice(last, m.index));
+    if (m[1]) out += m[2] ? `<span class="t-k">${esc(m[1])}</span><span class="t-p">${m[2]}</span>` : `<span class="t-s">${hl(m[1], cur)}</span>`;
+    else if (m[3]) out += `<span class="t-n">${m[3]}</span>`;
+    else if (m[4]) out += `<span class="t-b">${m[4]}</span>`;
+    else out += `<span class="t-p">${m[5]}</span>`;
+    last = re.lastIndex;
+  }
+  return out + esc(line.slice(last));
+}
+function raw(o = {}) {
+  const n = o.lines ?? RAW.length;
+  return `<div class="raw grow">${RAW.slice(0, n).map((l, i) =>
+    `<div class="rl${i === RAW_CUR ? ' cur' : ''}"><span class="ln">${(RAW_START + i).toLocaleString('en-US')}</span><span class="code">${tokens(l, i === RAW_CUR)}</span></div>`
+  ).join('')}</div>`;
+}
+function results(o = {}) {
+  const rows = RESULTS.slice(o.from ?? 0, o.to ?? RESULTS.length);
+  return `<div class="res">${rows.map(([n, p, s, l]) => {
+    const cur = n === CUR_RESULT;
+    const num = o.num ? `<span class="num">#${n}</span>` : '';
+    const line = `<span class="line">${o.lineWord === false ? '' : 'line '}${l}</span>`;
+    return o.table
+      ? `<div class="ri${cur ? ' cur' : ''}">${num}<span class="path">${p}</span><span class="snip">${hl(s, cur)}</span>${line}</div>`
+      : `<div class="ri${cur ? ' cur' : ''}"><span class="path">${p}</span>${line}<span class="snip">${hl(s, cur)}</span></div>`;
+  }).join('')}</div>`;
+}
+const TL = '<div class="tl" aria-hidden="true"><i></i><i></i><i></i></div>';
+function crumb() {
+  return `<div class="crumb"><span>$</span><i>›</i><span>[199]</span><i>›</i><span class="last">notes</span></div>`;
+}
+function searchField(o = {}) {
+  return `<div class="sf${o.focus ? ' focus' : ''}"${o.style ? ` style="${o.style}"` : ''}>
+    <span class="muted">${I.search}</span><span class="q">${NEEDLE}</span>
+    ${o.toggles === false ? '' : '<span class="tg" title="Match case">Aa</span><span class="tg" title="Whole word">ab</span><span class="tg off" title="Regex (v1)">.*</span>'}
+    ${o.count === false ? '' : `<span class="count">${o.short ? '33 / 490,665' : '33 of 490,665'}</span>`}
+    ${o.nav === false ? '' : `<span class="ib sm" style="width:24px;height:24px">${I.up}</span><span class="ib sm" style="width:24px;height:24px">${I.down}</span>`}
+    ${o.hint ? `<span class="kbd">${o.hint}</span>` : ''}
+  </div>`;
+}
+
+/* ---------- 1 · Editor ---------- */
+function v1() {
+  return `
+  <div class="title">${TL}<div class="t">orders_2g.json — Braceray</div></div>
+  <div class="row grow" style="align-items:stretch">
+    <nav class="act" aria-label="Views">
+      <span class="ib">${I.file}</span><span class="ib on">${I.search}</span><span class="ib dim">${I.bookmark}</span>
+      <span style="margin-top:auto" class="ib">${I.gear}</span>
+    </nav>
+    <aside class="side col">
+      <div class="side-h">SEARCH<span style="margin-left:auto" class="ib sm">${I.copy}</span><span class="ib sm">${I.x}</span></div>
+      ${searchField({ focus: true, count: false, nav: false })}
+      <div class="meta"><span><b style="color:var(--text);font-weight:600">490,665</b> results · 21 ms</span><span style="margin-left:auto" class="ib sm">${I.up}</span><span class="ib sm">${I.down}</span></div>
+      <div class="grow" style="overflow:hidden">${results({ from: 1, to: 13 })}</div>
+    </aside>
+    <main class="col grow">
+      <div class="tabs">
+        <div class="tab on"><span style="color:var(--accent)">${I.braces}</span>orders_2g.json<span class="faint sm">${I.x}</span></div>
+        <div class="tab"><span class="faint">${I.braces}</span>logs_1g.ndjson</div>
+        <div style="margin-left:auto;display:flex;align-items:center;gap:2px;padding-right:6px"><span class="ib on">${I.pLeft}</span><span class="ib on">${I.pRight}</span></div>
+      </div>
+      <div class="crumbbar">${crumb()}<span style="margin-left:auto" class="btn ghost">${I.copy}Copy path</span></div>
+      <div class="row grow" style="align-items:stretch">
+        <div class="col grow" style="flex:0 0 46%">
+          <div class="ph">TREE</div>
+          ${tree({ from: 2 })}
+        </div>
+        <div class="sep"></div>
+        <div class="col grow">
+          <div class="ph">RAW<span style="margin-left:auto" class="seg"><span class="on">Pretty</span><span>Original</span></span><span class="ib sm">${I.goto}</span></div>
+          ${raw()}
+        </div>
+      </div>
+    </main>
+  </div>
+  <div class="status"><span class="ok">Indexed · from cache 0.40 s</span><span>2.15 GB</span><span>Ln 7,785, Col 14</span><span class="r">UTF-8</span><span>Memory 512 MB</span></div>`;
+}
+
+/* ---------- 2 · Quiet ---------- */
+function v2() {
+  return `
+  <div class="top">${TL}
+    <div class="file"><span style="color:var(--accent)">${I.braces}</span>orders_2g.json<span class="chip">2.15 GB</span><span class="faint sm">${I.down}</span></div>
+    ${searchField({ focus: true, short: true, hint: '⌘F' })}
+    <div class="seg"><span>${I.tree}</span><span class="on">${I.pRight}</span><span>${I.code}</span></div>
+    <span class="ib">${I.gear}</span>
+  </div>
+  <div class="sub">${crumb()}<span style="margin-left:auto" class="btn ghost">${I.copy}Copy path</span></div>
+  <div class="body">
+    <div class="card" style="flex:1 1 0">
+      <div class="ch">Tree<span class="faint" style="font-weight:400">2,450,341 records</span></div>
+      ${tree({ from: 2, noDots: false })}
+    </div>
+    <div class="card" style="flex:1 1 0">
+      <div class="ch">Raw<span style="margin-left:auto" class="seg"><span class="on">Pretty</span><span>Original</span></span></div>
+      ${raw()}
+    </div>
+    <div class="card" style="flex:0 0 330px">
+      <div class="ch">490,665 matches<span style="margin-left:auto" class="btn ghost">${I.copy}Copy paths</span></div>
+      <div class="grow" style="overflow:hidden">${results({ from: 3, to: 14 })}</div>
+    </div>
+  </div>
+  <div class="foot"><span>Indexed from cache in 0.40 s</span><span>Ln 7,785, Col 14</span><span style="margin-left:auto">Memory 512 MB</span></div>`;
+}
+
+/* ---------- 3 · Native ---------- */
+function v3(platform = 'mac') {
+  const win = platform === 'win';
+  const caps = `<div class="caps" aria-hidden="true">
+      <span><svg viewBox="0 0 10 10"><path d="M1 5h8"/></svg></span>
+      <span><svg viewBox="0 0 10 10"><rect x="1" y="1" width="8" height="8"/></svg></span>
+      <span><svg viewBox="0 0 10 10"><path d="M1 1l8 8M9 1l-8 8"/></svg></span></div>`;
+  const titlebar = win
+    ? `<div class="wtitle"><div class="app"><span style="color:var(--accent)">${I.braces}</span>orders_2g.json — Braceray</div>${caps}</div>`
+    : '';
+  return `${titlebar}
+  <div class="row grow" style="align-items:stretch">
+    <aside class="sidebar col">
+      ${win ? '' : `<div class="tlrow">${TL}</div>`}
+      <div class="sec">Open</div>
+      <div class="it on">${I.braces}orders_2g.json<span class="sz">2.15 GB</span></div>
+      <div class="it">${I.braces}logs_1g.ndjson<span class="sz">1.07 GB</span></div>
+      <div class="sec">Recent</div>
+      <div class="it dim">${I.clock}deep_100k.json</div>
+      <div class="it dim">${I.clock}wide_1m.json</div>
+      <div class="it dim">${I.clock}export_2026-11.json</div>
+      <div class="sec">Bookmarks</div>
+      <div class="it dim">${I.bookmark}Coming in v1</div>
+      <div style="margin-top:auto;padding:10px 0" class="it dim">${I.gear}Settings</div>
+    </aside>
+    <main class="col grow">
+      <div class="toolbar">
+        <div class="ttl"><b>orders_2g.json</b><span>2.15 GB · indexed from cache</span></div>
+        <div class="seg" style="margin-left:auto"><span>Tree</span><span class="on">Split</span><span>Raw</span></div>
+        ${searchField({ focus: true, toggles: false, short: true })}
+      </div>
+      <div class="row grow" style="align-items:stretch">
+        <div class="col grow" style="flex:0 0 47%">
+          <div class="pane-h">Tree</div>
+          ${tree({ from: 2 })}
+        </div>
+        <div class="sep"></div>
+        <div class="col grow">
+          <div class="pane-h">Source<span style="margin-left:auto" class="seg"><span class="on">Pretty</span><span>Original</span></span></div>
+          ${raw()}
+        </div>
+      </div>
+      <div class="insp col">
+        <div class="pane-h" style="height:34px">Results<span class="faint" style="font-weight:400">490,665</span>
+          <span style="margin-left:auto" class="seg"><span class="on">Aa</span><span>Whole word</span></span><span class="btn ghost">${I.copy}Copy paths</span></div>
+        <div class="grow" style="overflow:hidden">${results({ table: true, num: true, from: 2, to: 13 })}</div>
+      </div>
+      <div class="pathbar"><span style="color:var(--accent)">${I.braces}</span>${crumb()}<span style="margin-left:auto">Ln 7,785, Col 14</span><span>Memory 512 MB</span></div>
+    </main>
+  </div>`;
+}
+
+/* ---------- 4 · Focus ---------- */
+function v4() {
+  return `
+  <div class="top">${TL}
+    <div class="ptab on"><span style="color:var(--accent)">${I.braces}</span>orders_2g.json<span class="faint sm">${I.x}</span></div>
+    <div class="ptab">${I.braces}logs_1g.ndjson</div>
+    ${searchField({ focus: true, short: true })}
+    <span class="ib">${I.gear}</span>
+  </div>
+  <div class="row grow" style="align-items:stretch">
+    <main class="col grow">
+      <div class="sub">${crumb()}<span class="ib sm">${I.copy}</span>
+        <div class="seg" style="margin-left:auto"><span class="on">${I.tree}Tree</span><span>${I.code}Raw</span><span>${I.pRight}Both</span></div>
+      </div>
+      <div class="thead"><span>Key</span><span>Value</span><span>Type</span></div>
+      ${tableTree()}
+    </main>
+    <aside class="drawer col">
+      <div class="dh"><b style="font-size:13px">Results</b><span class="faint">490,665</span><span style="margin-left:auto" class="ib sm">${I.copy}</span><span class="ib sm">${I.x}</span></div>
+      <div class="grow" style="overflow:hidden">${results({ from: 4, to: 14 })}</div>
+    </aside>
+  </div>
+  <div class="status"><span class="ok">Indexed from cache · 0.40 s</span><span>2.15 GB</span><span>Ln 7,785, Col 14</span><span class="r">Memory 512 MB</span></div>`;
+}
+
+/* ---------- 5 · Classic, refined ---------- */
+function v5() {
+  return `
+  <div class="top">${TL}
+    <div class="tab on"><span style="color:var(--accent)">${I.braces}</span>orders_2g.json<span class="faint sm">${I.x}</span></div>
+    <div class="tab">${I.braces}logs_1g.ndjson</div>
+    <span class="ib sm faint">${I.folder}</span>
+    ${searchField({ focus: true })}
+    <div class="sep" style="margin:12px 2px"></div>
+    <span class="ib on">${I.pLeft}</span><span class="ib on">${I.pRight}</span><span class="ib on">${I.pBottom}</span><span class="ib">${I.gear}</span>
+  </div>
+  <div class="row grow" style="align-items:stretch">
+    <div class="col grow" style="flex:0 0 46%">
+      <div class="ph">${crumb()}<span style="margin-left:auto" class="btn ghost">${I.copy}Copy path</span></div>
+      ${tree({ from: 2 })}
+    </div>
+    <div class="sep"></div>
+    <div class="col grow">
+      <div class="ph"><span class="seg"><span class="on">Pretty</span><span>Original</span></span><span style="margin-left:auto" class="btn ghost">${I.goto}Go to</span><span class="faint" style="font-size:11.5px;padding-right:6px">7,785 / 172,117</span></div>
+      ${raw()}
+    </div>
+  </div>
+  <div class="drawer col">
+    <div class="dh"><b style="font-size:12.5px">Results</b><span class="faint" style="font-size:12px">490,665 matches</span><span style="margin-left:auto" class="btn ghost">${I.copy}Copy all paths</span><span class="ib sm">${I.x}</span></div>
+    <div class="colh"><span style="text-align:right">#</span><span>Path</span><span>Context</span><span style="text-align:right">Line</span></div>
+    <div class="grow" style="overflow:hidden">${results({ table: true, num: true, from: 3, to: 10 })}</div>
+  </div>
+  <div class="status"><span class="ok">Indexed · from cache 0.40 s</span><span>2.15 GB</span><span>Ln 7,785, Col 14</span><span class="r">Memory 512 MB</span></div>`;
+}
+
+/* ---------- Mount ---------- */
+const BUILD = { 1: v1, 2: v2, 3: v3, 4: v4, 5: v5 };
+document.querySelectorAll('.pair').forEach(pair => {
+  const v = pair.dataset.version;
+  const platform = pair.dataset.platform;
+  const extra = platform === 'win' ? ' win' : '';
+  const where = platform === 'win' ? 'Windows, ' : platform === 'mac' ? 'macOS, ' : '';
+  pair.innerHTML = ['light', 'dark'].map(theme => `
+    <figure class="shot" style="margin:0">
+      <p class="label">${where}${theme === 'light' ? 'Light' : 'Dark'}</p>
+      <div class="fit"><div class="mock v${v}${extra} ${theme}" role="img" aria-label="Version ${v}, ${where}${theme} theme">${BUILD[v](platform)}</div></div>
+    </figure>`).join('');
+});
+
+/* ---------- Accent colours ---------- */
+// Light / dark shade, the text colour on it, and syntax colours moved out of the accent's way.
+const ACCENTS = {
+  cyan:   { name: 'Cyan',   light: '#0a7f9e', dark: '#2cc5e8', onDark: '#04212b' },
+  blue:   { name: 'Blue',   light: '#2563eb', dark: '#5b9bff', onDark: '#06142e' },
+  violet: { name: 'Violet', light: '#7c3aed', dark: '#a78bfa', onDark: '#1a0d38' },
+  green:  { name: 'Green',  light: '#15803d', dark: '#3ccf82', onDark: '#032a14',
+            syntax: { light: { '--s': '#0f766e' }, dark: { '--s': '#5fd8c8' } } },
+  orange: { name: 'Orange', light: '#c2410c', dark: '#fb923c', onDark: '#2b1103',
+            syntax: { light: { '--n': '#0f766e' }, dark: { '--n': '#5fd8c8' } } },
+  pink:   { name: 'Pink',   light: '#be185d', dark: '#f472b6', onDark: '#3a0820' },
+};
+function rgba(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+}
+function applyAccent(key) {
+  const acc = ACCENTS[key];
+  document.querySelectorAll('.mock').forEach(m => {
+    const dark = m.classList.contains('dark');
+    const c = dark ? acc.dark : acc.light;
+    const vars = {
+      '--accent': c, '--hl-cur': c, '--on-accent': dark ? acc.onDark : '#ffffff',
+      '--accent-soft': rgba(c, dark ? .12 : .10), '--hl': rgba(c, dark ? .22 : .16),
+      '--sel': rgba(c, dark ? .12 : .10), '--sel-line': rgba(c, dark ? .5 : .45),
+      '--s': '', '--n': '',
+      ...(acc.syntax ? acc.syntax[dark ? 'dark' : 'light'] : {}),
+    };
+    for (const [k, v] of Object.entries(vars)) {
+      if (v) m.style.setProperty(k, v); else m.style.removeProperty(k);
+    }
+  });
+  document.querySelectorAll('.swatch').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.accent === key)));
+  try { localStorage.setItem('braceray-accent', key); } catch (e) { /* storage blocked: fine */ }
+}
+const swatches = document.getElementById('swatches');
+swatches.innerHTML = Object.entries(ACCENTS).map(([k, a]) =>
+  `<button type="button" class="swatch" data-accent="${k}" aria-pressed="false"><i style="background:linear-gradient(135deg, ${a.light} 50%, ${a.dark} 50%)"></i>${a.name}${k === 'cyan' ? ' (default)' : ''}</button>`
+).join('');
+swatches.addEventListener('click', e => {
+  const b = e.target.closest('.swatch');
+  if (b) applyAccent(b.dataset.accent);
+});
+let saved = 'cyan';
+try { saved = localStorage.getItem('braceray-accent') || 'cyan'; } catch (e) { /* storage blocked */ }
+applyAccent(ACCENTS[saved] ? saved : 'cyan');
+function fit() {
+  document.querySelectorAll('.fit').forEach(box => {
+    const s = box.clientWidth / 1200;
+    const mock = box.firstElementChild;
+    mock.style.transform = `scale(${s})`;
+    box.style.height = `${760 * s}px`;
+  });
+}
+fit();
+new ResizeObserver(fit).observe(document.body);
+</script>
+</body>
+</html>

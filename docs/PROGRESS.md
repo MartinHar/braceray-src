@@ -11,10 +11,10 @@
 ## Current status
 | Field | Value |
 |---|---|
-| **Current step** | 13 — Advanced search (regex, keys/values) |
+| **Current step** | 12b — UI redesign: Native look |
 | **Status** | ⬜ Not started |
 | **Current sub-task** | — |
-| **Next action** | Start step 13 (Advanced search: regex, keys/values) when Martin says so. Backlog: nothing open. Before a risky push: `scripts/ci-local.sh` |
+| **Next action** | Start step 12b (`docs/specs/steps/12b-ui-redesign-native.md`, reference `docs/design/ui-directions.html` → *Chosen: Native*) when Martin says so; then step 13. Open question for Martin below (layout presets). Before a risky push: `scripts/ci-local.sh` |
 | **Last updated** | 2026-11-29 |
 | **Last session by** | Claude Code |
 | **Latest version** | [v0.1.0](https://github.com/MartinHar/braceray/releases/tag/v0.1.0) (2026-11-29) |
@@ -27,6 +27,7 @@
 - [x] 2026-11-27 · Step 10 · "First results < 200 ms" is met from the search start (17–35 ms), but from the keystroke it is 150 ms debounce + 1–2 frames ≈ 170–220 ms · Is measuring from the search start OK, or should the debounce go down (e.g. 100 ms) so it holds from the keystroke too? Not blocking · Resolved: Martin checked the app ("all looks good"); the 150 ms debounce stays
 - [x] 2026-11-28 · Step 12 · I-007 macOS "Open With" needs `unsafe` (objc2 app delegate) in the app crate · Resolved: Martin OK'd the `unsafe` for this; built with the `.app` packaging in 12d (add the module to the CLAUDE.md exception list then). Windows needs no code: Explorer passes the file as a command-line argument, which already works
 - [x] 2026-11-29 · Step 17 · Martin (Windows check): can v1 convert UTF-16 files? · Resolved: yes, "Convert to UTF-8…" on the encoding error screen, planned in step 17 (spec + ADR 031)
+- [ ] 2026-11-29 · Step 12b · Also offer the five directions as layout settings + a "Layout" preset menu (results bottom / right / sidebar, single pane, sidebar on / off, density)? Not blocking; left out of 12b for now (ADR 032) · Martin: yes / later / no
 <!-- Format: - [ ] YYYY-MM-DD · Step NN · question or blocker · what you need from me -->
 
 ---
@@ -46,6 +47,7 @@
 | 10 | Search UI | MVP | ✅ | 2026-11-27 | 2026-11-29 | de4c6e2 (10a), e8bbdd6 (10b) |
 | 11 | Breadcrumbs & copy | MVP | ✅ | 2026-11-28 | 2026-11-28 | fd02f47 (11a), 2bb48fc (fix), d6bf770 (11b) |
 | 12 | MVP hardening & release v0.1.0 | MVP | ✅ | 2026-11-28 | 2026-11-29 | 0d249f4, tag v0.1.0 (release run 46251181812) |
+| 12b | UI redesign: Native look (ADR 032) | v1 | ⬜ | | | |
 | 13 | Advanced search (regex, keys/values) | v1 | ⬜ | | | |
 | 14 | JSONPath queries | v1 | ⬜ | | | |
 | 15 | Bookmarks | v1 | ⬜ | | | |
@@ -53,7 +55,7 @@
 | 17 | Export JSON / CSV · release v1.0.0 | v1 | ⬜ | | | |
 | 18 | Diff two files · release v2.0.0 | v2 | ⬜ | | | |
 
-**MVP:** 12 / 12 · **v1:** 0 / 5 · **v2:** 0 / 1
+**MVP:** 12 / 12 · **v1:** 0 / 6 · **v2:** 0 / 1
 
 ### MVP time estimate (made 2026-11-25, after step 01)
 About **15–20 working sessions** for steps 02–12, or **2–4 calendar weeks**. At 1–2 sessions a day it's about 2–3 weeks; at a few sessions a week, about 5–6. Step 01 took one session. Update this when real numbers differ.
@@ -669,6 +671,12 @@ Newest first. One entry per Claude Code session (keep each entry 3–6 lines).
 - Commits: abc1234, def5678
 - Next: …
 -->
+
+### 2026-11-29 (9) · UI direction
+- Martin wanted a better-looking UI → five directions mocked up in `docs/design/ui-directions.html` (light + dark each, egui-feasible). Martin picked **Native**, checked it for Windows (system title bar kept) and chose **Cyan** as the default of six accents (picker on the page)
+- Wrote step 12b spec (`docs/specs/steps/12b-ui-redesign-native.md`) + ADR 032; PROGRESS: new step 12b before 13. A design canvas artifact made by mistake was deleted at Martin's request
+- Open question: layout presets (blockers)
+- Next: start step 12b when Martin says so
 
 ### 2026-11-29 (8) · Optional backlog items
 - `v0.1.0-rc.1` pre-release + tag: already gone on GitHub (deleted earlier), no local tag left
