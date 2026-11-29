@@ -17,7 +17,7 @@
 | **Next action** | Martin: look at the app on macOS (traffic lights, overall look vs `docs/design/ui-directions.html`) and on Windows (UTM). Then tick the screenshot + glyph criteria and close 12b; then step 13. Before pushing: `scripts/ci-local.sh mac` |
 | **Last updated** | 2026-11-29 |
 | **Last session by** | Claude Code |
-| **Latest version** | [v0.1.0](https://github.com/MartinHar/braceray/releases/tag/v0.1.0) (2026-11-29) |
+| **Latest version** | [v0.2.0](https://github.com/MartinHar/braceray/releases/tag/v0.2.0) (2026-11-29, Native UI preview; 12b visual checks still open) |
 | **CI on `main`** | Run 46250420547 (commit 0d249f4): Windows ✅ macOS ✅ Linux ✅ fixtures + benches ✅ deny ✅ · Release run 46251181812 ✅ |
 
 ## Blockers / questions for Martin
@@ -718,6 +718,12 @@ Newest first. One entry per Claude Code session (keep each entry 3–6 lines).
 - Commits: abc1234, def5678
 - Next: …
 -->
+
+### 2026-11-29 (11) · Release v0.2.0
+- Martin asked for macOS + Windows install files from CI with a version bump → workspace 0.2.0, CHANGELOG `[Unreleased]` → `[0.2.0] - 2026-11-29`
+- `scripts/ci-local.sh mac` green (333 passed, 0 failed, 9 ignored; deny, release build); pushed `main`, tagged `v0.2.0` → release workflow
+- Step 12b stays 🟦: Martin's macOS / Windows visual checks and screenshots still open
+- Next: Martin checks the v0.2.0 downloads (Mac + UTM) → close 12b
 
 ### 2026-11-29 (10) · Step 12b Native UI
 - Did: 12b-1 tokens / accents / fonts (contrast-adjusted, ADR 033), 12b-2 shell (sidebar, toolbar, in-field search, pane headers, inspector, path bar), 12b-3 content + states, 12b-4 macOS full-size content view, 12b-5 overlap walker + native kittests, release frame times, README screenshot / shortcuts (ADR 034)

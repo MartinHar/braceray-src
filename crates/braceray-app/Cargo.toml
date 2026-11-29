@@ -17,7 +17,7 @@ path = "src/main.rs"
 alloc-stats = []
 
 [dependencies]
-braceray-core = { version = "0.1.0", path = "../braceray-core" }
+braceray-core = { version = "0.2.0", path = "../braceray-core" }
 eframe.workspace = true
 egui_inspection = { version = "0.37.0", features = ["plugin"] }
 memory-stats = "1.2.0"

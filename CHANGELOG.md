@@ -6,6 +6,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-29
+
+A new native look for macOS and Windows: a sidebar with the open and recent files, one toolbar
+with the search field, a path bar, the system UI font and six accent colours. Same speed as
+0.1.0. The builds are still not code-signed (see *Install* in the README).
+
 ### Added
 - Settings → Appearance → Accent: Cyan (default), Blue, Violet, Green, Orange or Pink.
 
@@ -105,5 +111,6 @@ SmartScreen / Gatekeeper step.
 - Up to 5,000,000 search results are stored; Next / Previous work past that, but the results
   list and tree markers stop at the cap.
 
-[Unreleased]: https://github.com/MartinHar/braceray/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/MartinHar/braceray/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/MartinHar/braceray/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/MartinHar/braceray/releases/tag/v0.1.0
