@@ -18,6 +18,14 @@ impl BracerayApp {
             KeyboardShortcut::new(Modifiers::CTRL | Modifiers::SHIFT, Key::D),
             KeyboardShortcut::new(Modifiers::COMMAND | Modifiers::SHIFT, Key::D),
         ];
+        // Esc leaves the Settings page (unless a field or popup has it).
+        if self.show_settings
+            && !ctx.egui_wants_keyboard_input()
+            && !egui::Popup::is_any_open(ctx)
+            && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape))
+        {
+            actions.push(Action::ToggleSettings);
+        }
         ctx.input_mut(|i| {
             if debug.iter().any(|d| i.consume_shortcut(d)) {
                 self.frame_stats.open = !self.frame_stats.open;

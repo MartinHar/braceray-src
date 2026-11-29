@@ -702,6 +702,7 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 
 **Known limitations / still open**
 - macOS traffic lights: centred in the toolbar strip (ADR 035), checked on screen with real clicks.
+- Settings is a page now (Martin, ADR 036), covered by `tests/native.rs` and the overlap walker.
 - Windows (UTM): system title bar, Segoe UI loading, Fluent selection, glyphs and screenshots not checked yet.
 - Side-by-side screenshots vs the reference page: macOS light / dark taken during the step (scratch); the PR / PROGRESS set waits for the Windows run.
 

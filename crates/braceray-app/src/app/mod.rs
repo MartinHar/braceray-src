@@ -18,11 +18,11 @@ mod copy;
 mod input;
 mod layout;
 mod stats;
+use crate::ui;
 use crate::ui::debug_overlay::{self, FrameStats};
 use crate::ui::goto::GoToDialog;
 use crate::ui::search::SearchBar;
-use crate::ui::settings_window::CacheInfo;
-use crate::ui::{self, Action};
+use crate::ui::settings_page::CacheInfo;
 
 /// Text shown in the empty window before a file is opened.
 pub const DROP_HINT: &str = ui::empty::DROP_HINT;
@@ -69,7 +69,7 @@ pub struct BracerayApp {
     next_id: u64,
     pending_opens: Vec<PathBuf>,
     dialog: Option<Receiver<Vec<PathBuf>>>,
-    /// The settings window is open.
+    /// The Settings page replaces the content area.
     pub show_settings: bool,
     /// The keyboard shortcuts dialog is open.
     pub show_shortcuts: bool,
@@ -243,17 +243,6 @@ impl BracerayApp {
             tracing::info!("expand everything: {:?}", started.elapsed());
         }
 
-        let mut open = self.show_settings;
-        ui::settings_window::show(
-            &ctx,
-            &mut open,
-            &mut self.settings,
-            self.cache_info,
-            &mut actions,
-        );
-        if open != self.show_settings {
-            actions.push(Action::ToggleSettings);
-        }
         let mut open = self.show_shortcuts;
         ui::shortcuts::show(&ctx, &mut open);
         self.show_shortcuts = open;
@@ -386,6 +375,7 @@ impl BracerayApp {
     }
 
     fn open_now(&mut self, path: &Path) {
+        self.show_settings = false;
         let key = canonical_key(path);
         if let Some(i) = self.tabs.iter().position(|t| t.key == key) {
             self.active = i;

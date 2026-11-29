@@ -80,6 +80,7 @@ impl BracerayApp {
                     window_drag_area(ui, ui.max_rect(), "toolbar");
                 }
                 let cx = ui::toolbar::ToolbarContext {
+                    settings: self.show_settings,
                     tab: self.tabs.get(self.active),
                     active: self.active,
                     mode: self.settings.pane_mode,
@@ -97,9 +98,21 @@ impl BracerayApp {
             .rect;
         hline(ui, toolbar.bottom() - 0.5, toolbar.x_range(), t.line);
         self.run_search(ui.ctx(), repaint);
-        self.path_bar(ui, &t, actions);
-        self.results_panel(ui, &t, repaint, actions);
+        if !self.show_settings {
+            self.path_bar(ui, &t, actions);
+        }
+        if !self.show_settings {
+            self.results_panel(ui, &t, repaint, actions);
+        }
         let active = self.active;
+        if self.show_settings {
+            egui::CentralPanel::default()
+                .frame(egui::Frame::new().fill(t.bg))
+                .show(ui, |ui| {
+                    ui::settings_page::show(ui, &mut self.settings, self.cache_info, actions);
+                });
+            return 0;
+        }
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(t.bg))
             .show(ui, |ui| match self.tabs.get_mut(active) {
@@ -136,6 +149,7 @@ impl BracerayApp {
                     active: self.active,
                     recent: &self.settings.recent_files,
                     missing: &self.missing_recent,
+                    settings_open: self.show_settings,
                     top_inset: self.top_inset,
                 };
                 ui::sidebar::show(ui, &cx, actions);

@@ -151,3 +151,39 @@ fn sidebar_width_and_results_height_survive_a_restart() {
         Settings::from_json(&std::fs::read_to_string(dir.path().join("settings.json")).unwrap());
     assert_eq!((s.sidebar_width, s.results_height), (w1, h1));
 }
+
+#[test]
+fn settings_is_a_page_that_esc_and_a_file_leave() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("a.json");
+    std::fs::write(&file, br#"{"a": 1}"#).unwrap();
+    let mut a = app(dir.path());
+    a.open_path(&file);
+    let mut h = harness(a);
+    step_until(&mut h, "index", |a| {
+        a.tabs
+            .first()
+            .is_some_and(|t| matches!(t.state, TabState::Ready { .. }))
+    });
+    h.get_by_label("root : {1}");
+
+    // The page replaces the content (no tree under it, no floating window).
+    h.get_by_label("Settings").click();
+    h.run_steps(2);
+    assert!(h.state().show_settings);
+    h.get_by_label_contains("Appearance");
+    assert!(h.query_by_label("root : {1}").is_none(), "content replaced");
+    h.key_press(Key::Escape);
+    h.run_steps(2);
+    assert!(!h.state().show_settings);
+    h.get_by_label("root : {1}");
+
+    // A file in the sidebar leaves the page too.
+    h.get_by_label("Settings").click();
+    h.run_steps(2);
+    assert!(h.state().show_settings);
+    h.get_by_label("a.json").click();
+    h.run_steps(2);
+    assert!(!h.state().show_settings);
+    h.get_by_label("root : {1}");
+}

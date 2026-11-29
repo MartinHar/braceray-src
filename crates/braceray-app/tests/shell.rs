@@ -274,7 +274,8 @@ fn settings_round_trip_through_the_window() {
             f.label()
         );
     }
-    h.get_by_label("Cache indexes on disk").click();
+    h.get_by_role_and_label(egui::accesskit::Role::CheckBox, "Cache indexes on disk")
+        .click();
     h.run_steps(2);
     assert!(!h.state().settings.index_cache_enabled);
     h.state().settings_store().flush();

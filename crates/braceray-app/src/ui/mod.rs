@@ -16,7 +16,7 @@ mod raw_input;
 pub mod results;
 mod results_header;
 pub mod search;
-pub mod settings_window;
+pub mod settings_page;
 pub mod shortcuts;
 pub mod sidebar;
 pub mod status;

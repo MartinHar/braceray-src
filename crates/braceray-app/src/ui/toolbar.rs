@@ -24,6 +24,8 @@ const SEARCH_MIN: f32 = 170.0;
 
 /// What the toolbar shows.
 pub struct ToolbarContext<'a> {
+    /// The Settings page is shown: only the title (no view or search controls).
+    pub settings: bool,
     /// The active tab.
     pub tab: Option<&'a OpenDocument>,
     /// Its index.
@@ -52,6 +54,23 @@ pub fn show(
         let tip = format!("Show or hide the sidebar ({})", shortcut(ui, "0"));
         if icons::button(ui, Icon::Sidebar, SIDEBAR, &tip, false).clicked() {
             actions.push(Action::ToggleSidebar);
+        }
+        if cx.settings {
+            let size = vec2(ui.available_width(), 34.0);
+            ui.allocate_ui_with_layout(size, Layout::top_down(Align::Min), |ui| {
+                ui.spacing_mut().item_spacing.y = 1.0;
+                ui.label(
+                    RichText::new(super::settings_page::TITLE)
+                        .font(theme::fonts::semibold(13.0))
+                        .color(t.text),
+                );
+                ui.label(
+                    RichText::new("Changes apply right away · Esc to go back")
+                        .size(11.0)
+                        .color(t.faint),
+                );
+            });
+            return;
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             ui.spacing_mut().item_spacing.x = 10.0;

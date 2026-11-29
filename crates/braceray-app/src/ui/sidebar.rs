@@ -57,6 +57,8 @@ pub struct SidebarContext<'a> {
     pub missing: &'a HashSet<PathBuf>,
     /// Space kept free at the top (the macOS traffic lights).
     pub top_inset: f32,
+    /// The Settings page is shown (its item is the selected one).
+    pub settings_open: bool,
 }
 
 /// Draws the sidebar into the panel's `ui`.
@@ -90,7 +92,7 @@ pub fn show(ui: &mut egui::Ui, cx: &SidebarContext<'_>, actions: &mut Vec<Action
                 placeholder(ui, &t, "No open files");
             }
             for (i, tab) in cx.tabs.iter().enumerate() {
-                open_item(ui, &t, i, tab, i == cx.active, actions);
+                open_item(ui, &t, i, tab, i == cx.active && !cx.settings_open, actions);
             }
 
             let open: HashSet<&Path> = cx.tabs.iter().map(|t| t.key.as_path()).collect();
@@ -129,7 +131,7 @@ pub fn show(ui: &mut egui::Ui, cx: &SidebarContext<'_>, actions: &mut Vec<Action
                 },
             );
         });
-    footer(ui, &t, actions);
+    footer(ui, &t, cx.settings_open, actions);
 }
 
 fn small(ui: &egui::Ui, text: &str, color: Color32) -> egui::RichText {
@@ -416,7 +418,7 @@ fn recent_item(
     }
 }
 
-fn footer(ui: &mut egui::Ui, t: &Tokens, actions: &mut Vec<Action>) {
+fn footer(ui: &mut egui::Ui, t: &Tokens, settings_open: bool, actions: &mut Vec<Action>) {
     let rect = Rect::from_min_max(
         pos2(
             ui.max_rect().left(),
@@ -447,7 +449,11 @@ fn footer(ui: &mut egui::Ui, t: &Tokens, actions: &mut Vec<Action>) {
             icon: Icon::Gear,
             name: "Settings",
             trailing: None,
-            look: Look::Normal,
+            look: if settings_open {
+                Look::Selected
+            } else {
+                Look::Normal
+            },
             reserve: 0.0,
         },
     );

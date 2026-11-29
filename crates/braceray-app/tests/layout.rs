@@ -66,7 +66,9 @@ fn problems(root: &Node<'_>, screen: Rect) -> (Vec<String>, usize) {
             continue;
         }
         let r = n.rect();
-        if role == Role::Label && !screen.expand(1.0).contains_rect(r) {
+        // Horizontally only: rows scrolled out of a scroll area keep their nodes.
+        let outside = r.left() < screen.left() - 1.0 || r.right() > screen.right() + 1.0;
+        if role == Role::Label && outside {
             out.push(format!(
                 "label {:?} {r:?} sticks out of the window",
                 label(&n)
@@ -181,6 +183,13 @@ fn no_overlaps_at_any_size_or_theme() {
             assert!(checked > 40, "{size:?}: only {checked} widgets seen");
             for p in found {
                 failures.push(format!("{size:?} dark={dark}: {p}"));
+            }
+            // The Settings page at the same size.
+            h.state_mut().show_settings = true;
+            h.run_steps(3);
+            let (found, _) = problems(&h.root(), screen);
+            for p in found {
+                failures.push(format!("{size:?} dark={dark} settings: {p}"));
             }
         }
     }

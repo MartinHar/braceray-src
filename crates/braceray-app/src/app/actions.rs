@@ -7,7 +7,7 @@ use eframe::egui;
 
 use super::BracerayApp;
 use crate::ui::goto::GoToDialog;
-use crate::ui::settings_window::CacheInfo;
+use crate::ui::settings_page::CacheInfo;
 use crate::ui::{self, Action};
 
 impl BracerayApp {
@@ -18,7 +18,10 @@ impl BracerayApp {
         match action {
             Action::OpenDialog => self.open_dialog(),
             Action::Open(path) => self.open_now(&path),
-            Action::Focus(i) if i < self.tabs.len() => self.active = i,
+            Action::Focus(i) if i < self.tabs.len() => {
+                self.active = i;
+                self.show_settings = false;
+            }
             Action::Close(i) if i < self.tabs.len() => {
                 // Dropping the tab drops its job handle, which cancels the job.
                 self.tabs.remove(i);
