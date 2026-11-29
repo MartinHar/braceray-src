@@ -13,8 +13,8 @@
 |---|---|
 | **Current step** | 12 — MVP hardening & release v0.1.0 |
 | **Status** | 🟦 In progress |
-| **Current sub-task** | 12e release: Martin tries the rc downloads; then `[0.1.0]` + checklist + tag (step 10 path tooltip done in between) |
-| **Next action** | (Martin) Try the `v0.1.0-rc.1` downloads → CHANGELOG `[0.1.0]` + release checklist issue → Martin tags `v0.1.0`. Step 10 follow-ups: full-path tooltip done (2026-11-29); I-015 (real-Windows shortcuts) and the other step 10 limitations wait for the Windows phase on Martin's UTM VM (Martin, 2026-11-29). Before a risky push: `scripts/ci-local.sh` (not every time; easy on the Mac's CPU) |
+| **Current sub-task** | 12e release: `[0.1.0]` + checklist ready locally; waiting for Martin's push + tag |
+| **Next action** | (Martin) When ready: push the local commits (f113347 tooltip, 4cbbb73 settings fix, CHANGELOG `[0.1.0]` + checklist) — Martin said "push later"; then open the release issue with `docs/releases/v0.1.0-checklist.md` and tag `v0.1.0` (fix the CHANGELOG date if not 2026-11-29). Windows checks (zip on a clean machine, I-015 shortcuts) in the Windows phase on the UTM VM. Before a risky push: `scripts/ci-local.sh` |
 | **Last updated** | 2026-11-29 |
 | **Last session by** | Claude Code |
 | **Latest version** | — (no release yet) |
@@ -633,16 +633,16 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
   - [x] Dry run of the workflow (e.g. a pre-release tag, with Martin's OK) before `v0.1.0` (2026-11-29: `v0.1.0-rc.1`, run 46228936117 green; pre-release with Windows zip 6.0 MB, macOS dmg 11.4 MB, Linux tar.gz 7.8 MB, SHA256SUMS verified; dmg: universal, ad-hoc signature valid, app starts and opens a file)
 - 12e docs & release
   - [x] README: screenshot/GIF, features, Install (SmartScreen / Gatekeeper steps), build from source, shortcuts, performance table, privacy, license (screenshot of `orders_2g` with a search, taken with egui-mcp; `docs/images/screenshot.png`)
-  - [ ] `CHANGELOG.md` `[0.1.0]`, version 0.1.0 in the workspace, release checklist (testing-strategy.md) in a release issue (version 0.1.0 set; the `[Unreleased]` section becomes `[0.1.0]` with the tag date)
+  - [x] `CHANGELOG.md` `[0.1.0]`, version 0.1.0 in the workspace, release checklist (2026-11-29: `[0.1.0] - 2026-11-29` rewritten as user-facing release notes (the release workflow publishes this section; the step-by-step dev entries are in git history); checklist filled in `docs/releases/v0.1.0-checklist.md`, Mac lines from Martin's rc.1 check; Windows line waits for the UTM phase. Issue not opened yet: goes up with the push)
   - [ ] Martin: tag `v0.1.0`, try the downloads on clean Windows + Apple Silicon
 
 **Acceptance criteria** (copied from the step file)
 - [x] Every MVP target in `overview.md` is met on at least one reference machine, and the numbers are in `docs/PERF.md`. (M3 Pro: first content, index warm / cold, cache re-open, plain / case-insensitive search, first result, expand 1M children, index memory, app memory, 60 fps scrolling in the release build; regex / JSONPath / diff are v1 / v2 targets)
 - [x] Fuzzing finds no crashes in 10 min per target. (2026-11-28: 11 min each for `index_any_bytes`, `search_any`, `pretty_range`, 1.1–1.9 M runs each, 0 crashes; `jsonpath_parse` doesn't exist until step 14)
 - [ ] `git tag v0.1.0 && git push --tags` produces a GitHub Release with Windows zip, macOS dmg, Linux tar.gz and checksums.
-- [ ] Downloaded builds launch on a clean Windows machine and a Mac (Apple Silicon) following the README steps.
+- [ ] Downloaded builds launch on a clean Windows machine and a Mac (Apple Silicon) following the README steps. (Mac ✅ Martin 2026-11-29 with rc.1; Windows: UTM phase)
 - [ ] The release checklist in `testing-strategy.md` is completed and pasted into the release PR or issue.
-- [ ] `CHANGELOG.md` has a `[0.1.0]` section.
+- [x] `CHANGELOG.md` has a `[0.1.0]` section. (dated 2026-11-29; change the date if the tag is made later)
 
 **Quality gates (last run)**
 - [x] fmt · [x] clippy (also x86_64 macOS / Windows core) · [x] tests (310 passed, 0 failed, 9 ignored) · [x] cargo deny · [x] benches (`--quick`: all within 10 % except `cache_store`, the known noisy file-write bench: 11 ms, reruns 9–50 ms; the guard isn't on its path). Run 2026-11-28 on M3 Pro, macOS; Linux build of the guard only checked by CI.
@@ -664,6 +664,11 @@ Newest first. One entry per Claude Code session (keep each entry 3–6 lines).
 - Commits: abc1234, def5678
 - Next: …
 -->
+
+### 2026-11-29 (5) · Step 12 release prep
+- Did: CHANGELOG `[Unreleased]` (a step-by-step dev diary: "empty window", "placeholder icon", Fixed entries for bugs that never shipped) → `[0.1.0] - 2026-11-29` as user-facing release notes; checked the release workflow's awk extracts it. Release checklist filled in `docs/releases/v0.1.0-checklist.md` (Mac ✅ from Martin's rc.1 check, Windows waits for UTM)
+- Not pushed (Martin: "push later"); release issue not opened
+- Next: Martin pushes + tags `v0.1.0`
 
 ### 2026-11-29 (4) · Step 12 rc check
 - Martin tried `v0.1.0-rc.1` on the Mac: "all fine", one UI fix: Settings → Path format's "JSON Pointer" wrapped under the next grid row and was hidden → buttons on one line; `settings_round_trip_through_the_window` checks no format button overlaps the row below (failed before the fix)
