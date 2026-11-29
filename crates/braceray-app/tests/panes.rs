@@ -95,6 +95,7 @@ fn panes_toggle_from_toolbar_and_keys_and_persist() {
     h.key_press_modifiers(Modifiers::COMMAND, Key::Num2);
     h.run_steps(3);
     assert_eq!(visible(&h), (true, false));
+    h.state().settings_store().flush(); // the next app must read the saved layout
     drop(h);
     let h = open(dir.path());
     assert_eq!(visible(&h), (true, false));
