@@ -60,5 +60,9 @@ harness = false
 name = "copy"
 harness = false
 
+[[bench]]
+name = "jsonpath"
+harness = false
+
 [target."cfg(unix)".dependencies]
 libc = "0.2.191"

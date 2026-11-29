@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc c4c075e3a8970b9068ed4867dd2269a4f9304f260e2df671c3be852b6ab8391d # shrinks to t = Arr([Arr([Lit("2")])]), q = "$[?@[-1] >= 1.5]", pretty = false

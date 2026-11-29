@@ -9,7 +9,7 @@
 
 mod cache;
 mod read;
-mod scan;
+pub(crate) mod scan;
 
 pub use cache::{DEFAULT_CACHE_BUDGET, NavCache};
 

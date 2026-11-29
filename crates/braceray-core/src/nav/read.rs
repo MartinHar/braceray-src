@@ -249,7 +249,7 @@ impl Navigator<'_> {
     }
 
     /// Index of the first stored node starting at or after `pos`.
-    fn first_node_after(&self, pos: usize) -> usize {
+    pub(crate) fn first_node_after(&self, pos: usize) -> usize {
         self.index
             .nodes()
             .partition_point(|n| n.start() < pos as u64)
@@ -257,7 +257,7 @@ impl Navigator<'_> {
 
     /// Parses the child starting at or after `pos` inside `c`; returns it and the offset
     /// after its trailing comma (or the container end). `hint`: see [`Self::value_at`].
-    fn child_at(
+    pub(crate) fn child_at(
         &self,
         c: &Container,
         pos: usize,
@@ -302,7 +302,7 @@ impl Navigator<'_> {
     /// `hint` is a node index with no stored node in `hint_start..pos` for an increasing
     /// sequence of calls; it turns the node lookup of a container value into a short
     /// galloping search instead of a binary search over the whole table.
-    pub(super) fn value_at(
+    pub(crate) fn value_at(
         &self,
         pos: usize,
         end: usize,

@@ -41,5 +41,12 @@ test = false
 doc = false
 bench = false
 
+[[bin]]
+name = "jsonpath_parse"
+path = "fuzz_targets/jsonpath_parse.rs"
+test = false
+doc = false
+bench = false
+
 [profile.release]
 debug = 1

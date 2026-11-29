@@ -38,7 +38,7 @@ pub(crate) fn pool() -> Option<&'static rayon::ThreadPool> {
 }
 
 /// Runs `f` on the search pool (or the global pool without one).
-fn on_pool(f: impl FnOnce() + Send + 'static) {
+pub(crate) fn on_pool(f: impl FnOnce() + Send + 'static) {
     match pool() {
         Some(p) => p.spawn(f),
         None => rayon::spawn(f),

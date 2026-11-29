@@ -23,7 +23,7 @@
 mod chain;
 mod engine;
 mod pattern;
-mod run;
+pub(crate) mod run;
 mod scope;
 
 pub use pattern::MAX_REGEX_MATCH;
@@ -35,6 +35,73 @@ use crate::error::Error;
 use crate::job::Repaint;
 
 use run::Shared;
+
+/// What a [`SearchHandle`] reads its results from: a text search or a JSONPath query.
+pub(crate) trait Results: Send + Sync {
+    fn count(&self) -> u64;
+    fn is_done(&self) -> bool;
+    fn is_running(&self) -> bool;
+    fn progress(&self) -> f32;
+    fn duration(&self) -> Option<Duration>;
+    fn stored(&self) -> usize;
+    fn is_capped(&self) -> bool;
+    fn get(&self, i: usize) -> Option<Match>;
+    fn index_of_offset(&self, off: u64) -> Result<usize, usize>;
+    fn next_after(&self, off: u64) -> Option<Match>;
+    fn prev_before(&self, off: u64) -> Option<Match>;
+    fn matches_in(&self, start: u64, end: u64, limit: usize) -> Vec<Match>;
+    fn cancel(&self);
+    fn is_cancelled(&self) -> bool;
+    fn wait(&self);
+}
+
+impl Results for Shared {
+    fn count(&self) -> u64 {
+        Shared::count(self)
+    }
+    fn is_done(&self) -> bool {
+        Shared::is_done(self)
+    }
+    fn is_running(&self) -> bool {
+        Shared::is_running(self)
+    }
+    fn progress(&self) -> f32 {
+        self.progress.fraction()
+    }
+    fn duration(&self) -> Option<Duration> {
+        Shared::duration(self)
+    }
+    fn stored(&self) -> usize {
+        Shared::stored(self)
+    }
+    fn is_capped(&self) -> bool {
+        Shared::is_capped(self)
+    }
+    fn get(&self, i: usize) -> Option<Match> {
+        Shared::get(self, i)
+    }
+    fn index_of_offset(&self, off: u64) -> Result<usize, usize> {
+        Shared::index_of_offset(self, off)
+    }
+    fn next_after(&self, off: u64) -> Option<Match> {
+        Shared::next_after(self, off)
+    }
+    fn prev_before(&self, off: u64) -> Option<Match> {
+        Shared::prev_before(self, off)
+    }
+    fn matches_in(&self, start: u64, end: u64, limit: usize) -> Vec<Match> {
+        Shared::matches_in(self, start, end, limit)
+    }
+    fn cancel(&self) {
+        self.cancel.cancel();
+    }
+    fn is_cancelled(&self) -> bool {
+        self.cancel.is_cancelled()
+    }
+    fn wait(&self) {
+        Shared::wait(self)
+    }
+}
 
 /// Where a match may be.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -174,9 +241,7 @@ where
     ));
     let workers = options.threads.unwrap_or_else(run::default_workers);
     shared.spawn(workers);
-    Ok(SearchHandle {
-        shared: Some(shared),
-    })
+    Ok(SearchHandle::from_results(shared))
 }
 
 /// A running (or finished) search. Every method is cheap and safe to call from the UI
@@ -184,10 +249,16 @@ where
 /// beyond the stored cap and [`wait`](Self::wait). Dropping it cancels the search.
 pub struct SearchHandle {
     /// `None` for an empty query.
-    shared: Option<Arc<Shared>>,
+    shared: Option<Arc<dyn Results>>,
 }
 
 impl SearchHandle {
+    pub(crate) fn from_results(results: Arc<dyn Results>) -> SearchHandle {
+        SearchHandle {
+            shared: Some(results),
+        }
+    }
+
     /// Matches found so far; exact once [`is_done`](Self::is_done).
     pub fn count(&self) -> u64 {
         self.shared.as_ref().map_or(0, |s| s.count())
@@ -205,7 +276,7 @@ impl SearchHandle {
 
     /// Searched bytes / total, `0.0..=1.0`.
     pub fn progress(&self) -> f32 {
-        self.shared.as_ref().map_or(1.0, |s| s.progress.fraction())
+        self.shared.as_ref().map_or(1.0, |s| s.progress())
     }
 
     /// How long the search took, once it ended (done or cancelled).
@@ -290,7 +361,7 @@ impl SearchHandle {
     /// Asks the workers to stop (each stops within one chunk or 1024 matches).
     pub fn cancel(&self) {
         if let Some(s) = &self.shared {
-            s.cancel.cancel();
+            s.cancel();
         }
     }
 
@@ -306,7 +377,7 @@ impl SearchHandle {
 /// Next / previous over a search's results from any thread (see [`SearchHandle::nav`]).
 #[derive(Clone)]
 pub struct SearchNav {
-    shared: Option<Arc<Shared>>,
+    shared: Option<Arc<dyn Results>>,
 }
 
 impl std::fmt::Debug for SearchNav {
@@ -345,9 +416,7 @@ impl SearchNav {
 
     /// `true` once the search was cancelled (its handle dropped or a new search began).
     pub fn is_cancelled(&self) -> bool {
-        self.shared
-            .as_ref()
-            .is_some_and(|s| s.cancel.is_cancelled())
+        self.shared.as_ref().is_some_and(|s| s.is_cancelled())
     }
 }
 

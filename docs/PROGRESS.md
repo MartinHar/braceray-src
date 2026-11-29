@@ -12,9 +12,9 @@
 | Field | Value |
 |---|---|
 | **Current step** | 14 — JSONPath queries |
-| **Status** | ⬜ Not started |
-| **Current sub-task** | — |
-| **Next action** | Start step 14 when Martin says so |
+| **Status** | 🟦 In progress |
+| **Current sub-task** | 14b app: JSONPath mode in the search bar |
+| **Next action** | Mode switch `Text \| JSONPath` (auto on `$`), start the query job from the tab, inline error with a caret, hint popover, history |
 | **Last updated** | 2026-11-29 |
 | **Last session by** | Claude Code |
 | **Latest version** | [v0.2.0](https://github.com/MartinHar/braceray/releases/tag/v0.2.0) (2026-11-29, Native UI preview; 12b visual checks still open) |
@@ -50,7 +50,7 @@
 | 12 | MVP hardening & release v0.1.0 | MVP | ✅ | 2026-11-28 | 2026-11-29 | 0d249f4, tag v0.1.0 (release run 46251181812) |
 | 12b | UI redesign: Native look (ADR 032) | v1 | ✅ | 2026-11-29 | 2026-11-29 | 7026fb6 … eab8cf2, released in v0.2.0 (5cd5a79) |
 | 13 | Advanced search (regex, keys/values) | v1 | ✅ | 2026-11-29 | 2026-11-29 | d99e98c (13a), 13b (the commit after 4fbd8a0) |
-| 14 | JSONPath queries | v1 | ⬜ | | | |
+| 14 | JSONPath queries | v1 | 🟦 | 2026-11-29 | | |
 | 15 | Bookmarks | v1 | ⬜ | | | |
 | 16 | NDJSON / JSON Lines | v1 | ⬜ | | | |
 | 16b | Table / grid view (added 2026-11-29, ADR 037) | v1 | ⬜ | | | |
@@ -100,7 +100,7 @@ Fill in with real measurements (details and machine info in `docs/PERF.md`). Mar
 | Case-insensitive search (2 GB) | < 3 s | 19–82 ms (ASCII), 30 ms Unicode; `e` with 110 M matches 298 ms | M3P | 09 | ✅ |
 | Simple regex (2 GB) | < 5 s | `\b[A-Z]{3}-\d{4}\b` 0.10 s; `\b[A-Z]{3}-\d{5}\b` (6.1 M matches) 0.23 s, minified 0.35 s; keys-scope literal 0.10–0.28 s (target < 3 s) | M3P | 13 | ✅ |
 | First search result | < 200 ms | UI: 17–35 ms from the search start to the result row on screen (also while indexing); 187–222 ms from the keystroke incl. the 150 ms debounce | M3P | 10 | ✅ |
-| `$..price` JSONPath (2 GB) | < 5 s | | | 14 | — |
+| `$..price` JSONPath (2 GB) | < 5 s | 0.82 s (pretty) / 1.12 s (minified), warm, on 6 of 12 cores; `$[*].customer.email` first result 1.8–2.9 ms | M3P | 14 | ✅ |
 | Expand 1M-child node | < 200 ms | < 0.01 ms in the app (groups); 10M array 56 ns bench; deep group children ~110 ms warm in the background | M3P | 07 | ✅ |
 | Scrolling p99 frame time | < 16 ms | tree: p99 0.94 ms, max 1.15 ms (10 M rows, drag); raw view: thumb drag on `orders_min_2g` CPU frame p99 7.2 / max 15.4 ms, paging p99 8.8 ms, 200 MB string p99 10.7 ms; results list (2.45 M rows) p99 4.5 / max 6.0 ms | M3P | 07/08/10 | ✅ |
 | App memory excl. mapped file | < 300 MB + index | 476 MB with a 471 MB index (≈ 5 MB besides it), peak 979 MB during the build; 5 MB re-opened from cache (`alloc-stats` build) | M3P | 12 | ✅ |
@@ -743,6 +743,36 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 **Known limitations**
 - Regex matches never contain a line break and are cut at 64 KiB; patterns that can match empty text are refused (ADR 038).
 - A keys / values search reads the file once more first (string states); on 2 GB that is part of the 0.1–0.3 s above.
+
+---
+
+### Step 14 — JSONPath queries
+**Status:** 🟦 In progress · **Started:** 2026-11-29 · **Finished:** —
+
+**Plan**
+- 14a core (`braceray-core::jsonpath`)
+  - [x] Parser (`parser/mod.rs` + `parser/filter.rs`, recursive descent, nesting ≤ 64, ≤ 63 segments): full RFC 9535 grammar, the five functions, well-typedness; `Error::JsonPath { message, position }` (0-based character position)
+  - [x] Evaluator (`eval/`): document-order walk with a state bit set per frame (NFA over the segments), explicit stack; raw key compare, decode only with `\`; filters: direct singular-query lookup, nodelist evaluator otherwise, absolute sub-queries cached, deep equality on an explicit stack; I-Regexp translation (`iregexp.rs`). No new dependency
+  - [x] Parallel job (`job.rs`): streamed planner (2 MiB units, `Arc` seek chains), FIFO units on the search pool, ordered publishing, progress + cancel; `SearchHandle` reads through a `Results` trait (text search and queries)
+  - [x] Tests: parser units (messages + caret positions, nesting, garbage); CTS 715 / 715 (`tests/jsonpath_cts.rs`); oracle proptest vs `serde_json_path` (1024 cases, a 30 k run clean; its negative-index-in-filter bug noted, tested directly); `tests/jsonpath_job.rs` (parallel = sequential at units 1 B … 8 MiB incl. adaptive, navigation, cap, cancel, empty / scalar docs)
+  - [x] Fuzz `jsonpath_parse` (285 k runs clean, CTS-seeded); benches `jsonpath_descendant_100m`, `jsonpath_filter_100m`; 2 GB timings in PERF.md; ADR 040
+- 14b app
+  - [ ] Search bar mode `Text | JSONPath` (auto-switch when the input starts with `$`), syntax hint popover with examples, inline parse error with a caret, query history
+  - [ ] kittests + egui-mcp check; ADR, CHANGELOG, README
+
+**Acceptance criteria** (copied from the step file)
+- [x] Every example in the table works and matches a reference evaluation over `serde_json::Value` (use the RFC 9535 compliance test suite cases where possible: vendor the JSON cases into `tests/fixtures/jsonpath-cts/` with their license noted; it's MIT-compatible, verify). (all table examples parse (`examples_from_the_step_table_parse`); CTS 715 / 715 as sets of normalized paths + values; oracle vs `serde_json_path`; CTS is BSD-2-Clause)
+- [x] `$..price` on the 2 GB fixture, warm: **< 5 s**. (0.82 s pretty / 1.12 s minified, on 6 of 12 cores; `jsonpath_big`)
+- [x] `$.orders[*].customer.email` streams its first results in < 300 ms. (`$[*].customer.email` on the top-level-array fixture: first result after 1.8 / 2.9 ms, all 2.45 M / 3.7 M in 0.30 / 0.51 s)
+- [x] Filter queries on 2 GB complete with progress and are cancellable. (core: three filters complete in 0.24–1.54 s; a heavy filter's progress rises and cancel stops all tasks in 2.3 / 4.0 ms. The app's progress bar is checked in 14b)
+- [ ] Invalid queries show a helpful message with the position. (core done: 28 messages with positions tested; the caret under the field comes in 14b)
+
+**Notes**
+- CTS license checked 2026-11-29: BSD-2-Clause (VMware NOTICE), on the allow-list; test data only, not shipped.
+- The 2 GB fixture is a top-level array, so the "orders" query there is `$[*].customer.email`.
+
+**Quality gates (last run)**
+- [x] fmt · [x] clippy · [x] tests (386 passed, 0 failed, 13 ignored) · [x] cargo deny · [x] benches (`search` within 10 % of step 13; `jsonpath` first numbers) — 2026-11-29 (14a), M3 Pro
 
 ---
 

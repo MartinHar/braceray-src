@@ -134,6 +134,16 @@ pub enum Error {
         message: String,
     },
 
+    /// The JSONPath query is invalid. `position` is the 0-based **character** index in the
+    /// query where the problem is (for a caret under the field).
+    #[error("{message} (at position {})", position + 1)]
+    JsonPath {
+        /// What is wrong, such as "Expected ',' or ']', found 'x'".
+        message: String,
+        /// 0-based character index in the query.
+        position: usize,
+    },
+
     /// A formatted copy would be larger than the limit.
     #[error(
         "The formatted text would be larger than {} MB. Export the value to a file instead.",

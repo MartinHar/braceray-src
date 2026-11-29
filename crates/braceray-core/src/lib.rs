@@ -9,6 +9,7 @@ pub mod error;
 pub mod goto;
 pub mod index;
 pub mod job;
+pub mod jsonpath;
 mod mmap;
 pub mod nav;
 pub mod path;
