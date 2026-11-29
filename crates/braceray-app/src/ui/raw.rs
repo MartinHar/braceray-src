@@ -144,11 +144,18 @@ pub fn show(
         .first()
         .zip(rows.last())
         .map(|(a, b)| (a.span.start, b.span.end));
-    let hits = match (cx.search, visible_span) {
-        (Some(search), Some((a, b))) => search.matches_in(a, b, MAX_HIGHLIGHTS),
+    // JSONPath results that are objects or arrays highlight only their opening bracket.
+    let hits: Vec<_> = match (cx.search, visible_span) {
+        (Some(search), Some((a, b))) => search
+            .matches_in(a, b, MAX_HIGHLIGHTS)
+            .into_iter()
+            .map(|m| search.highlight(m, bytes))
+            .collect(),
         _ => Vec::new(),
     };
-    let current = cx.search.and_then(|s| s.current).map(|c| c.m);
+    let current = cx
+        .search
+        .and_then(|s| s.current.map(|c| s.highlight(c.m, bytes)));
     let soft = theme::search_soft(ui);
     let strong = theme::search_strong(ui);
     let sel_color = tokens.sel;

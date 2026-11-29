@@ -185,7 +185,15 @@ impl TreeView {
         &self.doc
     }
 
-    /// `true` while browsing the preview.
+    /// The full index, once the tree browses it (not the preview).
+    pub fn full_index(&self) -> Option<&Arc<Index>> {
+        match &self.source {
+            Source::Full(index) => Some(index),
+            Source::Preview(_) => None,
+        }
+    }
+
+    /// `true` while the tree browses the preview (the full index is still building).
     pub fn is_preview(&self) -> bool {
         matches!(self.source, Source::Preview(_))
     }

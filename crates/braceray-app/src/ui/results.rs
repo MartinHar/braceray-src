@@ -320,12 +320,45 @@ pub fn tooltip_path(path: &str) -> std::borrow::Cow<'_, str> {
     .into()
 }
 
+/// Most bytes of the match itself in a preview.
+const MATCH_PREVIEW: u64 = 160;
+
 /// Context around a match: `(before, match, after)`, on character boundaries, with
 /// line breaks, tabs and runs of spaces shown as one space and "…" where the text is cut.
+/// A match longer than [`MATCH_PREVIEW`] bytes is cut there (with "…", and no text after).
 pub fn preview(bytes: &[u8], m: Match) -> (String, String, String) {
     let len = bytes.len() as u64;
     let s = m.offset.min(len);
-    let e = m.end().min(len);
+    let full_end = m.end().min(len);
+    // A JSONPath result can be a whole (huge) object: show only its start.
+    let mut e = full_end.min(s + MATCH_PREVIEW);
+    while e > s && e < full_end && (bytes[e as usize] & 0xC0) == 0x80 {
+        e -= 1;
+    }
+    if e < full_end {
+        let mut shown = String::new();
+        for c in String::from_utf8_lossy(&bytes[s as usize..e as usize]).chars() {
+            let c = if c.is_control() { ' ' } else { c };
+            if !(c == ' ' && shown.ends_with(' ')) {
+                shown.push(c);
+            }
+        }
+        shown.push('…');
+        let mut a = s.saturating_sub(BEFORE);
+        while a < s && (bytes[a as usize] & 0xC0) == 0x80 {
+            a += 1;
+        }
+        let before = String::from_utf8_lossy(&bytes[a as usize..s as usize])
+            .chars()
+            .map(|c| if c.is_control() { ' ' } else { c })
+            .collect::<String>();
+        let before = if a > 0 {
+            format!("…{before}")
+        } else {
+            before
+        };
+        return (before, shown, String::new());
+    }
     let mut a = s.saturating_sub(BEFORE);
     while a < s && (bytes[a as usize] & 0xC0) == 0x80 {
         a += 1;
@@ -359,6 +392,19 @@ pub fn preview(bytes: &[u8], m: Match) -> (String, String, String) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn long_matches_are_cut() {
+        let bytes = format!("[{{\"a\": \"{}\"}}]", "é".repeat(200)).into_bytes();
+        let m = Match {
+            offset: 1,
+            len: (bytes.len() - 2) as u32,
+        };
+        let (before, shown, after) = preview(&bytes, m);
+        assert_eq!(before, "[");
+        assert!(shown.ends_with('…') && shown.len() <= MATCH_PREVIEW as usize + 3);
+        assert!(after.is_empty());
+    }
 
     #[test]
     fn tooltip_keeps_paths_up_to_the_limit() {

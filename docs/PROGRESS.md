@@ -11,10 +11,10 @@
 ## Current status
 | Field | Value |
 |---|---|
-| **Current step** | 14 — JSONPath queries |
-| **Status** | 🟦 In progress |
-| **Current sub-task** | 14b app: JSONPath mode in the search bar |
-| **Next action** | Mode switch `Text \| JSONPath` (auto on `$`), start the query job from the tab, inline error with a caret, hint popover, history |
+| **Current step** | 15 — Bookmarks |
+| **Status** | ⬜ Not started |
+| **Current sub-task** | — |
+| **Next action** | Start step 15 when Martin says so |
 | **Last updated** | 2026-11-29 |
 | **Last session by** | Claude Code |
 | **Latest version** | [v0.2.0](https://github.com/MartinHar/braceray/releases/tag/v0.2.0) (2026-11-29, Native UI preview; 12b visual checks still open) |
@@ -50,7 +50,7 @@
 | 12 | MVP hardening & release v0.1.0 | MVP | ✅ | 2026-11-28 | 2026-11-29 | 0d249f4, tag v0.1.0 (release run 46251181812) |
 | 12b | UI redesign: Native look (ADR 032) | v1 | ✅ | 2026-11-29 | 2026-11-29 | 7026fb6 … eab8cf2, released in v0.2.0 (5cd5a79) |
 | 13 | Advanced search (regex, keys/values) | v1 | ✅ | 2026-11-29 | 2026-11-29 | d99e98c (13a), 13b (the commit after 4fbd8a0) |
-| 14 | JSONPath queries | v1 | 🟦 | 2026-11-29 | | |
+| 14 | JSONPath queries | v1 | ✅ | 2026-11-29 | 2026-11-29 | bdc4d30 (14a), 14b = the commit after it |
 | 15 | Bookmarks | v1 | ⬜ | | | |
 | 16 | NDJSON / JSON Lines | v1 | ⬜ | | | |
 | 16b | Table / grid view (added 2026-11-29, ADR 037) | v1 | ⬜ | | | |
@@ -60,7 +60,7 @@
 | 20 | JSON Schema validation (added 2026-11-29, ADR 039) | v2.1 | ⬜ | | | |
 | 21 | Type generation · release v2.1.0 (added 2026-11-29, ADR 039) | v2.1 | ⬜ | | | |
 
-**MVP:** 12 / 12 · **v1:** 2 / 7 · **v2:** 0 / 1 · **v2.1:** 0 / 3
+**MVP:** 12 / 12 · **v1:** 3 / 7 · **v2:** 0 / 1 · **v2.1:** 0 / 3
 
 ### MVP time estimate (made 2026-11-25, after step 01)
 About **15–20 working sessions** for steps 02–12, or **2–4 calendar weeks**. At 1–2 sessions a day it's about 2–3 weeks; at a few sessions a week, about 5–6. Step 01 took one session. Update this when real numbers differ.
@@ -747,7 +747,7 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 ---
 
 ### Step 14 — JSONPath queries
-**Status:** 🟦 In progress · **Started:** 2026-11-29 · **Finished:** —
+**Status:** ✅ Done · **Started:** 2026-11-29 · **Finished:** 2026-11-29
 
 **Plan**
 - 14a core (`braceray-core::jsonpath`)
@@ -757,22 +757,29 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
   - [x] Tests: parser units (messages + caret positions, nesting, garbage); CTS 715 / 715 (`tests/jsonpath_cts.rs`); oracle proptest vs `serde_json_path` (1024 cases, a 30 k run clean; its negative-index-in-filter bug noted, tested directly); `tests/jsonpath_job.rs` (parallel = sequential at units 1 B … 8 MiB incl. adaptive, navigation, cap, cancel, empty / scalar docs)
   - [x] Fuzz `jsonpath_parse` (285 k runs clean, CTS-seeded); benches `jsonpath_descendant_100m`, `jsonpath_filter_100m`; 2 GB timings in PERF.md; ADR 040
 - 14b app
-  - [ ] Search bar mode `Text | JSONPath` (auto-switch when the input starts with `$`), syntax hint popover with examples, inline parse error with a caret, query history
-  - [ ] kittests + egui-mcp check; ADR, CHANGELOG, README
+  - [x] `$` toggle in the field (= the `Text | JSONPath` switch): on by itself when the text starts with `$`, off again when it doesn't; clicked off it sticks while the text extends it (`$100` as text). Text toggles disabled in JSONPath mode (hidden in narrow fields). Queries need the full index ("JSONPath runs when indexing is done…"), share the search history; a lone `$` opens an examples popup; errors show the query with `^` under the problem. Container results highlight only their bracket; previews cap the match at 160 bytes (a `$` result would have decoded the whole file)
+  - [x] kittests `tests/jsonpath.rs` (7: auto mode + results + disabled toggles + bracket highlight, turning `$` off, error + caret, examples, waiting for the index, history, progress of a slow filter + replacing it); unit tests for the caret window and preview cap; egui-mcp check in the debug app on `orders_10m.json` (isolated `HOME`): `$` → examples; `$[*].customer.email` 12,010; a filter 2,392; `$..price` 30,043, Enter → "match 1 of 30,043"; `$.orders[1` and `$[?@.items[*].price > 10]` → message + caret (screenshot checked)
+  - [x] Docs: ADR 040 (app part), CHANGELOG, README (feature line, "Planned", comparison row; marked "next release"); `search_view/counts.rs` split off (file size)
 
 **Acceptance criteria** (copied from the step file)
 - [x] Every example in the table works and matches a reference evaluation over `serde_json::Value` (use the RFC 9535 compliance test suite cases where possible: vendor the JSON cases into `tests/fixtures/jsonpath-cts/` with their license noted; it's MIT-compatible, verify). (all table examples parse (`examples_from_the_step_table_parse`); CTS 715 / 715 as sets of normalized paths + values; oracle vs `serde_json_path`; CTS is BSD-2-Clause)
 - [x] `$..price` on the 2 GB fixture, warm: **< 5 s**. (0.82 s pretty / 1.12 s minified, on 6 of 12 cores; `jsonpath_big`)
 - [x] `$.orders[*].customer.email` streams its first results in < 300 ms. (`$[*].customer.email` on the top-level-array fixture: first result after 1.8 / 2.9 ms, all 2.45 M / 3.7 M in 0.30 / 0.51 s)
-- [x] Filter queries on 2 GB complete with progress and are cancellable. (core: three filters complete in 0.24–1.54 s; a heavy filter's progress rises and cancel stops all tasks in 2.3 / 4.0 ms. The app's progress bar is checked in 14b)
-- [ ] Invalid queries show a helpful message with the position. (core done: 28 messages with positions tested; the caret under the field comes in 14b)
+- [x] Filter queries on 2 GB complete with progress and are cancellable. (core: three filters complete in 0.24–1.54 s; a heavy filter's progress rises and cancel stops all tasks in 2.3 / 4.0 ms; app: "Searching… (x %)" for a slow filter and a new query replaces it, kittest `a_slow_filter_shows_progress_and_a_new_query_replaces_it`)
+- [x] Invalid queries show a helpful message with the position. (28 parser messages with positions; under the field: the query, `^` under the problem, the message; kittest `an_invalid_query_shows_the_message_and_a_caret`, seen in the app)
 
 **Notes**
 - CTS license checked 2026-11-29: BSD-2-Clause (VMware NOTICE), on the allow-list; test data only, not shipped.
 - The 2 GB fixture is a top-level array, so the "orders" query there is `$[*].customer.email`.
 
 **Quality gates (last run)**
-- [x] fmt · [x] clippy · [x] tests (386 passed, 0 failed, 13 ignored) · [x] cargo deny · [x] benches (`search` within 10 % of step 13; `jsonpath` first numbers) — 2026-11-29 (14a), M3 Pro
+- [x] fmt · [x] clippy · [x] tests (395 passed, 0 failed, 13 ignored) · [x] cargo deny · [x] benches (`search` within 10 % of step 13; `jsonpath` first numbers) — 2026-11-29 (14b), M3 Pro
+
+**Known limitations**
+- Results are distinct values in document order (not the RFC nodelist order with repeats); numbers compare as `f64` (ADR 040).
+- Beyond the stored cap (5 M) a query's next / previous stop at the last stored result (text search rescans; queries don't).
+- JSONPath waits for the full index (no queries over the preview).
+- Absolute sub-queries in filters (`$…` inside `[?…]`) run once per 2 MiB unit: `count($..*)` on a big file is slow (cancellable).
 
 ---
 
@@ -786,6 +793,13 @@ Newest first. One entry per Claude Code session (keep each entry 3–6 lines).
 - Commits: abc1234, def5678
 - Next: …
 -->
+
+### 2026-11-29 (15) · Step 14 JSONPath queries
+- Did: 14a core (RFC 9535 parser with positions, DOM-free document-order walk with state bit sets, direct singular lookups in filters, parallel streamed units with seeks, `SearchHandle` behind a `Results` trait; CTS 715/715 vendored, oracle vs `serde_json_path`, fuzz 285 k runs, benches, 2 GB timings); 14b app (`$` toggle with auto mode, examples popup, caret errors, wait for the index, bracket-only highlight, preview cap), ADR 040
+- Tests: 395 passed, 0 failed, 13 ignored; clippy, fmt, deny clean; 2 GB `$..price` 0.82 / 1.12 s, first result 1.8–2.9 ms (6 of 12 cores, `nice`)
+- Commits: bdc4d30 (14a), 14b after it. Not pushed
+- Found on the way: `serde_json_path` 0.7.2 ignores negative indices in filter queries (oracle avoids them; tested directly)
+- Next: step 15 when Martin says so
 
 ### 2026-11-29 (14) · Step 13 advanced search
 - Did: 13a core (regex engine with match rules + readable errors, keys / values scope via string-state checkpoints and a SIMD cursor, oracle / cancel / fuzz tests, benches, 2 GB timings); 13b app (`.*`, `All ▾` chip, inline error, remembered options, narrow-field layout, kittests, egui-mcp check), ADR 038

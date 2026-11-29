@@ -5,13 +5,13 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use braceray_core::Document;
 use braceray_core::job::{JobEvent, JobHandle, Repaint};
+use braceray_core::jsonpath::JsonPath;
 use braceray_core::search::{Match, SearchHandle, SearchNav, SearchOptions, SearchQuery};
-
-use crate::format;
+use braceray_core::{Document, Error, Index};
 
 mod copy;
+mod counts;
 mod info;
 mod markers;
 
@@ -26,6 +26,8 @@ pub const TOAST: Duration = Duration::from_millis(1800);
 pub const WRAPPED_TOP: &str = "Wrapped to top";
 /// See [`WRAPPED_TOP`].
 pub const WRAPPED_BOTTOM: &str = "Wrapped to bottom";
+/// Count text while a JSONPath query waits for the full index.
+pub const WAITING_INDEX: &str = "JSONPath runs when indexing is done…";
 
 /// The selected match.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -93,8 +95,14 @@ pub fn step(nav: &SearchNav, cursor: Cursor, forward: bool, done: bool) -> Step 
 pub struct TabSearch {
     handle: Option<SearchHandle>,
     query: SearchQuery,
+    /// The query text is a JSONPath query (`query`'s toggles don't apply).
+    jsonpath: bool,
+    /// A JSONPath query waits for the full index.
+    waiting_index: bool,
     /// Why the query can't run (shown instead of the count).
     pub error: Option<String>,
+    /// Character position of the problem in the query text (JSONPath errors).
+    pub error_pos: Option<usize>,
     started: Option<Instant>,
     /// Time from starting the search to the first frame with a stored result.
     pub first_result: Option<Duration>,
@@ -130,7 +138,10 @@ impl Default for TabSearch {
         TabSearch {
             handle: None,
             query: SearchQuery::default(),
+            jsonpath: false,
+            waiting_index: false,
             error: None,
+            error_pos: None,
             started: None,
             first_result: None,
             first_result_typed: None,
@@ -162,45 +173,82 @@ impl std::fmt::Debug for TabSearch {
 }
 
 impl TabSearch {
-    /// Runs `query` over `doc` unless it already does. Starting a search cancels the
-    /// previous one (its handle is dropped). `typed_at` is the keystroke that led to it
-    /// (for the debug overlay). Returns `true` if a new search started.
+    /// Runs `query` over `doc` unless it already does: a text search, or with `jsonpath`
+    /// the query text as JSONPath (trimmed; it needs the full `index` and starts once
+    /// that is there). Starting a search cancels the previous one (its handle is dropped).
+    /// `typed_at` is the keystroke that led to it (for the debug overlay). Returns `true`
+    /// if a new search started.
+    #[allow(clippy::too_many_arguments)]
     pub fn ensure(
         &mut self,
         doc: &Arc<Document>,
+        index: Option<&Arc<Index>>,
         query: &SearchQuery,
+        jsonpath: bool,
         max_stored: usize,
         typed_at: Option<Instant>,
         repaint: &Repaint,
     ) -> bool {
-        if *query == self.query {
+        let same = *query == self.query && jsonpath == self.jsonpath;
+        if same && !(self.waiting_index && index.is_some()) {
             return false;
         }
-        self.typed_at = typed_at;
-        self.first_result_typed = None;
-        self.query = query.clone();
-        self.handle = None;
-        self.error = None;
-        self.current = None;
-        self.nav_job = None;
-        self.pending_jump = None;
-        self.info.clear();
-        self.markers = MarkerCache::default();
-        self.copy = CopyPaths::default();
-        self.retry_step = None;
-        self.scroll = 0.0;
-        self.scroll_to = None;
-        self.list_selected = None;
-        self.first_result = None;
-        self.started = None;
-        self.generation += 1;
-        if query.text.is_empty() {
+        if !same {
+            self.typed_at = typed_at;
+            self.first_result_typed = None;
+            self.query = query.clone();
+            self.jsonpath = jsonpath;
+            self.handle = None;
+            self.error = None;
+            self.error_pos = None;
+            self.current = None;
+            self.nav_job = None;
+            self.pending_jump = None;
+            self.info.clear();
+            self.markers = MarkerCache::default();
+            self.copy = CopyPaths::default();
+            self.retry_step = None;
+            self.scroll = 0.0;
+            self.scroll_to = None;
+            self.list_selected = None;
+            self.first_result = None;
+            self.started = None;
+            self.generation += 1;
+        }
+        self.waiting_index = false;
+        if query.text.trim().is_empty() || !jsonpath && query.text.is_empty() {
             return true;
         }
         let options = SearchOptions {
             max_stored_results: max_stored,
             ..SearchOptions::default()
         };
+        if jsonpath {
+            let text = query.text.trim();
+            let lead = query.text.len() - query.text.trim_start().len();
+            match JsonPath::parse(text) {
+                Err(Error::JsonPath { message, position }) => {
+                    self.error = Some(message);
+                    // `lead` bytes of ASCII whitespace = `lead` characters.
+                    self.error_pos = Some(position + lead);
+                }
+                Err(e) => self.error = Some(e.to_string()),
+                Ok(q) => match index {
+                    Some(index) => {
+                        self.handle = Some(braceray_core::jsonpath::start_query(
+                            Arc::clone(doc),
+                            Arc::clone(index),
+                            &q,
+                            options,
+                            repaint.clone(),
+                        ));
+                        self.started = Some(Instant::now());
+                    }
+                    None => self.waiting_index = true,
+                },
+            }
+            return true;
+        }
         match braceray_core::search::start_search(Arc::clone(doc), query, options, repaint.clone())
         {
             Ok(h) => {
@@ -210,6 +258,26 @@ impl TabSearch {
             Err(e) => self.error = Some(e.to_string()),
         }
         true
+    }
+
+    /// `true` for a JSONPath query.
+    pub fn is_jsonpath(&self) -> bool {
+        self.jsonpath
+    }
+
+    /// `true` while a JSONPath query waits for the full index.
+    pub fn is_waiting_for_index(&self) -> bool {
+        self.waiting_index
+    }
+
+    /// The part of match `m` to highlight: a JSONPath result that is an object or array
+    /// shows only its opening bracket (the whole value would fill many rows).
+    pub fn highlight(&self, m: Match, bytes: &[u8]) -> Match {
+        if self.jsonpath && matches!(bytes.get(m.offset as usize), Some(b'{' | b'[')) {
+            Match { len: 1, ..m }
+        } else {
+            m
+        }
     }
 
     /// Forgets the search (the tab's document was reloaded).
@@ -252,7 +320,9 @@ impl TabSearch {
 
     /// `true` while the search or a next / previous job runs.
     pub fn is_busy(&self) -> bool {
-        self.handle.as_ref().is_some_and(|h| !h.is_done()) || self.nav_job.is_some()
+        self.handle.as_ref().is_some_and(|h| !h.is_done())
+            || self.nav_job.is_some()
+            || self.waiting_index
     }
 
     /// Stored match `i`.
@@ -300,60 +370,6 @@ impl TabSearch {
         self.handle
             .as_ref()
             .map_or_else(Vec::new, |h| h.matches_in(start, end, limit))
-    }
-
-    /// "Searching… 1,204 matches (37 %)", "18,442 matches", "match 312 of 18,442",
-    /// "No matches", or the query error; empty without a query.
-    pub fn count_text(&self) -> String {
-        if let Some(e) = &self.error {
-            return e.clone();
-        }
-        let Some(h) = &self.handle else {
-            return String::new();
-        };
-        let n = h.count();
-        if !h.is_done() {
-            return format!("Searching… {} ({:.0} %)", matches(n), h.progress() * 100.0);
-        }
-        match (n, self.current) {
-            (0, _) => "No matches".to_owned(),
-            (_, Some(Current { index: Some(i), .. })) => format!(
-                "match {} of {}",
-                format::group_digits(i as u64 + 1),
-                format::group_digits(n)
-            ),
-            (_, Some(Current { index: None, .. })) => format!(
-                "match > {} of {}",
-                format::group_digits(h.stored() as u64),
-                format::group_digits(n)
-            ),
-            _ => matches(n),
-        }
-    }
-
-    /// The count for the search field: "33 / 18,442", "18,442", "1,204…", "No matches",
-    /// "Error" (the full text is [`count_text`](Self::count_text)); empty without a query.
-    pub fn short_count_text(&self) -> String {
-        if self.error.is_some() {
-            return "Error".to_owned();
-        }
-        let Some(h) = &self.handle else {
-            return String::new();
-        };
-        let n = format::group_digits(h.count());
-        if !h.is_done() {
-            return format!("{n}…");
-        }
-        match (h.count(), self.current) {
-            (0, _) => "No matches".to_owned(),
-            (_, Some(Current { index: Some(i), .. })) => {
-                format!("{} / {n}", format::group_digits(i as u64 + 1))
-            }
-            (_, Some(Current { index: None, .. })) => {
-                format!("> {} / {n}", format::group_digits(h.stored() as u64))
-            }
-            _ => n,
-        }
     }
 
     /// Shows `text` for [`TOAST`].
@@ -433,13 +449,5 @@ impl TabSearch {
     /// A navigation handle for workers.
     pub fn nav(&self) -> Option<SearchNav> {
         self.handle.as_ref().map(SearchHandle::nav)
-    }
-}
-
-fn matches(n: u64) -> String {
-    if n == 1 {
-        "1 match".to_owned()
-    } else {
-        format!("{} matches", format::group_digits(n))
     }
 }

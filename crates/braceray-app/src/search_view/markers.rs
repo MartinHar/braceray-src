@@ -186,7 +186,15 @@ mod tests {
         let doc = braceray_core::Document::open(&path).unwrap();
         let repaint = no_repaint();
         let mut search = TabSearch::default();
-        search.ensure(&doc, &SearchQuery::new("hit"), 10, None, &repaint);
+        search.ensure(
+            &doc,
+            None,
+            &SearchQuery::new("hit"),
+            false,
+            10,
+            None,
+            &repaint,
+        );
         search.handle().unwrap().wait();
         assert_eq!((search.count(), search.stored()), (51, 10));
 

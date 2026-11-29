@@ -1,6 +1,7 @@
 //! The search field in the toolbar:
-//! `[🔍 search text…  All ▾  Aa ab .*  33 / 490,665  ↑ ↓ ×]`, with an invalid regex's
-//! message right under it.
+//! `[🔍 search text…  All ▾  Aa ab .* $  33 / 490,665  ↑ ↓ ×]`, with an invalid query's
+//! message right under it. `$` switches to JSONPath queries (on by itself when the text
+//! starts with `$`).
 //! The text and toggles belong to the app (one bar for every tab); each tab runs the
 //! settled query on its own file.
 
@@ -11,6 +12,8 @@ use eframe::egui::{self, Key, RichText, Role};
 
 use super::Action;
 use super::icons::{self, Icon};
+pub use super::search_widgets::{EXAMPLES, EXAMPLES_NAME, caret_lines};
+use super::search_widgets::{scope_chip, show_error, show_examples, tiny_toggle};
 use crate::search_view::TabSearch;
 use crate::settings::{ScopeChoice, SearchToggles};
 use crate::theme;
@@ -28,6 +31,8 @@ pub const WORD: &str = "Whole word";
 /// See [`CASE`].
 pub const REGEX: &str = "Regular expression";
 /// See [`CASE`].
+pub const JSONPATH: &str = "JSONPath query";
+/// See [`CASE`].
 pub const NEXT: &str = "Next match";
 /// See [`CASE`].
 pub const PREV: &str = "Previous match";
@@ -43,6 +48,12 @@ pub const SCOPE: &str = "Search in";
 pub const REGEX_TIP: &str = "Regular expression (Rust regex syntax). ^ and $ match at line \
                              starts and ends; a match stops at a line break and at 64 KiB; \
                              patterns that can match empty text aren't allowed.";
+/// Hint text of the field in JSONPath mode.
+pub const HINT_JSONPATH: &str = "JSONPath, like $..price";
+/// Tooltip of `$`.
+pub const JSONPATH_TIP: &str = "JSONPath query (RFC 9535), like $.items[*].email, $..price or \
+                                $.items[?@.price > 10]. Turns on by itself when the text \
+                                starts with $; click to search for the text instead.";
 /// Tooltip of the scope chip.
 pub const SCOPE_TIP: &str = "Search in keys, values or everywhere. A match must lie inside \
                              one key or one value (a string with its quotes, a number, true, \
@@ -61,8 +72,17 @@ pub struct SearchBar {
     pub regex: bool,
     /// `All ▾`.
     pub scope: ScopeChoice,
+    /// `$`: the text is a JSONPath query.
+    pub jsonpath: bool,
+    /// `$` was turned on because the text starts with `$` (it turns off with it).
+    jsonpath_auto: bool,
+    /// `$` was turned off by hand for this text (starting with `$`); it stays off while
+    /// the text extends it (typing on), and auto-switching resumes for any other text.
+    jsonpath_off: Option<String>,
     /// The query tabs run (the text lags behind typing by [`DEBOUNCE`]).
     pub settled: SearchQuery,
+    /// The settled text is a JSONPath query.
+    pub settled_jsonpath: bool,
     edited_at: Option<Instant>,
     /// The last edit of the text (kept after it settles; for timings).
     pub last_edit: Option<Instant>,
@@ -82,7 +102,11 @@ impl Default for SearchBar {
             whole_word: false,
             regex: false,
             scope: ScopeChoice::All,
+            jsonpath: false,
+            jsonpath_auto: false,
+            jsonpath_off: None,
             settled: SearchQuery::default(),
+            settled_jsonpath: false,
             edited_at: None,
             last_edit: None,
             focus: false,
@@ -129,6 +153,39 @@ impl SearchBar {
     pub fn settle(&mut self) {
         self.edited_at = None;
         self.settled = self.query();
+        self.settled_jsonpath = self.jsonpath;
+    }
+
+    /// `true` if the text or a toggle differs from the settled query.
+    pub fn is_unsettled(&self) -> bool {
+        self.settled != self.query() || self.settled_jsonpath != self.jsonpath
+    }
+
+    /// After a text change: `$` follows a leading `$` unless it was turned off by hand.
+    pub fn auto_mode(&mut self) {
+        let dollar = self.text.trim_start().starts_with('$');
+        if self
+            .jsonpath_off
+            .as_ref()
+            .is_some_and(|t| !self.text.starts_with(t.as_str()))
+        {
+            self.jsonpath_off = None;
+        }
+        if dollar && !self.jsonpath && self.jsonpath_off.is_none() {
+            self.jsonpath = true;
+            self.jsonpath_auto = true;
+        } else if !dollar && self.jsonpath && self.jsonpath_auto {
+            self.jsonpath = false;
+            self.jsonpath_auto = false;
+        }
+    }
+
+    /// The `$` toggle was clicked (its new value is in `jsonpath`).
+    fn mode_clicked(&mut self) {
+        self.jsonpath_auto = false;
+        self.jsonpath_off =
+            (!self.jsonpath && self.text.trim_start().starts_with('$')).then(|| self.text.clone());
+        self.settle();
     }
 
     /// Settles the text once typing paused for [`DEBOUNCE`]; returns how long to wait
@@ -147,6 +204,8 @@ impl SearchBar {
     /// Replaces the text (history pick) and searches right away.
     pub fn set_text(&mut self, text: String) {
         self.text = text;
+        self.jsonpath_off = None;
+        self.auto_mode();
         self.settle();
     }
 }
@@ -171,10 +230,12 @@ pub fn show(
     let t = theme::tokens(ui);
     let (rect, _) = ui.allocate_exact_size(egui::vec2(width, HEIGHT), egui::Sense::hover());
     let error = search.is_some_and(|s| s.error.is_some());
-    if let Some(message) = search.and_then(|s| s.error.as_deref())
+    if let Some(s) = search
+        && let Some(message) = s.error.as_deref()
         && !bar.text.is_empty()
     {
-        show_error(ui.ctx(), rect, message);
+        let caret = s.error_pos.map(|p| (bar.text.as_str(), p));
+        show_error(ui.ctx(), rect, message, caret);
     }
     if bar.has_focus {
         ui.painter()
@@ -253,7 +314,8 @@ pub fn show(
     // The text keeps at least 64 pt: past that, the count drops its "/ total" (the
     // tooltip and the results header still have it).
     let chip = if narrow { 24.0 } else { 44.0 };
-    let fixed = 3.0 * 26.0 + chip + 26.0 + 16.0; // toggles, scope chip, magnifier, gaps
+    let toggles = if narrow { 3.0 } else { 4.0 };
+    let fixed = toggles * 26.0 + chip + 26.0 + 16.0; // toggles, scope chip, magnifier, gaps
     let count_w = ui
         .painter()
         .layout_no_wrap(short.clone(), egui::FontId::proportional(12.0), t.muted)
@@ -277,11 +339,23 @@ pub fn show(
         r.widget_info(|| egui::WidgetInfo::labeled(Role::Label, true, &full));
         ui.add_space(4.0);
     }
+    // A narrow field keeps the old four controls: `$` shows only in JSONPath mode (to turn
+    // it off; it turns on by itself), and there the text toggles, which don't apply, hide.
+    if (!narrow || bar.jsonpath)
+        && tiny_toggle(ui, &mut bar.jsonpath, "$", JSONPATH, JSONPATH_TIP).clicked()
+    {
+        bar.mode_clicked();
+    }
     let before = bar.toggles();
-    tiny_toggle(ui, &mut bar.regex, ".*", REGEX, REGEX_TIP);
-    tiny_toggle(ui, &mut bar.whole_word, "ab", WORD, WORD);
-    tiny_toggle(ui, &mut bar.case_sensitive, "Aa", CASE, CASE);
-    scope_chip(ui, &mut bar.scope, narrow);
+    if !(narrow && bar.jsonpath) {
+        // The text toggles don't apply to JSONPath.
+        ui.add_enabled_ui(!bar.jsonpath, |ui| {
+            tiny_toggle(ui, &mut bar.regex, ".*", REGEX, REGEX_TIP);
+            tiny_toggle(ui, &mut bar.whole_word, "ab", WORD, WORD);
+            tiny_toggle(ui, &mut bar.case_sensitive, "Aa", CASE, CASE);
+            scope_chip(ui, &mut bar.scope, narrow);
+        });
+    }
     if before != bar.toggles() {
         bar.settle();
     }
@@ -307,9 +381,10 @@ pub fn show(
         }
 
         let id = egui::Id::unique("search_field");
+        let hint = if bar.jsonpath { HINT_JSONPATH } else { HINT };
         let field = egui::TextEdit::singleline(&mut bar.text)
             .id(id)
-            .hint_text(RichText::new(HINT).color(t.faint))
+            .hint_text(RichText::new(hint).color(t.faint))
             .frame(egui::Frame::NONE)
             .desired_width(ui.available_width())
             .min_size(egui::vec2(0.0, 20.0))
@@ -323,6 +398,14 @@ pub fn show(
             info
         });
         field_keys(ui, bar, &response, history, popup_id, actions);
+        let allowed = bar.jsonpath && bar.text.trim() == "$";
+        show_examples(
+            ui,
+            &response,
+            rect,
+            (allowed && bar.has_focus, allowed),
+            actions,
+        );
 
         egui::Popup::new(popup_id, ui.ctx().clone(), hist.rect, ui.layer_id())
             .kind(egui::PopupKind::Menu)
@@ -362,6 +445,7 @@ fn field_keys(
         }
     }
     if response.changed() {
+        bar.auto_mode();
         bar.last_edit = Some(Instant::now());
         if bar.text.is_empty() {
             bar.settle();
@@ -383,7 +467,7 @@ fn field_keys(
             egui::Popup::open_id(ui.ctx(), popup_id);
         }
         if enter {
-            if bar.settled != bar.query() {
+            if bar.is_unsettled() {
                 bar.settle();
             }
             actions.push(if shift {
@@ -402,138 +486,4 @@ fn field_keys(
             response.request_focus();
         }
     }
-}
-
-/// A small text toggle inside the field (`Aa`, `ab`, `.*`): faint, accent when on.
-fn tiny_toggle(
-    ui: &mut egui::Ui,
-    value: &mut bool,
-    text: &str,
-    name: &str,
-    tip: &str,
-) -> egui::Response {
-    let t = theme::tokens(ui);
-    let font = egui::FontId::new(11.0, egui::FontFamily::Monospace);
-    let galley = ui.painter().layout_no_wrap(text.to_owned(), font, t.faint);
-    let size = egui::vec2(galley.size().x + 10.0, 20.0);
-    let (rect, r) = ui.allocate_exact_size(size, egui::Sense::click());
-    let r = r.on_hover_text(tip);
-    r.widget_info(|| egui::WidgetInfo::selected(Role::CheckBox, ui.is_enabled(), *value, name));
-    if r.clicked() {
-        *value = !*value;
-    }
-    if ui.is_rect_visible(rect) {
-        let (fill, color) = if *value {
-            (t.accent_soft, t.accent_text)
-        } else if r.hovered() && ui.is_enabled() {
-            (t.hover, t.text)
-        } else if ui.is_enabled() {
-            (egui::Color32::TRANSPARENT, t.muted)
-        } else {
-            (egui::Color32::TRANSPARENT, t.faint.gamma_multiply(0.55))
-        };
-        ui.painter().rect_filled(rect, 5.0, fill);
-        let pos = rect.center() - galley.size() / 2.0;
-        ui.painter().galley(pos, galley, color);
-    }
-    r
-}
-
-/// Menu labels of the scope choices.
-fn scope_menu_label(s: ScopeChoice) -> &'static str {
-    match s {
-        ScopeChoice::All => "Keys and values",
-        ScopeChoice::Keys => "Keys only",
-        ScopeChoice::Values => "Values only",
-    }
-}
-
-/// The scope chip (`All ▾`, accent when not All) and its menu. `compact`: only the
-/// chevron (`K ▾` / `V ▾` when a scope is chosen).
-fn scope_chip(ui: &mut egui::Ui, scope: &mut ScopeChoice, compact: bool) {
-    let t = theme::tokens(ui);
-    let font = egui::FontId::proportional(11.5);
-    let text = match (compact, *scope) {
-        (false, s) => s.label(),
-        (true, ScopeChoice::All) => "",
-        (true, ScopeChoice::Keys) => "K",
-        (true, ScopeChoice::Values) => "V",
-    };
-    let galley = ui.painter().layout_no_wrap(text.to_owned(), font, t.muted);
-    let pad = if text.is_empty() { 16.0 } else { 22.0 };
-    let size = egui::vec2(galley.size().x + pad, 20.0);
-    let (rect, r) = ui.allocate_exact_size(size, egui::Sense::click());
-    let r = if compact {
-        r.on_hover_text(format!(
-            "{SCOPE}: {}. {SCOPE_TIP}",
-            scope_menu_label(*scope)
-        ))
-    } else {
-        r.on_hover_text(SCOPE_TIP)
-    };
-    let value = scope.label();
-    r.widget_info(|| {
-        let mut info = egui::WidgetInfo::labeled(Role::ComboBox, true, SCOPE);
-        info.current_text_value = Some(value.to_owned());
-        info
-    });
-    let popup_id = egui::Popup::default_response_id(&r);
-    if r.clicked() {
-        egui::Popup::toggle_id(ui.ctx(), popup_id);
-    }
-    if ui.is_rect_visible(rect) {
-        let on = *scope != ScopeChoice::All;
-        let (fill, color) = if on {
-            (t.accent_soft, t.accent_text)
-        } else if r.hovered() {
-            (t.hover, t.text)
-        } else {
-            (egui::Color32::TRANSPARENT, t.muted)
-        };
-        ui.painter().rect_filled(rect, 5.0, fill);
-        let pos = egui::pos2(rect.left() + 6.0, rect.center().y - galley.size().y / 2.0);
-        ui.painter().galley(pos, galley, color);
-        let chevron = egui::Rect::from_center_size(
-            egui::pos2(rect.right() - 8.0, rect.center().y),
-            egui::vec2(10.0, 10.0),
-        );
-        icons::paint(ui.painter(), chevron, Icon::ChevronDown, color);
-    }
-    egui::Popup::new(popup_id, ui.ctx().clone(), rect, ui.layer_id())
-        .kind(egui::PopupKind::Menu)
-        .open_memory(None)
-        .show(|ui| {
-            ui.set_min_width(150.0);
-            for choice in ScopeChoice::ALL {
-                if ui
-                    .selectable_label(*scope == choice, scope_menu_label(choice))
-                    .clicked()
-                {
-                    *scope = choice;
-                    ui.close();
-                }
-            }
-        });
-}
-
-/// The message of an invalid query right under the search field at `field`.
-pub fn show_error(ctx: &egui::Context, field: egui::Rect, message: &str) {
-    egui::Area::new(egui::Id::unique("search_error"))
-        .order(egui::Order::Foreground)
-        .fixed_pos(field.left_bottom() + egui::vec2(0.0, 4.0))
-        .interactable(false)
-        .show(ctx, |ui| {
-            let t = theme::tokens(ui);
-            egui::Frame::new()
-                .fill(t.bg)
-                .stroke(egui::Stroke::new(1.0, t.error))
-                .corner_radius(6.0)
-                .inner_margin(egui::Margin::symmetric(8, 4))
-                .show(ui, |ui| {
-                    ui.set_max_width(field.width());
-                    ui.add(egui::Label::new(
-                        RichText::new(message).size(12.0).color(t.error),
-                    ));
-                });
-        });
 }

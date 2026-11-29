@@ -438,8 +438,16 @@ impl BracerayApp {
             && let Some(doc) = tab.document().cloned()
         {
             let typed = self.search.last_edit;
-            tab.search
-                .ensure(&doc, &self.search.settled, max, typed, repaint);
+            let index = tab.full_index().cloned();
+            tab.search.ensure(
+                &doc,
+                index.as_ref(),
+                &self.search.settled,
+                self.search.settled_jsonpath,
+                max,
+                typed,
+                repaint,
+            );
         }
     }
 }

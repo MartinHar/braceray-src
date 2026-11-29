@@ -383,6 +383,11 @@ impl OpenDocument {
         }
     }
 
+    /// The full index, once built (JSONPath queries need it).
+    pub fn full_index(&self) -> Option<&Arc<braceray_core::Index>> {
+        self.tree.as_ref().and_then(|t| t.full_index())
+    }
+
     /// Speed and ETA while indexing.
     pub fn index_progress(&self) -> Option<IndexProgress> {
         let (TabState::Indexing { doc, since }, Some(job)) = (&self.state, &self.job) else {
