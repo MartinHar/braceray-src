@@ -112,6 +112,43 @@ pub fn select(
     Ok(out)
 }
 
+/// Resolves many queries against one document: for each, the first value it selects (in
+/// document order), or `None`. Singular queries (`$.a[3]['b c']`, what bookmarks store)
+/// are followed directly, reading only the children up to each step's target, so this is
+/// fast even on huge files; other queries walk the document.
+///
+/// # Errors
+/// [`Error::Cancelled`] when `cancel` fires.
+///
+/// # Example
+/// ```
+/// use braceray_core::index::{build_bytes, IndexOptions};
+/// use braceray_core::jsonpath::{resolve_paths, JsonPath};
+/// use braceray_core::{CancelToken, Progress};
+///
+/// let bytes = br#"{"a": [10, {"b c": true}], "d": null}"#;
+/// let index = build_bytes(bytes, &IndexOptions::default(), &CancelToken::new(), &Progress::default())?;
+/// let queries = ["$.a[1]['b c']", "$.d", "$.nope", "$..b"].map(|q| JsonPath::parse(q).unwrap());
+/// let found = resolve_paths(bytes, &index, &queries, &CancelToken::new())?;
+/// let texts: Vec<Option<&[u8]>> = found.iter().map(|c| c.map(|c| c.value.slice(bytes))).collect();
+/// assert_eq!(texts, [Some(&b"true"[..]), Some(b"null"), None, None]);
+/// # Ok::<(), braceray_core::Error>(())
+/// ```
+pub fn resolve_paths(
+    bytes: &[u8],
+    index: &Index,
+    queries: &[JsonPath],
+    cancel: &CancelToken,
+) -> Result<Vec<Option<Child>>, Error> {
+    let ctx = eval::Ctx::new(Navigator::new(bytes, index), cancel);
+    let mut out = Vec::with_capacity(queries.len());
+    for q in queries {
+        cancel.check()?;
+        out.push(ctx.first(&q.query)?);
+    }
+    Ok(out)
+}
+
 /// The RFC 9535 normalized path of `path`: `$`, then `['name']` or `[index]` per step.
 ///
 /// # Example

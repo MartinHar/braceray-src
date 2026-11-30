@@ -109,6 +109,22 @@ impl<'a> Ctx<'a> {
         Ok(())
     }
 
+    /// The first value `query` selects from the root, in document order. A singular query
+    /// (names and indices only) is followed directly; others walk the document.
+    pub fn first(&self, query: &Query) -> Result<Option<Child>, Error> {
+        let Some(root) = self.root else {
+            return Ok(None);
+        };
+        if query.is_singular() {
+            return self.singular_node(query, root);
+        }
+        let mut first = None;
+        self.walk(query, Unit::all(), &mut |c| {
+            first.get_or_insert(c);
+        })?;
+        Ok(first)
+    }
+
     /// Runs the main `query` over `unit`, calling `emit` for each result in document order.
     pub fn walk(
         &self,

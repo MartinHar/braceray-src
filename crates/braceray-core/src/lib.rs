@@ -2,6 +2,7 @@
 //!
 //! This crate has no UI dependencies and is fully unit-testable.
 
+pub mod bookmarks;
 pub mod cache;
 pub mod copy;
 pub mod document;

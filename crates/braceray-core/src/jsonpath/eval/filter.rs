@@ -69,7 +69,7 @@ impl Ctx<'_> {
     /// Follows a singular query (names and indices only) from `start` by reading only
     /// the children up to each step's target: no lists, no cache. The first member
     /// with a name wins.
-    fn singular_node(&self, q: &Query, start: Child) -> Result<Option<Child>, Error> {
+    pub(crate) fn singular_node(&self, q: &Query, start: Child) -> Result<Option<Child>, Error> {
         let mut node = start;
         for seg in &q.segments {
             let Some(c) = self.nav.container_of(&node) else {
