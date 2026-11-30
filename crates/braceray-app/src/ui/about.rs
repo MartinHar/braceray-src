@@ -11,8 +11,8 @@ use crate::theme;
 pub const TITLE: &str = "About Braceray";
 /// Tagline (README, overview.md).
 pub const TAGLINE: &str = "X-ray vision for giant JSON.";
-/// Public project page: downloads and issues (the code repo is private, ADR 042).
-pub const REPO_URL: &str = "https://github.com/MartinHar/braceray-releases";
+/// Public project page: downloads, README and issues (the code repo is private, ADR 042).
+pub const REPO_URL: &str = "https://github.com/MartinHar/braceray";
 /// Button that shows or hides the third-party licenses.
 pub const LICENSES: &str = "Third-party licenses";
 /// Label of the license list (scroll area).
@@ -89,7 +89,7 @@ impl About {
                     ui.label("A read-only viewer for huge JSON files.");
                     ui.add_space(8.0);
                     ui.label("Free to use · © 2026 Martin Harutyunyan");
-                    ui.hyperlink_to("github.com/MartinHar/braceray-releases", REPO_URL);
+                    ui.hyperlink_to("github.com/MartinHar/braceray", REPO_URL);
                     ui.add_space(4.0);
                     ui.label(
                         RichText::new("Braceray never sends your data anywhere.")

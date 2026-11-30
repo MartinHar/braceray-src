@@ -18,9 +18,9 @@ pub const CRASH_REPORT_FLAG: &str = "--crash-report";
 pub const CRASH_TEST_FLAG: &str = "--crash-test";
 /// Set to `1` to skip the dialog process (tests, scripted runs).
 pub const NO_DIALOG_ENV: &str = "BRACERAY_NO_CRASH_DIALOG";
-/// New-issue page of the project: on the public releases repo, because the code repo is
-/// private (ADR 042).
-pub const ISSUES_URL: &str = "https://github.com/MartinHar/braceray-releases/issues/new";
+/// New-issue page of the project, on the public download repo (the code repo is private,
+/// ADR 042).
+pub const ISSUES_URL: &str = "https://github.com/MartinHar/braceray/issues/new";
 /// Crash logs kept in the directory (older ones are deleted).
 const KEEP_LOGS: usize = 10;
 
@@ -312,7 +312,7 @@ mod tests {
     fn issue_url_is_prefilled_and_encoded() {
         let url = report().issue_url();
         assert!(url.starts_with(
-            "https://github.com/MartinHar/braceray-releases/issues/new?title=Crash%3A%20index"
+            "https://github.com/MartinHar/braceray/issues/new?title=Crash%3A%20index"
         ));
         assert!(url.contains("&body="));
         assert!(url.contains("crates%2Fx%2Fsrc%2Fa.rs%3A10%3A5"));

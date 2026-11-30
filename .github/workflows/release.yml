@@ -1,12 +1,9 @@
 name: Release
 
 # Push a tag `vX.Y.Z` (or a pre-release like `vX.Y.Z-rc.1`) to build Windows, macOS and Linux
-# downloads and publish them as a GitHub Release.
-#
-# The code repo is private; the release goes to the public releases-only repo (ADR 042):
-#   - repository variable RELEASES_REPO (default MartinHar/braceray-releases)
-#   - secret RELEASES_TOKEN: fine-grained token, only that repo, Contents: read and write
-# Without the secret, the release is created in this repo (as before).
+# downloads and publish them as a GitHub Release. No secrets besides GITHUB_TOKEN.
+# This repo is private: when the release is green, run `scripts/publish-release.sh vX.Y.Z`
+# to copy it to the public MartinHar/braceray (ADR 042).
 on:
   push:
     tags: ["v*"]
@@ -157,22 +154,11 @@ jobs:
           printf '%s\n' "$notes" > notes.md
       - name: Create the release
         env:
-          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
-          RELEASES_REPO: ${{ vars.RELEASES_REPO || 'MartinHar/braceray-releases' }}
-          OWN_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           flags=()
           case "$GITHUB_REF_NAME" in *-*) flags+=(--prerelease) ;; esac
-          if [ -n "$RELEASES_TOKEN" ]; then
-            # Public releases repo: the tag is created there on its default branch.
-            export GH_TOKEN="$RELEASES_TOKEN"
-            flags+=(--repo "$RELEASES_REPO")
-            echo "Publishing to $RELEASES_REPO"
-          else
-            export GH_TOKEN="$OWN_TOKEN"
-            echo "::warning::RELEASES_TOKEN not set; publishing to $GITHUB_REPOSITORY"
-          fi
           gh release create "$GITHUB_REF_NAME" dist/* \
             --title "Braceray ${{ needs.version.outputs.version }}" \
             --notes-file notes.md "${flags[@]}"

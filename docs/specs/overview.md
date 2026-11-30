@@ -10,8 +10,8 @@
 | Binary name | `braceray` (`Braceray.exe` on Windows, `Braceray.app` on macOS) |
 | License | Freeware, all rights reserved (`LICENSE`, ADR 043; MIT until v0.2.0) |
 | Copyright holder | Martin Harutyunyan |
-| GitHub repo | `https://github.com/MartinHar/braceray` (private code repo, ADR 042) |
-| Public releases repo | `https://github.com/MartinHar/braceray-releases` (downloads and issues) |
+| Code repo (private) | `https://github.com/MartinHar/braceray-src` (ADR 042) |
+| Public repo | `https://github.com/MartinHar/braceray` (downloads, README, issues; no code) |
 | macOS bundle id | `io.github.martinhar.braceray` |
 | Website (free) | `https://martinhar.github.io/braceray` (optional, GitHub Pages) |
 | Budget | **$0**. No Apple Developer account and no code-signing certificate |

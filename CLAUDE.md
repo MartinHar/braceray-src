@@ -12,7 +12,7 @@ Specs live in `docs/specs/`. Always read `docs/specs/overview.md` and `docs/spec
 - **Versions:** when adding a dependency, use `cargo add <crate>` so you get the latest stable version. Never copy version numbers from memory.
 
 ## License rules
-- Project license: **freeware, all rights reserved** (`LICENSE`: free to use, no modification, no resale; copyright holder in `overview.md` → Project constants; ADR 043, Martin's decision 2026-11-30). Code repo is private; downloads and issues are in the public `MartinHar/braceray-releases` (ADR 042). Never call Braceray "open source" or "MIT".
+- Project license: **freeware, all rights reserved** (`LICENSE`: free to use, no modification, no resale; copyright holder in `overview.md` → Project constants; ADR 043, Martin's decision 2026-11-30). Code is in the private `MartinHar/braceray-src`; the public `MartinHar/braceray` holds only downloads, the user README and issues (ADR 042): `scripts/publish-release.sh vX.Y.Z` copies a release there, `scripts/sync-public-repo.sh` updates its files from `packaging/public-repo/`. Never push code to the public repo. Never call Braceray "open source" or "MIT".
 - Our crates are `publish = false` with `license-file`. Every dependency must have a permissive license (allows closed-source distribution). `cargo deny check licenses` must pass in CI.
 - Allowed: MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, Zlib, Unlicense, BSL-1.0, Unicode-3.0, CC0-1.0, and the font licenses bundled by egui (OFL-1.1, UFL-1.0). **No GPL / LGPL / AGPL / SSPL.**
 - Keep `THIRD_PARTY_LICENSES.md` current (generate it with `cargo about` or `cargo deny list`).

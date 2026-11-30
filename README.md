@@ -42,7 +42,7 @@ validation and type generation (v2.1). Out of scope: editing, cloud features, ac
 ## Install
 
 Download the latest release from
-[GitHub Releases](https://github.com/MartinHar/braceray-releases/releases). Braceray is a free project,
+[GitHub Releases](https://github.com/MartinHar/braceray/releases). Braceray is a free project,
 so its builds are not code-signed; your system asks once before the first launch.
 
 ### Windows 10 / 11 (x64)
@@ -130,7 +130,7 @@ Other desktop viewers for large JSON files, as described on their own websites a
 | Network use | None | – | None | Anonymous usage stats (opt-out) | Daily update check |
 
 Product names are trademarks of their owners and are used only to identify them. Spotted
-something wrong or out of date? Please [open an issue](https://github.com/MartinHar/braceray-releases/issues)
+something wrong or out of date? Please [open an issue](https://github.com/MartinHar/braceray/issues)
 and we'll fix it.
 
 ## Privacy
