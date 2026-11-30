@@ -73,6 +73,7 @@ pub fn show(
                     rows_drawn,
                     keys: focus == Pane::Tree || !show_raw,
                     search: Some(&mut tab.search),
+                    marks: tab.bookmarks.marks(),
                 };
                 tree::show(ui, view, cx, actions);
             };
@@ -109,6 +110,7 @@ pub fn show(
                     repaint,
                     focused: focus == Pane::Raw || !show_tree,
                     search: Some(&tab.search),
+                    marks: tab.bookmarks.marks(),
                 };
                 let out = raw::show(ui, raw_view, view, cx);
                 rows_drawn += out.rows_drawn;

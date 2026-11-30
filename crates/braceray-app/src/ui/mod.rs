@@ -4,6 +4,7 @@
 pub mod about;
 pub mod banner;
 pub mod body;
+pub mod bookmarks;
 pub mod breadcrumb;
 pub mod copy_guard;
 pub mod debug_overlay;
@@ -12,6 +13,7 @@ pub mod goto;
 pub mod icons;
 pub mod pane;
 pub mod raw;
+mod raw_gutter;
 mod raw_input;
 pub mod results;
 mod results_header;
@@ -106,6 +108,8 @@ pub enum Action {
     CancelGuard,
     /// Stop a running copy or export.
     CancelCopy,
+    /// A bookmark command (step 15).
+    Bookmark(bookmarks::BookmarkAction),
 }
 
 pub use crate::settings::PaneMode;

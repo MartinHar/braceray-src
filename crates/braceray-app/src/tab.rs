@@ -11,6 +11,7 @@ use braceray_core::job::{JobEvent, JobHandle, Repaint};
 use braceray_core::tree::preview::{PREVIEW_BYTES, Preview};
 use braceray_core::{Document, Error, Validation};
 
+use crate::bookmarks::TabBookmarks;
 use crate::copy_job::CopyState;
 use crate::format;
 use crate::panes::Panes;
@@ -136,6 +137,8 @@ pub struct OpenDocument {
     pub copy: CopyState,
     /// The breadcrumb bar.
     pub crumbs: BreadcrumbState,
+    /// Bookmarks of this file.
+    pub bookmarks: TabBookmarks,
     /// When the file was opened (or reloaded).
     pub opened: Instant,
     /// Time from opening to the first frame with tree rows.
@@ -169,6 +172,7 @@ impl OpenDocument {
             search: TabSearch::default(),
             copy: CopyState::default(),
             crumbs: BreadcrumbState::default(),
+            bookmarks: TabBookmarks::default(),
             opened: Instant::now(),
             first_rows: None,
             group_size: env.group_size,
@@ -193,6 +197,7 @@ impl OpenDocument {
         self.search.reset();
         self.copy = CopyState::default();
         self.crumbs = BreadcrumbState::default();
+        self.bookmarks = TabBookmarks::default();
         self.opened = Instant::now();
         self.first_rows = None;
         self.preview_job = None;
@@ -243,6 +248,7 @@ impl OpenDocument {
             self.selection = tree.selected_spans().map(|(_, value)| value.start);
         }
         self.search_poll(repaint);
+        self.bookmarks.poll();
         if let Some(changed) = self.change_check.as_mut().and_then(|j| j.try_recv()) {
             self.change_check = None;
             if let JobEvent::Done(true) = changed {

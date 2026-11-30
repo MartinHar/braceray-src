@@ -7,6 +7,7 @@ use eframe::egui::{self, Key, KeyboardShortcut, Modifiers};
 use super::BracerayApp;
 use crate::theme;
 use crate::ui::Action;
+use crate::ui::bookmarks::BookmarkAction;
 
 impl BracerayApp {
     pub(super) fn keyboard(&mut self, ctx: &egui::Context, actions: &mut Vec<Action>) {
@@ -46,6 +47,18 @@ impl BracerayApp {
             }
             if i.consume_shortcut(&KeyboardShortcut::new(cmd_shift, Key::F)) {
                 actions.push(Action::ToggleResults);
+            }
+            if i.consume_shortcut(&KeyboardShortcut::new(cmd_shift, Key::B)) {
+                actions.push(Action::Bookmark(BookmarkAction::TogglePanel));
+            }
+            if i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::B)) {
+                actions.push(Action::Bookmark(BookmarkAction::Toggle));
+            }
+            if i.consume_shortcut(&KeyboardShortcut::new(Modifiers::SHIFT, Key::F2)) {
+                actions.push(Action::Bookmark(BookmarkAction::Step(false)));
+            }
+            if i.consume_shortcut(&KeyboardShortcut::new(Modifiers::NONE, Key::F2)) {
+                actions.push(Action::Bookmark(BookmarkAction::Step(true)));
             }
             if i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::Num0)) {
                 actions.push(Action::ToggleSidebar);

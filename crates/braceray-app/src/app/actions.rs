@@ -139,6 +139,7 @@ impl BracerayApp {
                 }
             }
             Action::OpenExternal(path) => open_external(&path),
+            Action::Bookmark(b) => self.apply_bookmark(ctx, b),
             Action::Focus(_) | Action::Close(_) => {}
             Action::CopyPath(_)
             | Action::CopyValue(_)

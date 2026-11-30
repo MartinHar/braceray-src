@@ -151,8 +151,13 @@ impl BracerayApp {
                     missing: &self.missing_recent,
                     settings_open: self.show_settings,
                     top_inset: self.top_inset,
+                    bookmarks_open: self.settings.bookmarks_open,
+                    bookmarks_focused: self
+                        .tabs
+                        .get(self.active)
+                        .is_some_and(|t| t.panes.focus == crate::panes::Pane::Bookmarks),
                 };
-                ui::sidebar::show(ui, &cx, actions);
+                ui::sidebar::show(ui, &cx, &mut self.bookmark_panel, actions);
             });
         if remember(
             ui,

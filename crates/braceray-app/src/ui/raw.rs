@@ -10,11 +10,11 @@ use braceray_core::pretty::TokenKind;
 use eframe::egui::text::{LayoutJob, TextFormat};
 use eframe::egui::{self, Align2, Color32, FontId, Rect, RichText, Role, Sense, pos2, vec2};
 
-use super::raw_input;
 use super::tree_row::Palette;
+use super::{raw_gutter, raw_input};
 use crate::format;
 use crate::raw_view::text::{RowText, layout};
-use crate::raw_view::{FLASH, Gutter, RawMode, RawRow, RawView};
+use crate::raw_view::{FLASH, RawMode, RawRow, RawView};
 use crate::search_view::TabSearch;
 use crate::theme;
 use crate::tree_view::TreeView;
@@ -31,8 +31,6 @@ pub const PRETTY: &str = "Pretty";
 pub const ORIGINAL: &str = "Original";
 /// Label of the Go to button.
 pub const GO_TO: &str = "Go to…";
-/// Characters scanned at most for a gutter tooltip's column.
-const COLUMN_SCAN: usize = 4 << 20;
 /// Indentation per level (in characters).
 const INDENT_CHARS: f32 = 2.0;
 
@@ -46,6 +44,8 @@ pub struct RawContext<'a> {
     pub focused: bool,
     /// The tab's search, for highlighting matches.
     pub search: Option<&'a TabSearch>,
+    /// Sorted value starts of the tab's bookmarks (★ in the gutter).
+    pub marks: &'a [u64],
 }
 
 /// Matches highlighted at most per frame.
@@ -95,7 +95,8 @@ pub fn show(
         RawMode::Original => format::group_digits(tree.nav().index().lines().line_count()).len(),
         RawMode::Pretty => format::group_digits(raw.len()).len(),
     } as f32;
-    let gutter_w = gutter_chars * char_w + 16.0;
+    // Digits, 8 pt on each side, and room for a bookmark star on the left.
+    let gutter_w = gutter_chars * char_w + 16.0 + raw_gutter::STAR_SPACE;
     let text_rect = Rect::from_min_max(
         pos2(rect.left() + gutter_w, rect.top()),
         pos2(rect.right() - SCROLLBAR, rect.bottom()),
@@ -257,9 +258,18 @@ pub fn show(
             ui.painter_at(r.intersect(text_rect))
                 .galley_with_override_text_color(origin, galley.clone(), fg);
         }
-        gutter(
-            ui, &painter, rect, gutter_w, top, row, &font, &palette, cx.tab_id, k, tree,
-        );
+        let first_mark = cx.marks.partition_point(|&m| m < row.span.start);
+        let marked = cx.marks.get(first_mark).is_some_and(|&m| m < row.span.end);
+        let g = raw_gutter::Gutter {
+            rect,
+            width: gutter_w,
+            top,
+            font: &font,
+            palette: &palette,
+            tab_id: cx.tab_id,
+            marked,
+        };
+        raw_gutter::show(ui, &painter, &g, row, k, tree);
 
         // Accessible rows (kittest, egui-mcp) only for rows on screen.
         if row_rect.intersects(text_rect) {
@@ -429,60 +439,4 @@ fn fill_chars(
     );
     painter.rect_filled(r, 2.0, color);
     Some(r)
-}
-
-#[allow(clippy::too_many_arguments)]
-fn gutter(
-    ui: &mut egui::Ui,
-    painter: &egui::Painter,
-    rect: Rect,
-    width: f32,
-    top: f32,
-    row: &RawRow,
-    font: &FontId,
-    palette: &Palette,
-    tab_id: u64,
-    k: usize,
-    tree: &TreeView,
-) {
-    let text = match row.gutter {
-        Gutter::Line(n) => format::group_digits(n),
-        Gutter::Offset(o) => format::group_digits(o),
-        Gutter::Continuation => "↩".to_owned(),
-    };
-    let r = Rect::from_min_size(pos2(rect.left(), top), vec2(width, ROW_HEIGHT));
-    painter.text(
-        pos2(r.right() - 8.0, r.center().y),
-        Align2::RIGHT_CENTER,
-        text,
-        font.clone(),
-        palette.punct.gamma_multiply(0.8),
-    );
-    if !r.intersects(rect) {
-        return;
-    }
-    let response = ui.interact(
-        r.intersect(rect),
-        egui::Id::unique(("raw_gutter", tab_id, k)),
-        Sense::hover(),
-    );
-    let offset = row.tokens.first().map_or(row.span.start, |t| t.span.start);
-    response.on_hover_ui(|ui| {
-        let nav = tree.nav();
-        let p = nav
-            .index()
-            .lines()
-            .position(nav.bytes(), offset, COLUMN_SCAN);
-        let col = if p.column_in_bytes {
-            "byte column"
-        } else {
-            "column"
-        };
-        ui.label(format!(
-            "Offset {} · line {}, {col} {}",
-            format::group_digits(offset),
-            format::group_digits(p.line),
-            format::group_digits(p.column)
-        ));
-    });
 }

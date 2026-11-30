@@ -14,6 +14,7 @@ use crate::tab::{OpenDocument, OpenEnv, canonical_key};
 use crate::theme;
 
 mod actions;
+mod bookmarks;
 mod copy;
 mod input;
 mod layout;
@@ -100,6 +101,11 @@ pub struct BracerayApp {
     /// Test hook ("mock clipboard"): every text copied, when enabled.
     copies: Option<Vec<String>>,
     cpu_usage: Option<f32>,
+    /// `bookmarks.json` (opened on the first frame, next to the settings file).
+    bookmark_path: Option<PathBuf>,
+    bookmark_file: Option<crate::bookmarks::file::BookmarkFile>,
+    /// Rename / drag state of the bookmark list.
+    pub bookmark_panel: ui::bookmarks::PanelState,
 }
 
 impl Default for BracerayApp {
@@ -121,6 +127,10 @@ impl std::fmt::Debug for BracerayApp {
 impl BracerayApp {
     /// Loads the settings from `config` (a small file, read once).
     pub fn new(config: AppConfig) -> Self {
+        let bookmark_path = config
+            .settings_path
+            .as_deref()
+            .map(crate::bookmarks::file::path_next_to);
         let store = SettingsStore::new(config.settings_path);
         let settings = store.load();
         let search = if settings.remember_search_options {
@@ -159,6 +169,9 @@ impl BracerayApp {
             frame_stats: FrameStats::default(),
             cpu_usage: None,
             copies: None,
+            bookmark_path,
+            bookmark_file: None,
+            bookmark_panel: ui::bookmarks::PanelState::default(),
         }
     }
 
@@ -260,6 +273,7 @@ impl BracerayApp {
         for action in actions {
             self.apply(&ctx, action);
         }
+        self.bookmarks_save();
         if self.is_busy() || self.dialog.is_some() {
             ctx.request_repaint_after(PROGRESS_REPAINT);
         }
@@ -288,6 +302,11 @@ impl BracerayApp {
             let c = ctx.clone();
             self.repaint = Some(Arc::new(move || c.request_repaint()));
             self.refresh_recent();
+            let c = ctx.clone();
+            self.bookmark_file = Some(crate::bookmarks::file::BookmarkFile::new(
+                self.bookmark_path.clone(),
+                move || c.request_repaint(),
+            ));
         }
         if let Some(rx) = &self.font_job {
             match rx.try_recv() {
@@ -340,6 +359,7 @@ impl BracerayApp {
         }
         self.poll_copies(ctx);
         self.poll_background();
+        self.bookmarks_frame(&repaint);
 
         if self.memory_at.is_none_or(|t| t.elapsed() >= MEMORY_EVERY) {
             self.memory = memory_stats::memory_stats().map(|m| m.physical_mem as u64);
@@ -468,5 +488,6 @@ impl eframe::App for BracerayApp {
 
     fn on_exit(&mut self) {
         self.store.flush();
+        self.flush_bookmarks();
     }
 }

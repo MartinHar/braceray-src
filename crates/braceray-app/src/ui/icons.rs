@@ -283,3 +283,24 @@ pub fn show(ui: &mut egui::Ui, icon: Icon, size: f32, color: Color32) -> Respons
     }
     response
 }
+
+/// A filled five-pointed star (★) of outer `radius` centred on `c`: bookmarks in the
+/// gutters and the sidebar.
+pub fn star(painter: &egui::Painter, c: Pos2, radius: f32, color: Color32) {
+    let inner = radius * 0.42;
+    let point = |k: usize, r: f32| {
+        let a = std::f32::consts::PI * (k as f32 / 5.0) - std::f32::consts::FRAC_PI_2;
+        pos2(c.x + r * a.cos(), c.y + r * a.sin())
+    };
+    // Five triangles from the centre (the outline isn't convex, so not one polygon).
+    for k in 0..5 {
+        let tip = point(2 * k, radius);
+        let left = point((2 * k + 9) % 10, inner);
+        let right = point(2 * k + 1, inner);
+        painter.add(Shape::convex_polygon(
+            vec![c, left, tip, right],
+            color,
+            Stroke::NONE,
+        ));
+    }
+}

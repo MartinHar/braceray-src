@@ -11,11 +11,11 @@
 ## Current status
 | Field | Value |
 |---|---|
-| **Current step** | 15 — Bookmarks |
+| **Current step** | 16 — NDJSON / JSON Lines |
 | **Status** | ⬜ Not started |
 | **Current sub-task** | — |
-| **Next action** | Start step 15 when Martin says so |
-| **Last updated** | 2026-11-29 |
+| **Next action** | Martin checks step 15 (bookmarks) in the app; then start step 16 when he says so |
+| **Last updated** | 2026-11-30 |
 | **Last session by** | Claude Code |
 | **Latest version** | [v0.2.0](https://github.com/MartinHar/braceray/releases/tag/v0.2.0) (2026-11-29, Native UI preview; 12b visual checks still open) |
 | **CI on `main`** | Run 46250420547 (commit 0d249f4): Windows ✅ macOS ✅ Linux ✅ fixtures + benches ✅ deny ✅ · Release run 46251181812 ✅ |
@@ -51,7 +51,7 @@
 | 12b | UI redesign: Native look (ADR 032) | v1 | ✅ | 2026-11-29 | 2026-11-29 | 7026fb6 … eab8cf2, released in v0.2.0 (5cd5a79) |
 | 13 | Advanced search (regex, keys/values) | v1 | ✅ | 2026-11-29 | 2026-11-29 | 786b7dd (13a), ab09587 (13b) |
 | 14 | JSONPath queries | v1 | ✅ | 2026-11-29 | 2026-11-29 | bdc4d30 (14a), 1569a61 (14b) |
-| 15 | Bookmarks | v1 | ⬜ | | | |
+| 15 | Bookmarks | v1 | ✅ | 2026-11-30 | 2026-11-30 | 15a, 15b (see git log) |
 | 16 | NDJSON / JSON Lines | v1 | ⬜ | | | |
 | 16b | Table / grid view (added 2026-11-29, ADR 037) | v1 | ⬜ | | | |
 | 17 | Export JSON / CSV · release v1.0.0 | v1 | ⬜ | | | |
@@ -60,7 +60,7 @@
 | 20 | JSON Schema validation (added 2026-11-29, ADR 039) | v2.1 | ⬜ | | | |
 | 21 | Type generation · release v2.1.0 (added 2026-11-29, ADR 039) | v2.1 | ⬜ | | | |
 
-**MVP:** 12 / 12 · **v1:** 3 / 7 · **v2:** 0 / 1 · **v2.1:** 0 / 3
+**MVP:** 12 / 12 · **v1:** 4 / 7 · **v2:** 0 / 1 · **v2.1:** 0 / 3
 
 ### MVP time estimate (made 2026-11-25, after step 01)
 About **15–20 working sessions** for steps 02–12, or **2–4 calendar weeks**. At 1–2 sessions a day it's about 2–3 weeks; at a few sessions a week, about 5–6. Step 01 took one session. Update this when real numbers differ.
@@ -781,6 +781,37 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 - JSONPath waits for the full index (no queries over the preview).
 - Absolute sub-queries in filters (`$…` inside `[?…]`) run once per 2 MiB unit: `count($..*)` on a big file is slow (cancellable).
 
+### Step 15 — Bookmarks
+**Status:** ✅ Done · **Started:** 2026-11-30 · **Finished:** 2026-11-30
+
+**Plan**
+- 15a core (`braceray-core::bookmarks`)
+  - [x] `Bookmark { label, jsonpath, byte_offset, created_at, not_found }`, `StoredIdentity` (size, mtime ns, head/tail hash), `BookmarkStore` = files newest first (LRU, 200 files, 10,000 per file); lenient `from_json` (bad entries dropped, never fails), `to_json`
+  - [x] `jsonpath::resolve_paths`: singular paths followed directly with the step-14 evaluator (`singular_node`), others = first result of a walk; one context for all bookmarks, cancellable
+  - [x] `bookmarks::resolve`: same identity → byte offsets (checked: a value must start there, else by path); other identity → by JSONPath; unresolved → not found (kept). `bookmarks::describe(offset)`: path, default label (last segment), line
+  - [x] Tests (`tests/bookmarks.rs`, 10): storage round-trip, garbage / partial JSON, LRU trim + limits, identity matching (same size other bytes, same bytes other mtime), re-resolution after a regenerated file (full and adaptive index), offset fallback, not found, cancel; proptest: every value's described path resolves back to it (keys with quotes, `\`, newlines, CJK, empty; pretty / compact; adaptive)
+- 15b app
+  - [x] `bookmarks.json` next to `settings.json`, loaded on a worker, saved in the background (only the newest queued snapshot is written)
+  - [x] Per tab: resolve job once the full index is ready; toggle (Ctrl/Cmd+B, tree context menu "Add / Remove bookmark") on the selection; jump (raw reveal + tree locate); F2 / Shift+F2 in document order with wrap
+  - [x] ★ in the tree gutter and the raw view gutter (raw gutter moved to `ui/raw_gutter.rs`)
+  - [x] Sidebar *Bookmarks* section (collapsible, Ctrl/Cmd+Shift+B, remembered): `★ label`, `$.path · line N`, click = jump, double-click = rename, drag = reorder, ✕ / Del = delete, ↑ / ↓ / Enter, "Copy all as JSONPath list", "⚠ not found"; virtualized
+  - [x] kittests (`tests/bookmarks.rs`, 7): add / list / jump / remove (shortcut and context menu), group rows refused, rename (Enter, Esc) / drag reorder / copy all / ✕ and Del / Enter, F2 order + wrap, section collapse, restart + regenerated file, deep in a grouped array. egui-mcp check in the debug app on `orders_10m.json` (isolated `HOME`): 3 bookmarks via Go to + ⌘B (stars in both gutters), click on `$[4321].customer.email` opens group `[4,000 … 4,999]` and selects it, F2 / Shift+F2 wrap in file order, double-click rename, drag reorder, restart keeps order and name, the file minified by Python (every offset moved) → all 3 found by path (line 1), jump still right
+  - [x] Docs: ADR 041, CHANGELOG, README (feature line, marked "next release"; removed from "Planned"), shortcuts dialog
+
+**Acceptance criteria** (copied from the step file)
+- [x] Add, rename, jump, reorder, delete and next/prev all work. (kittests `add_list_jump_and_remove`, `rename_reorder_copy_and_delete`, `f2_steps_through_bookmarks_in_document_order`; checked in the app with egui-mcp)
+- [x] Bookmarks survive an app restart. (kittest `bookmarks_survive_a_restart_and_a_regenerated_file`; app restarted with egui-mcp)
+- [x] After the file is regenerated with the same structure (different mtime), bookmarks re-resolve by path. (same kittest: a member added first, other mtime → new offsets saved, a removed path kept as "not found"; core `describe_then_resolve_by_path_after_the_file_was_regenerated` + proptest; app: minified copy)
+- [x] Bookmarks on nodes deep inside grouped arrays jump correctly. (kittest `bookmarks_deep_inside_grouped_arrays_jump_correctly`: `$.rows[4321].deep.x.y[1]` in a 5,000-element array; app: `$[4321].customer.email` in the 12,010-element orders array)
+
+**Quality gates (last run)**
+- [x] fmt · [x] clippy · [x] tests (416 passed, 0 failed, 13 ignored) · [x] cargo deny · benches not run (no index / search hot path changed; `singular_node` only became `pub(crate)`) — 2026-11-30, M3 Pro
+
+**Known limitations**
+- Bookmarks are keyed by the file's path: a moved or renamed file loses them (ADR 041).
+- With duplicate keys, a path finds the first member, so a bookmark on a later duplicate moves to the first one after the file changes.
+- Adding and finding bookmarks needs the full index (like JSONPath).
+
 ---
 
 ## Session log
@@ -793,6 +824,12 @@ Newest first. One entry per Claude Code session (keep each entry 3–6 lines).
 - Commits: abc1234, def5678
 - Next: …
 -->
+
+### 2026-11-30 (1) · Step 15 Bookmarks
+- Did: 15a core (`bookmarks` store with lenient load + LRU, identity check, `resolve` by offset or JSONPath, `describe`; `jsonpath::resolve_paths` on the evaluator's direct singular lookup); 15b app (`bookmarks.json` loaded / saved off the UI thread, Ctrl/Cmd+B + context menu, ★ in both gutters, sidebar section with rename / drag / delete / copy all / keyboard, F2 / Shift+F2, Ctrl/Cmd+Shift+B), ADR 041
+- Tests: 416 passed, 0 failed, 13 ignored (+10 core, +7 kittests, +4 doctests); clippy, fmt, deny clean; egui-mcp check on `orders_10m.json` incl. restart and a minified (regenerated) copy
+- Commits: 15a, 15b (hashes in git log; not pushed)
+- Next: Martin checks step 15; then step 16 (NDJSON)
 
 ### 2026-11-29 (15) · Step 14 JSONPath queries
 - Did: 14a core (RFC 9535 parser with positions, DOM-free document-order walk with state bit sets, direct singular lookups in filters, parallel streamed units with seeks, `SearchHandle` behind a `Results` trait; CTS 715/715 vendored, oracle vs `serde_json_path`, fuzz 285 k runs, benches, 2 GB timings); 14b app (`$` toggle with auto mode, examples popup, caret errors, wait for the index, bracket-only highlight, preview cap), ADR 040

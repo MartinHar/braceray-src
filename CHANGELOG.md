@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings → Search → Remember search options (on by default): match case, whole word, regex and keys / values come back at the next start.
 - JSONPath queries (RFC 9535) in the search field: type a query starting with `$` (the `$` toggle turns on by itself; click it to search for the text instead), like `$..price`, `$.items[*].email` or `$.items[?@.price > 10]`. Filters with `&&`, `||`, `!`, comparisons and the functions `length`, `count`, `match`, `search` and `value`. Results come in the results list in file order, each value once, with exact counts, progress and cancel; on a 2 GB file `$..price` takes about a second. A lone `$` shows examples; an invalid query shows the problem with a caret under it. Queries start once indexing is done.
 
+- Bookmarks: Ctrl/Cmd+B (or the tree's context menu) bookmarks the selected value; a ★ marks it in the tree and the raw view. The sidebar's Bookmarks section lists them as name, path and line: click to show the value, double-click to rename, drag to reorder, ✕ or Del to delete, and "Copy all as JSONPath list". F2 / Shift+F2 go to the next / previous bookmark in the file; Ctrl/Cmd+Shift+B shows or hides the section. Bookmarks are kept per file (up to 10,000 per file, the last 200 files) in `bookmarks.json` next to the settings. When the file changed, they are found again by their path; ones that aren't there any more are marked "⚠ not found" and kept until you delete them.
+
 ### Changed
 - On the narrowest windows the search field hides its × button (Esc still clears) and shrinks the scope chip to its arrow, so the typed text keeps room.
 

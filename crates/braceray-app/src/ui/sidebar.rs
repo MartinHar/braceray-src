@@ -1,5 +1,5 @@
-//! The sidebar (replaces the tab strip): *Open* files, *Recent* files, *Bookmarks* (step
-//! 15), and Settings / Help at the bottom.
+//! The sidebar (replaces the tab strip): *Open* files, *Recent* files, *Bookmarks* of the
+//! active file (step 15, `ui::bookmarks`), and Settings / Help at the bottom.
 //!
 //! Open files: click switches, × (on hover, always for the active file) or a middle click
 //! closes. Recent files (minus the open ones): click opens; missing files are greyed out
@@ -28,8 +28,6 @@ pub const OPEN_FILE: &str = "Open a file";
 pub const CLEAR_RECENT: &str = "Clear recent";
 /// Accessible name of the help menu button.
 pub const HELP: &str = "Help";
-/// Text of the bookmarks placeholder.
-pub const BOOKMARKS_SOON: &str = "Coming in v1";
 /// Help menu entry that opens the keyboard shortcuts.
 pub const HELP_SHORTCUTS: &str = "Keyboard shortcuts";
 /// Help menu entry that opens the About dialog.
@@ -59,14 +57,30 @@ pub struct SidebarContext<'a> {
     pub top_inset: f32,
     /// The Settings page is shown (its item is the selected one).
     pub settings_open: bool,
+    /// The Bookmarks section is expanded.
+    pub bookmarks_open: bool,
+    /// The bookmark list has the keyboard.
+    pub bookmarks_focused: bool,
 }
 
 /// Draws the sidebar into the panel's `ui`.
-pub fn show(ui: &mut egui::Ui, cx: &SidebarContext<'_>, actions: &mut Vec<Action>) {
+pub fn show(
+    ui: &mut egui::Ui,
+    cx: &SidebarContext<'_>,
+    panel: &mut super::bookmarks::PanelState,
+    actions: &mut Vec<Action>,
+) {
     let t = theme::tokens(ui);
     ui.add_space(cx.top_inset);
     let footer_h = ITEM_HEIGHT + 16.0;
-    let list_h = (ui.available_height() - footer_h).max(0.0);
+    let avail = (ui.available_height() - footer_h).max(0.0);
+    let marks = super::bookmarks::BookmarksContext {
+        tab: cx.tabs.get(cx.active),
+        open: cx.bookmarks_open,
+        focused: cx.bookmarks_focused,
+    };
+    let marks_h = super::bookmarks::height(&marks, avail);
+    let list_h = (avail - marks_h).max(0.0);
     egui::ScrollArea::vertical()
         .id_salt("sidebar_list")
         .max_height(list_h)
@@ -115,22 +129,8 @@ pub fn show(ui: &mut egui::Ui, cx: &SidebarContext<'_>, actions: &mut Vec<Action
                     recent_item(ui, &t, path, cx.missing.contains(path), actions);
                 }
             }
-
-            section(ui, &t, "Bookmarks", |_| {});
-            let (rect, _) = item_rect(ui);
-            paint_item(
-                ui,
-                &t,
-                rect,
-                Item {
-                    icon: Icon::Bookmark,
-                    name: BOOKMARKS_SOON,
-                    trailing: None,
-                    look: Look::Dim,
-                    reserve: 0.0,
-                },
-            );
         });
+    super::bookmarks::show(ui, &marks, panel, marks_h, actions);
     footer(ui, &t, cx.settings_open, actions);
 }
 

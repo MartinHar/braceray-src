@@ -29,10 +29,13 @@ parsed into memory as a whole, so a 2 GB file does not need 20 GB of RAM.
   `search` and `value` (next release).
 - **Breadcrumbs and copy**: path as JSONPath, jq, JavaScript or JSON Pointer; value raw,
   formatted or minified (big values in the background, or export to a file).
+- **Bookmarks** on any value (Ctrl/Cmd+B), named, reordered and kept per file across restarts;
+  F2 / Shift+F2 step through them. If the file is regenerated, they're found again by their
+  path (next release).
 - A calm native look: sidebar with open and recent files, Tree · Split · Raw (Ctrl/Cmd+1 / 2 / 3),
   dark, light and system themes, six accent colours.
 
-Planned: bookmarks, NDJSON, a table view for
+Planned: NDJSON, a table view for
 arrays of objects, export to JSON / CSV (v1); diff of two big files (v2); a command-line tool, JSON Schema
 validation and type generation (v2.1). Out of scope: editing, cloud features, accounts, telemetry.
 

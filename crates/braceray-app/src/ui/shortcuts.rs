@@ -43,7 +43,14 @@ pub const SHORTCUTS: &[(&str, &str, bool)] = &[
         true,
     ),
     ("Mod+C (tree)", "Copy the selected value", true),
-    ("Mod+B", "Bookmark", false),
+    ("Mod+B", "Add / remove a bookmark on the selection", true),
+    ("F2 / Shift+F2", "Next / previous bookmark", true),
+    ("Mod+Shift+B", "Show / hide the bookmarks", true),
+    (
+        "Double-click, Del (bookmarks)",
+        "Rename / delete the bookmark",
+        true,
+    ),
     (
         "← / →",
         "Collapse (or go to parent) / expand (or go to first child)",

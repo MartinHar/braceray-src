@@ -23,6 +23,8 @@ pub enum Pane {
     Raw,
     /// The results list (arrows move, Enter jumps).
     Results,
+    /// The sidebar's bookmarks (arrows move, Enter jumps, Delete removes).
+    Bookmarks,
 }
 
 /// Tree ↔ raw state of a tab.

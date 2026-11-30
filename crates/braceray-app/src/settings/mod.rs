@@ -185,6 +185,8 @@ pub struct Settings {
     pub remember_search_options: bool,
     /// The last search toggles (kept up to date while `remember_search_options` is on).
     pub search_options: SearchToggles,
+    /// The sidebar's Bookmarks section is expanded (Ctrl/Cmd+Shift+B).
+    pub bookmarks_open: bool,
 }
 
 /// Allowed range of [`Settings::index_cache_max_bytes`]: 64 MiB ..= 1 TiB.
@@ -232,6 +234,7 @@ impl Default for Settings {
             search_history: Vec::new(),
             remember_search_options: true,
             search_options: SearchToggles::default(),
+            bookmarks_open: true,
         }
     }
 }
@@ -281,6 +284,7 @@ impl Settings {
                 d.remember_search_options,
             ),
             search_options: field(&obj, "search_options", d.search_options),
+            bookmarks_open: field(&obj, "bookmarks_open", d.bookmarks_open),
         };
         s.validate();
         s
@@ -555,7 +559,8 @@ impl SettingsStore {
     }
 }
 
-fn write_atomic(path: &Path, text: &str) -> std::io::Result<()> {
+/// Writes `text` to a temp file next to `path` and renames it over `path`.
+pub(crate) fn write_atomic(path: &Path, text: &str) -> std::io::Result<()> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }

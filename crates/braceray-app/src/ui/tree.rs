@@ -38,6 +38,12 @@ pub const COPY_STRING: &str = "Copy string contents";
 pub const SCROLLBAR_LABEL: &str = "Tree scrollbar";
 /// Context menu item that scrolls the raw view to the row.
 pub const SHOW_IN_RAW: &str = "Show in raw view";
+/// Context menu: bookmark the row.
+pub const ADD_BOOKMARK: &str = "Add bookmark";
+/// Context menu: remove the row's bookmark.
+pub const REMOVE_BOOKMARK: &str = "Remove bookmark";
+/// Left edge of depth-0 rows' content (the bookmark star sits before it).
+const LEFT_PAD: f32 = 14.0;
 
 /// What the tree area needs besides the tree itself.
 pub struct TreeContext<'a> {
@@ -51,6 +57,8 @@ pub struct TreeContext<'a> {
     pub keys: bool,
     /// The tab's search, for match markers.
     pub search: Option<&'a mut crate::search_view::TabSearch>,
+    /// Sorted value starts of the tab's bookmarks (★ in the gutter).
+    pub marks: &'a [u64],
 }
 
 /// Draws the tree into the remaining space of `ui`.
@@ -158,7 +166,12 @@ pub fn show(
         }
         // Deep rows stop indenting at 40 % of the width and show their depth instead.
         let max_levels = ((list.width() * 0.4) / INDENT).max(1.0) as u32;
-        let x = list.left() + 10.0 + row.depth.min(max_levels) as f32 * INDENT;
+        let x = list.left() + LEFT_PAD + row.depth.min(max_levels) as f32 * INDENT;
+        let marked = matches!(&row.item, RowItem::Value(v) if cx.marks.binary_search(&v.child.value.start).is_ok());
+        if marked {
+            let c = pos2(list.left() + 7.0, row_rect.center().y);
+            icons::star(&painter, c, 5.0, t.accent);
+        }
         if row.depth > max_levels {
             painter.text(
                 pos2(x - 4.0, row_rect.center().y),
@@ -207,7 +220,22 @@ pub fn show(
         if response.double_clicked() {
             clicked = Some((index, true));
         }
-        response.context_menu(|ui| context_menu(ui, tree, index, row, actions, cx.repaint));
+        response.context_menu(|ui| {
+            context_menu(ui, tree, index, row, actions, cx.repaint);
+            if matches!(row.item, RowItem::Value(_)) {
+                let label = if marked {
+                    REMOVE_BOOKMARK
+                } else {
+                    ADD_BOOKMARK
+                };
+                let shortcut = super::toolbar::shortcut(ui, "B");
+                let b = egui::Button::new(label).shortcut_text(shortcut);
+                if ui.add(b).clicked() {
+                    actions.push(Action::Bookmark(super::bookmarks::BookmarkAction::Toggle));
+                    ui.close();
+                }
+            }
+        });
     }
     if let Some(search) = cx.search {
         search.request_markers(cx.repaint);
