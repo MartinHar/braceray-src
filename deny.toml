@@ -11,7 +11,8 @@ yanked = "deny"
 ignore = []
 
 [licenses]
-# MIT-compatible licenses only. No GPL / LGPL / AGPL / SSPL.
+# Braceray itself is freeware (LICENSE, ADR 043). Dependencies: permissive licenses only,
+# which allow closed-source distribution. No GPL / LGPL / AGPL / SSPL.
 allow = [
     "MIT",
     "Apache-2.0",
@@ -34,6 +35,10 @@ allow = [
 # The allow-list mirrors the project policy, so entries no current dependency uses are fine.
 unused-allowed-license = "allow"
 confidence-threshold = 0.9
+
+# Our own crates are `publish = false` and carry the freeware LICENSE file.
+[licenses.private]
+ignore = true
 
 [bans]
 multiple-versions = "warn"

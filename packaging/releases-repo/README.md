@@ -49,4 +49,6 @@ details for you.
 
 ## License
 
-Each download includes `LICENSE` and `THIRD_PARTY_LICENSES.md`.
+Braceray is freeware: free to use for personal and commercial purposes; modifying, reverse
+engineering and reselling it are not allowed. Each download includes `LICENSE` (the full terms)
+and `THIRD_PARTY_LICENSES.md` (the open-source components it is built with).

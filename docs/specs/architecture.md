@@ -25,7 +25,7 @@
 braceray/
 ├── Cargo.toml                  # [workspace], shared [profile.release]
 ├── CLAUDE.md
-├── LICENSE                     # MIT
+├── LICENSE                     # freeware (ADR 043)
 ├── README.md  CHANGELOG.md  THIRD_PARTY_LICENSES.md
 ├── deny.toml                   # cargo-deny: licenses, advisories, bans
 ├── crates/

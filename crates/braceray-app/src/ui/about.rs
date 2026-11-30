@@ -88,7 +88,7 @@ impl About {
                     ui.label(RichText::new(TAGLINE).color(theme::accent(ui)));
                     ui.label("A read-only viewer for huge JSON files.");
                     ui.add_space(8.0);
-                    ui.label("MIT License · © 2026 Martin Harutyunyan");
+                    ui.label("Free to use · © 2026 Martin Harutyunyan");
                     ui.hyperlink_to("github.com/MartinHar/braceray-releases", REPO_URL);
                     ui.add_space(4.0);
                     ui.label(

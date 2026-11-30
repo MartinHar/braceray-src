@@ -8,7 +8,7 @@
 |---|---|
 | App name | Braceray |
 | Binary name | `braceray` (`Braceray.exe` on Windows, `Braceray.app` on macOS) |
-| License | MIT |
+| License | Freeware, all rights reserved (`LICENSE`, ADR 043; MIT until v0.2.0) |
 | Copyright holder | Martin Harutyunyan |
 | GitHub repo | `https://github.com/MartinHar/braceray` (private code repo, ADR 042) |
 | Public releases repo | `https://github.com/MartinHar/braceray-releases` (downloads and issues) |

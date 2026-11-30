@@ -2,9 +2,11 @@
 name = "braceray-core"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 repository.workspace = true
 authors.workspace = true
+# Freeware, not published to crates.io (ADR 043).
+publish = false
 
 description = "Core engine of Braceray: mmap, structural index, search (no UI)"
 

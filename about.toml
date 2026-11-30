@@ -1,6 +1,7 @@
 # `cargo about generate -m crates/braceray-app/Cargo.toml about.hbs -o THIRD_PARTY_LICENSES.md`
 # then `perl -pi -e 's/\r$//' THIRD_PARTY_LICENSES.md` (some license texts use CRLF).
-# Same allow-list as deny.toml (MIT-compatible only).
+# Same allow-list as deny.toml (permissive only). Our own crates are private (ADR 043).
+private = { ignore = true }
 accepted = [
     "MIT",
     "Apache-2.0",

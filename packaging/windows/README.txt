@@ -1,11 +1,11 @@
 Braceray - X-ray vision for giant JSON.
-A free, read-only viewer for huge JSON files. MIT License.
+A free, read-only viewer for huge JSON files. See LICENSE.
 
 Run Braceray.exe. No installation is needed.
 
 If Windows SmartScreen says "Windows protected your PC":
-click "More info", then "Run anyway". Braceray is a free open-source
-project and its builds are not code-signed.
+click "More info", then "Run anyway". Braceray is a free project and
+its builds are not code-signed.
 
 To open .json files by double-click: right-click a .json file ->
 Open with -> Choose another app -> More apps -> Look for another app

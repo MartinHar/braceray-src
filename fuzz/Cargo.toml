@@ -2,7 +2,7 @@
 name = "braceray-fuzz"
 version = "0.0.0"
 edition = "2024"
-license = "MIT"
+license-file = "../LICENSE"
 publish = false
 
 [package.metadata]

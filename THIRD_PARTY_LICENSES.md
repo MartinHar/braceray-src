@@ -1,6 +1,6 @@
 # Third-party licenses
 
-Braceray (MIT, © Martin Harutyunyan) is built with the open-source crates below. Each license
+Braceray (freeware, © Martin Harutyunyan, see LICENSE) is built with the open-source crates below. Each license
 text is followed by the crates it covers. Generated with `cargo about` from `about.toml` /
 `about.hbs` for the shipped app (`braceray-app`); regenerate when dependencies change.
 
@@ -12,7 +12,7 @@ under *Bundled fonts* at the end). Icons are drawn by Braceray's own code. The s
 
 ## Overview
 
-- MIT License (380 crates)
+- MIT License (378 crates)
 - Unicode License v3 (20 crates)
 - Apache License 2.0 (14 crates)
 - Boost Software License 1.0 (3 crates)
@@ -4951,8 +4951,6 @@ SOFTWARE.
 ## MIT License
 
 Used by:
-- braceray-app 0.1.0
-- braceray-core 0.1.0
 - accesskit 0.25.2
 - accesskit_atspi_common 0.21.1
 - accesskit_consumer 0.39.2

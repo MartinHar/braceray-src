@@ -4,7 +4,7 @@
 
 **X-ray vision for giant JSON.**
 
-Braceray is a free, open-source (MIT), read-only desktop viewer for Windows and macOS that opens
+Braceray is a free, read-only desktop viewer for Windows and macOS that opens
 2 GB+ JSON files instantly and searches them at disk speed. Files are memory-mapped and never
 parsed into memory as a whole, so a 2 GB file does not need 20 GB of RAM.
 
@@ -111,7 +111,7 @@ Other desktop viewers for large JSON files, as described on their own websites a
 | | **Braceray** | [Dadroit](https://dadroit.com/) | [bigJson](https://github.com/hi-malay/bigjson) | [BigJSON](https://github.com/bandusix/huge-json-viewer) (bandusix) | [Pandia](https://github.com/hendurhance/pandia) |
 |---|---|---|---|---|---|
 | Price | Free | Free for non-commercial use; $98 / yr (Standard), $198 / yr (Advanced) | Free | Free | Free |
-| License | MIT, open source | Proprietary | MIT | MIT | Apache-2.0 |
+| License | Freeware (free to use) | Proprietary | MIT | MIT | Apache-2.0 |
 | Windows / macOS / Linux | ✅ / ✅ / unofficial | ✅ / ✅ / ✅ | ✅ / ✅ / ✅ | ✅ / ✅ / – | ✅ / ✅ / ✅ |
 | Largest file (stated) | No fixed limit; tested with 2 GB | 50 MB free, 2 GB Standard, 1 TB Advanced | ~3 GB with 16 GB RAM; files larger than RAM "not yet" | 4 GB | 10 GB; editing / validation / compare up to 200 MB |
 | Memory (stated) | File memory-mapped; index 4–22 % of file size | About 1 × file size | Close to the file size | 1.5–2 × file size | Files up to 2 GB read into memory; larger files memory-mapped |
@@ -186,6 +186,7 @@ Its "Expand everything (no limit)" button is for frame-time tests on big files.
 
 ## License
 
-MIT © 2026 Martin Harutyunyan. See [LICENSE](LICENSE). The licenses of the bundled open-source
+Freeware © 2026 Martin Harutyunyan: free to use, not to modify or resell. See [LICENSE](LICENSE).
+The licenses of the bundled open-source
 crates and fonts are in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) (also in the app:
 *? → About Braceray → Third-party licenses*).

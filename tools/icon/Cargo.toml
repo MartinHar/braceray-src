@@ -2,7 +2,7 @@
 name = "braceray-icon"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish = false

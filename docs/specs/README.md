@@ -1,7 +1,7 @@
 # Braceray — build specs for Claude Code
 
 > **Braceray** — X-ray vision for giant JSON.
-> A free, open-source (MIT) desktop app for Windows and macOS that opens 2 GB+ JSON files instantly and searches them at disk speed.
+> A free desktop app for Windows and macOS that opens 2 GB+ JSON files instantly and searches them at disk speed.
 
 This folder is the complete plan. You give it to Claude Code one step at a time; Claude Code builds the app.
 

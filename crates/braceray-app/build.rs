@@ -24,7 +24,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .set("ProductName", "Braceray")
         .set("FileDescription", "Braceray - viewer for huge JSON files")
         .set("CompanyName", "Martin Harutyunyan")
-        .set("LegalCopyright", "© 2026 Martin Harutyunyan. MIT License.")
+        .set("LegalCopyright", "© 2026 Martin Harutyunyan. Freeware.")
         .set("OriginalFilename", "Braceray.exe")
         .set("InternalName", "braceray");
     res.compile()?;
