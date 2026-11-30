@@ -156,6 +156,9 @@ fn identity_matches_only_the_same_content() {
     assert!(stored.matches(doc.identity()));
     let same = Document::open(&path).unwrap();
     assert!(stored.matches(same.identity()));
+    let first_hash = doc.identity().content_hash;
+    // Windows can't rewrite a file while it is mapped.
+    drop((doc, same));
 
     // Same size, other bytes.
     std::fs::write(&path, br#"{"a": [1, 2, 4]}"#).unwrap();
@@ -165,6 +168,7 @@ fn identity_matches_only_the_same_content() {
     drop(f);
     let changed = Document::open(&path).unwrap();
     assert!(!stored.matches(changed.identity()));
+    drop(changed);
 
     // Same bytes, other mtime (regenerated).
     std::fs::write(&path, br#"{"a": [1, 2, 3]}"#).unwrap();
@@ -173,7 +177,7 @@ fn identity_matches_only_the_same_content() {
         .unwrap();
     drop(f);
     let touched = Document::open(&path).unwrap();
-    assert_eq!(touched.identity().content_hash, doc.identity().content_hash);
+    assert_eq!(touched.identity().content_hash, first_hash);
     assert!(!stored.matches(touched.identity()));
 }
 
