@@ -28,7 +28,7 @@
 - [x] 2026-11-28 · Step 12 · I-007 macOS "Open With" needs `unsafe` (objc2 app delegate) in the app crate · Resolved: Martin OK'd the `unsafe` for this; built with the `.app` packaging in 12d (add the module to the CLAUDE.md exception list then). Windows needs no code: Explorer passes the file as a command-line argument, which already works
 - [x] 2026-11-29 · Step 17 · Martin (Windows check): can v1 convert UTF-16 files? · Resolved: yes, "Convert to UTF-8…" on the encoding error screen, planned in step 17 (spec + ADR 031)
 - [x] 2026-11-29 · Step 12b · Also offer the five directions as layout settings + a "Layout" preset menu? · Resolved: Martin: not at all. One layout (Native) only (ADR 032)
-- [ ] 2026-11-29 · Step 20 (planned) · JSON Schema validation wants the `jsonschema` crate (MIT, default features off) as a new core dependency · OK to add it when step 20 starts? Not blocking now; fallback is a built-in validator for a keyword subset
+- [x] 2026-11-29 · Step 20 (planned) · JSON Schema validation wants the `jsonschema` crate (MIT, default features off) as a new core dependency · OK to add it when step 20 starts? Not blocking now; fallback is a built-in validator for a keyword subset · Resolved 2026-11-30: Martin OK'd it ("ok for everything")
 <!-- Format: - [ ] YYYY-MM-DD · Step NN · question or blocker · what you need from me -->
 
 ---
@@ -49,8 +49,8 @@
 | 11 | Breadcrumbs & copy | MVP | ✅ | 2026-11-28 | 2026-11-28 | fd02f47 (11a), 2bb48fc (fix), d6bf770 (11b) |
 | 12 | MVP hardening & release v0.1.0 | MVP | ✅ | 2026-11-28 | 2026-11-29 | 0d249f4, tag v0.1.0 (release run 46251181812) |
 | 12b | UI redesign: Native look (ADR 032) | v1 | ✅ | 2026-11-29 | 2026-11-29 | 7026fb6 … eab8cf2, released in v0.2.0 (5cd5a79) |
-| 13 | Advanced search (regex, keys/values) | v1 | ✅ | 2026-11-29 | 2026-11-29 | d99e98c (13a), 13b (the commit after 4fbd8a0) |
-| 14 | JSONPath queries | v1 | ✅ | 2026-11-29 | 2026-11-29 | bdc4d30 (14a), 14b = the commit after it |
+| 13 | Advanced search (regex, keys/values) | v1 | ✅ | 2026-11-29 | 2026-11-29 | 786b7dd (13a), ab09587 (13b) |
+| 14 | JSONPath queries | v1 | ✅ | 2026-11-29 | 2026-11-29 | bdc4d30 (14a), 1569a61 (14b) |
 | 15 | Bookmarks | v1 | ⬜ | | | |
 | 16 | NDJSON / JSON Lines | v1 | ⬜ | | | |
 | 16b | Table / grid view (added 2026-11-29, ADR 037) | v1 | ⬜ | | | |
@@ -797,9 +797,9 @@ Newest first. One entry per Claude Code session (keep each entry 3–6 lines).
 ### 2026-11-29 (15) · Step 14 JSONPath queries
 - Did: 14a core (RFC 9535 parser with positions, DOM-free document-order walk with state bit sets, direct singular lookups in filters, parallel streamed units with seeks, `SearchHandle` behind a `Results` trait; CTS 715/715 vendored, oracle vs `serde_json_path`, fuzz 285 k runs, benches, 2 GB timings); 14b app (`$` toggle with auto mode, examples popup, caret errors, wait for the index, bracket-only highlight, preview cap), ADR 040
 - Tests: 395 passed, 0 failed, 13 ignored; clippy, fmt, deny clean; 2 GB `$..price` 0.82 / 1.12 s, first result 1.8–2.9 ms (6 of 12 cores, `nice`)
-- Commits: bdc4d30 (14a), 14b after it. Not pushed
+- Commits: bdc4d30 (14a), 1569a61 (14b). Martin checked and OK'd it (2026-11-30); pushed after `scripts/ci-local.sh`
 - Found on the way: `serde_json_path` 0.7.2 ignores negative indices in filter queries (oracle avoids them; tested directly)
-- Next: step 15 when Martin says so
+- Next: step 15 (Martin starts it in a new chat); step 13 hashes in the phase table updated after the reorder (786b7dd / ab09587)
 
 ### 2026-11-29 (14) · Step 13 advanced search
 - Did: 13a core (regex engine with match rules + readable errors, keys / values scope via string-state checkpoints and a SIMD cursor, oracle / cancel / fuzz tests, benches, 2 GB timings); 13b app (`.*`, `All ▾` chip, inline error, remembered options, narrow-field layout, kittests, egui-mcp check), ADR 038
