@@ -1,9 +1,10 @@
 name: CI
 
+# Manual only: the repo is private and Actions minutes are limited (macOS counts 10×), so
+# checks run locally (scripts/ci-local.sh) and CI is started by hand, e.g. before a release:
+# Actions tab → CI → Run workflow, or `gh workflow run CI` (ADR 042).
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}

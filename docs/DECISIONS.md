@@ -329,7 +329,7 @@ Short ADR-style entries for technical choices made inside a step. Newest last.
 - The old v0.1.0 / v0.2.0 releases were re-created on the public `main` (same files and notes), so no public tag points at code any more.
 - The app's About link and crash-report "New issue" URL, README links, the Windows `README.txt` and `Cargo.toml` `repository` point at `MartinHar/braceray`.
 - A first attempt the same day used a separate public `braceray-releases` repo and a token secret; replaced by this layout before anything was released there.
-**Consequences:** Actions minutes on the private repo are limited (2,000 / month on the free plan, macOS runners count 10×); CI stays rare and local checks (`scripts/ci-local.sh`) remain the rule. The old code commits are no longer reachable from the public repo's branches or tags, but GitHub may keep serving them by commit hash, and earlier clones keep them (they were MIT-licensed, ADR 043).
+**Consequences:** Actions minutes on the private repo are limited (2,000 / month on the free plan, macOS runners count 10×; one full CI run costs about 130–150). So `ci.yml` runs only when started by hand (`workflow_dispatch`: Actions tab or `gh workflow run CI`), e.g. before a release, and local checks (`scripts/ci-local.sh`) remain the rule. `release.yml` still runs on tags. The old code commits are no longer reachable from the public repo's branches or tags, but GitHub may keep serving them by commit hash, and earlier clones keep them (they were MIT-licensed, ADR 043).
 
 ## 043 · 2026-11-30 · Release · Freeware license instead of MIT
 **Context:** With the code repo private (ADR 042), Martin decided Braceray is free to use but not open source: nobody may change the code. MIT allowed modification and redistribution.
