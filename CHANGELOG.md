@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - On the narrowest windows the search field hides its × button (Esc still clears) and shrinks the scope chip to its arrow, so the typed text keeps room.
+- Downloads and issues moved to the public [braceray-releases](https://github.com/MartinHar/braceray-releases) repository; the About window and the crash report's "New issue" link go there.
 
 ## [0.2.0] - 2026-11-29
 

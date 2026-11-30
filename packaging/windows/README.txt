@@ -12,5 +12,5 @@ Open with -> Choose another app -> More apps -> Look for another app
 on this PC -> select Braceray.exe.
 
 Braceray never sends your data anywhere.
-Source, issues and updates: https://github.com/MartinHar/braceray
+Downloads, issues and updates: https://github.com/MartinHar/braceray-releases
 Third-party licenses: THIRD_PARTY_LICENSES.md
