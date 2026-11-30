@@ -51,7 +51,7 @@
 | 12b | UI redesign: Native look (ADR 032) | v1 | ✅ | 2026-11-29 | 2026-11-29 | 7026fb6 … eab8cf2, released in v0.2.0 (5cd5a79) |
 | 13 | Advanced search (regex, keys/values) | v1 | ✅ | 2026-11-29 | 2026-11-29 | 786b7dd (13a), ab09587 (13b) |
 | 14 | JSONPath queries | v1 | ✅ | 2026-11-29 | 2026-11-29 | bdc4d30 (14a), 1569a61 (14b) |
-| 15 | Bookmarks | v1 | ✅ | 2026-11-30 | 2026-11-30 | 15a, 15b (see git log) |
+| 15 | Bookmarks | v1 | ✅ | 2026-11-30 | 2026-11-30 | 270415e (15a), 42d2038 (15b) |
 | 16 | NDJSON / JSON Lines | v1 | ⬜ | | | |
 | 16b | Table / grid view (added 2026-11-29, ADR 037) | v1 | ⬜ | | | |
 | 17 | Export JSON / CSV · release v1.0.0 | v1 | ⬜ | | | |
@@ -828,7 +828,7 @@ Newest first. One entry per Claude Code session (keep each entry 3–6 lines).
 ### 2026-11-30 (1) · Step 15 Bookmarks
 - Did: 15a core (`bookmarks` store with lenient load + LRU, identity check, `resolve` by offset or JSONPath, `describe`; `jsonpath::resolve_paths` on the evaluator's direct singular lookup); 15b app (`bookmarks.json` loaded / saved off the UI thread, Ctrl/Cmd+B + context menu, ★ in both gutters, sidebar section with rename / drag / delete / copy all / keyboard, F2 / Shift+F2, Ctrl/Cmd+Shift+B), ADR 041
 - Tests: 416 passed, 0 failed, 13 ignored (+10 core, +7 kittests, +4 doctests); clippy, fmt, deny clean; egui-mcp check on `orders_10m.json` incl. restart and a minified (regenerated) copy
-- Commits: 15a, 15b (hashes in git log; not pushed)
+- Commits: 270415e (15a), 42d2038 (15b); not pushed
 - Next: Martin checks step 15; then step 16 (NDJSON)
 
 ### 2026-11-29 (15) · Step 14 JSONPath queries
