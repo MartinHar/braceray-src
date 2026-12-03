@@ -12,6 +12,11 @@
 //! Numbers and literals (`true`, `false`, `null`) are values. A match counts only if it
 //! lies inside one token of the wanted kind, so `": "` across a key and its value, or a
 //! match on `{`, `,` or whitespace, counts only in [`Scope::All`].
+//!
+//! **JSON Lines** (step 16): a raw newline can't be inside a valid string, so every line
+//! starts outside a string. The checkpoints and the cursor restart the string state at
+//! each `\n`, and a string token or a key's `:` never reaches past one, so an invalid
+//! line can't change how the next lines are read.
 
 use rayon::prelude::*;
 
@@ -29,12 +34,20 @@ pub(crate) const STATE_BLOCK: usize = 64 << 10;
 #[derive(Debug, Default)]
 pub(crate) struct StringStates {
     states: Vec<ScanState>,
+    /// Restart the string state at every newline (JSON Lines).
+    json_lines: bool,
 }
 
 impl StringStates {
     /// Computes the checkpoints in parallel on the current rayon pool. Adds the byte count
-    /// to `progress`. `None` if cancelled.
-    pub(crate) fn build(bytes: &[u8], cancel: &CancelToken, progress: &Progress) -> Option<Self> {
+    /// to `progress`. `None` if cancelled. `json_lines`: every line starts outside a
+    /// string.
+    pub(crate) fn build(
+        bytes: &[u8],
+        json_lines: bool,
+        cancel: &CancelToken,
+        progress: &Progress,
+    ) -> Option<Self> {
         let simd = simd::best();
         let summaries = bytes
             .par_chunks(STATE_BLOCK)
@@ -42,12 +55,27 @@ impl StringStates {
                 if cancel.is_cancelled() {
                     return None;
                 }
-                chunk::summarize(&simd, c, cancel, progress)
+                let summary = chunk::summarize(&simd, c, cancel, progress)?;
+                // JSON Lines: a block with a newline ends in the state of its last line,
+                // read from a fresh start (the byte after a newline is never escaped).
+                let tail = json_lines
+                    .then(|| memchr::memrchr(b'\n', c))
+                    .flatten()
+                    .map(|nl| {
+                        let mut state = ScanState::default();
+                        simd::scan(&simd, &c[nl + 1..], &mut state, |_, _| {});
+                        state
+                    });
+                Some((summary, tail))
             })
             .collect::<Option<Vec<_>>>()?;
-        Some(StringStates {
-            states: chunk::start_states(&summaries),
-        })
+        let mut states = Vec::with_capacity(summaries.len());
+        let mut state = ScanState::default();
+        for (summary, tail) in &summaries {
+            states.push(state);
+            state = tail.unwrap_or_else(|| chunk::advance(state, summary));
+        }
+        Some(StringStates { states, json_lines })
     }
 }
 
@@ -135,14 +163,15 @@ impl<'a> ScopeCursor<'a> {
         let bit = 1u64 << (p - self.block_start);
         if self.block.in_string & bit != 0 {
             // Inside a string (or on its opening quote): the close is the next real quote.
-            let Some(close) = self.next_quote_after(p) else {
-                return Token {
+            // An unclosed string (JSON Lines: one cut by its line end) is a value.
+            return match self.next_quote_after(p) {
+                Some(close) if self.bytes[close] == b'"' => self.string_token(p, close),
+                end => Token {
                     from: p,
-                    end: bytes.len(),
+                    end: end.unwrap_or(bytes.len()),
                     kind: Kind::Value,
-                };
+                },
             };
-            return self.string_token(p, close);
         }
         match bytes[p] {
             b'"' if self.block.escaped & bit == 0 => self.string_token(p, p),
@@ -164,7 +193,10 @@ impl<'a> ScopeCursor<'a> {
     /// The string token closed by the quote at `close` (`from` is a byte inside it).
     fn string_token(&self, from: usize, close: usize) -> Token {
         let mut i = close + 1;
-        while i < self.bytes.len() && is_json_ws(self.bytes[i]) {
+        while i < self.bytes.len()
+            && is_json_ws(self.bytes[i])
+            && !(self.states.json_lines && self.bytes[i] == b'\n')
+        {
             i += 1;
         }
         let kind = if self.bytes.get(i) == Some(&b':') {
@@ -179,10 +211,11 @@ impl<'a> ScopeCursor<'a> {
         }
     }
 
-    /// The first unescaped quote after `p`, moving the cursor forward.
+    /// The first unescaped quote after `p` (JSON Lines: or newline), moving the cursor
+    /// forward.
     fn next_quote_after(&mut self, p: usize) -> Option<usize> {
         let rel = p - self.block_start;
-        let mut mask = self.block.string_quotes() & !(u64::MAX >> (63 - rel));
+        let mut mask = self.stops() & !(u64::MAX >> (63 - rel));
         loop {
             if mask != 0 {
                 return Some(self.block_start + mask.trailing_zeros() as usize);
@@ -192,8 +225,18 @@ impl<'a> ScopeCursor<'a> {
                 return None;
             }
             self.load_next();
-            mask = self.block.string_quotes();
+            mask = self.stops();
         }
+    }
+
+    /// Bytes that end a string in the loaded block.
+    fn stops(&self) -> u64 {
+        let newlines = if self.states.json_lines {
+            self.block.raw.newline
+        } else {
+            0
+        };
+        self.block.string_quotes() | newlines
     }
 
     /// Loads the 64-byte block holding `p`, moving forward from the loaded block when it
@@ -235,8 +278,26 @@ impl<'a> ScopeCursor<'a> {
             self.simd.classify(&padded).truncate(src.len())
         };
         self.block = simd::finish_block(&self.simd, raw, &mut self.after);
+        if self.states.json_lines {
+            restart_at_newlines(&mut self.block, &mut self.after);
+        }
         self.block_start = start;
     }
+}
+
+/// JSON Lines: every newline is outside a string. A string still open at a newline (an
+/// invalid line) is closed there: the in-string bits from that newline on are flipped,
+/// lowest such newline first. Escapes need no fix (a newline is never a backslash).
+fn restart_at_newlines(block: &mut Block, after: &mut ScanState) {
+    let mut open = block.raw.newline & block.in_string;
+    if open == 0 {
+        return;
+    }
+    while open != 0 {
+        block.in_string ^= u64::MAX << open.trailing_zeros();
+        open = block.raw.newline & block.in_string;
+    }
+    after.in_string_carry = ((block.in_string as i64) >> 63) as u64;
 }
 
 /// Bytes of a number or literal run (anything outside strings that isn't whitespace or
@@ -253,7 +314,7 @@ mod tests {
     use super::*;
 
     fn states(bytes: &[u8]) -> StringStates {
-        StringStates::build(bytes, &CancelToken::new(), &Progress::default()).unwrap()
+        StringStates::build(bytes, false, &CancelToken::new(), &Progress::default()).unwrap()
     }
 
     /// Kind of the token at every offset, one letter each: K, V or '.'.

@@ -6,6 +6,7 @@ fn run(hay: &[u8], q: &SearchQuery, chunk: usize, cap: usize) -> SearchHandle {
         chunk_size: chunk,
         max_stored_results: cap,
         threads: Some(4),
+        ..SearchOptions::default()
     };
     let h = start_search(Arc::new(hay.to_vec()), q, opts, no_repaint()).unwrap();
     h.wait();

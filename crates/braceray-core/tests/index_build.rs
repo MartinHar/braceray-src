@@ -148,6 +148,7 @@ fn adaptive_mode_on_tiny_objects() {
         chunk_size: 64 << 10,
         memory_budget: 1 << 20,
         threads: None,
+        ..IndexOptions::default()
     };
     let got = index::build_bytes(&bytes, &opts, &CancelToken::new(), &Progress::default()).unwrap();
     assert!(got.is_valid());
@@ -170,6 +171,7 @@ fn adaptive_mode_on_tiny_objects() {
         chunk_size: 4096,
         memory_budget: 24 * 20_000,
         threads: None,
+        ..IndexOptions::default()
     };
     let got = index::build_bytes(&bytes, &opts, &CancelToken::new(), &Progress::default()).unwrap();
     let depth = got.max_stored_depth().unwrap();

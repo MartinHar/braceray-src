@@ -263,5 +263,6 @@ fn dummy_container() -> Container {
         start: 0,
         end: 0,
         node: None,
+        records: false,
     }
 }

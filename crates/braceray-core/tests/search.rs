@@ -81,6 +81,7 @@ fn search(
         chunk_size: chunk,
         max_stored_results: cap,
         threads: Some(threads),
+        json_lines: false,
     };
     let h = start_search(hay, q, opts, no_repaint()).unwrap();
     h.wait();

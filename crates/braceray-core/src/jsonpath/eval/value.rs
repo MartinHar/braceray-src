@@ -62,7 +62,7 @@ impl Ctx<'_> {
     pub(crate) fn node_val(&self, c: Child) -> Val<'static> {
         let raw = c.value.slice(self.bytes);
         match c.kind {
-            ValueKind::Object | ValueKind::Array => Val::Node(c),
+            ValueKind::Object | ValueKind::Array | ValueKind::Records => Val::Node(c),
             ValueKind::String => Val::Str(Cow::Owned(string_text(raw).into_owned())),
             ValueKind::Number => number(raw).map_or(Val::Nothing, Val::Num),
             ValueKind::Bool => Val::Bool(raw == b"true"),

@@ -40,6 +40,8 @@ pub struct IndexOptions {
     pub memory_budget: u64,
     /// Worker threads; `None` uses rayon's global pool (all cores).
     pub threads: Option<usize>,
+    /// Index the bytes as JSON Lines: every non-blank line is a record (step 16).
+    pub json_lines: bool,
 }
 
 impl Default for IndexOptions {
@@ -48,6 +50,7 @@ impl Default for IndexOptions {
             chunk_size: DEFAULT_CHUNK_SIZE,
             memory_budget: 0,
             threads: None,
+            json_lines: false,
         }
     }
 }
@@ -112,7 +115,13 @@ pub fn build_bytes(
             .build()
             .ok()
     });
-    let run = || build_in_pool(simd::best(), bytes, opts, cancel, progress);
+    let run = || {
+        if opts.json_lines {
+            super::json_lines::build(bytes, opts, cancel, progress)
+        } else {
+            build_in_pool(simd::best(), bytes, opts, cancel, progress)
+        }
+    };
     match pool {
         Some(pool) => pool.install(run),
         None => run(),
@@ -261,7 +270,7 @@ fn early_error(
 }
 
 /// Newline counts per block over the whole file, in parallel.
-fn line_table(bytes: &[u8], cancel: &CancelToken) -> Result<LineTable, Error> {
+pub(super) fn line_table(bytes: &[u8], cancel: &CancelToken) -> Result<LineTable, Error> {
     let counts = bytes
         .par_chunks(LINE_BLOCK)
         .map(|b| (!cancel.is_cancelled()).then(|| memchr::memchr_iter(b'\n', b).count() as u64))

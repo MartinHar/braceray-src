@@ -9,6 +9,7 @@
 
 mod cache;
 mod read;
+mod records;
 pub(crate) mod scan;
 
 pub use cache::{DEFAULT_CACHE_BUDGET, NavCache};
@@ -41,6 +42,9 @@ pub enum ValueKind {
     Bool,
     /// `null`
     Null,
+    /// JSON Lines: the virtual list of all records, the top-level value of a JSON Lines
+    /// document ([`Navigator::root`]). Its container is [`Container::records`].
+    Records,
 }
 
 /// Half-open byte range `start..end` in the document.
@@ -94,6 +98,9 @@ pub struct Container {
     pub end: u64,
     /// The index node, if stored.
     pub node: Option<NodeRef>,
+    /// JSON Lines: the virtual array of all records (`kind` Array, `start` 0, `end` the
+    /// length, no node). Its children are the records, read from the record table.
+    pub records: bool,
 }
 
 /// One step of a path.
@@ -193,8 +200,12 @@ impl<'a> Navigator<'a> {
         self.index
     }
 
-    /// The top-level value, if there is one.
+    /// The top-level value, if there is one. For JSON Lines, the virtual list of records
+    /// ([`ValueKind::Records`], spanning the whole document), even when it is empty.
     pub fn root(&self) -> Option<Child> {
+        if self.index.is_json_lines() {
+            return Some(self.records_root());
+        }
         let pos = scan::skip_ws(self.bytes, 0, self.bytes.len());
         let mut ends = scan::Ends::unlimited(&[]);
         self.value_at(pos, self.bytes.len(), None, None, &mut ends)
@@ -210,6 +221,7 @@ impl<'a> Navigator<'a> {
         let kind = match child.kind {
             ValueKind::Object => ContainerKind::Object,
             ValueKind::Array => ContainerKind::Array,
+            ValueKind::Records => return self.records_container(),
             _ => return None,
         };
         let node = self.node_starting_at(child.value.start);
@@ -222,6 +234,7 @@ impl<'a> Navigator<'a> {
             start: child.value.start,
             end,
             node,
+            records: false,
         })
     }
 
@@ -233,6 +246,7 @@ impl<'a> Navigator<'a> {
             start: node.start(),
             end: node.end(),
             node: Some(n),
+            records: false,
         }
     }
 
@@ -250,7 +264,10 @@ impl<'a> Navigator<'a> {
     pub fn node_at_offset(&self, offset: u64) -> Location {
         let node = self.innermost_node(offset);
         let mut steps = Vec::new();
-        let mut current = node.map(|n| self.container(n));
+        let mut current = match node {
+            Some(n) => Some(self.container(n)),
+            None => self.records_container(),
+        };
         while let Some(c) = current.take() {
             let Some((idx, child)) = self.child_containing(&c, offset) else {
                 break;
@@ -271,7 +288,10 @@ impl<'a> Navigator<'a> {
             chain.push(id);
             n = self.parent(id);
         }
-        let mut path = Vec::with_capacity(chain.len() + loc.steps.len());
+        let mut path = Vec::with_capacity(chain.len() + loc.steps.len() + 1);
+        if let Some((idx, c)) = chain.last().and_then(|&top| self.record_of_node(top)) {
+            path.push(segment(idx, &c));
+        }
         for pair in chain.windows(2).rev() {
             let (child, parent) = (pair[0], pair[1]);
             let start = self.node(child).start();
@@ -293,7 +313,10 @@ impl<'a> Navigator<'a> {
             chain.push(id);
             n = self.parent(id);
         }
-        let mut out = Vec::with_capacity(chain.len() + loc.steps.len());
+        let mut out = Vec::with_capacity(chain.len() + loc.steps.len() + 1);
+        if let Some((idx, _)) = chain.last().and_then(|&top| self.record_of_node(top)) {
+            out.push(idx);
+        }
         for pair in chain.windows(2).rev() {
             let (child, parent) = (pair[0], pair[1]);
             let start = self.node(child).start();

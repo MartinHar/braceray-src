@@ -12,10 +12,10 @@
 | Field | Value |
 |---|---|
 | **Current step** | 16 — NDJSON / JSON Lines |
-| **Status** | ⬜ Not started |
-| **Current sub-task** | — |
-| **Next action** | Martin checks step 15 (bookmarks) in the app; then start step 16 when he says so |
-| **Last updated** | 2026-11-30 |
+| **Status** | 🟦 In progress |
+| **Current sub-task** | 16b app: mode from extension / banner / View toggle, records root, errors panel |
+| **Next action** | 16b: open `.ndjson` / `.jsonl` in JSON Lines mode (app passes `IndexOptions::json_lines` + `SearchOptions::json_lines`), then the records root row and the errors panel |
+| **Last updated** | 2026-12-03 |
 | **Last session by** | Claude Code |
 | **Latest version** | [v0.2.0](https://github.com/MartinHar/braceray/releases/tag/v0.2.0) (2026-11-29, Native UI preview; 12b visual checks still open) |
 | **CI on `main`** | Run 46250420547 (commit 0d249f4): Windows ✅ macOS ✅ Linux ✅ fixtures + benches ✅ deny ✅ · Release run 46251181812 ✅ |
@@ -29,6 +29,7 @@
 - [x] 2026-11-29 · Step 17 · Martin (Windows check): can v1 convert UTF-16 files? · Resolved: yes, "Convert to UTF-8…" on the encoding error screen, planned in step 17 (spec + ADR 031)
 - [x] 2026-11-29 · Step 12b · Also offer the five directions as layout settings + a "Layout" preset menu? · Resolved: Martin: not at all. One layout (Native) only (ADR 032)
 - [x] 2026-11-29 · Step 20 (planned) · JSON Schema validation wants the `jsonschema` crate (MIT, default features off) as a new core dependency · OK to add it when step 20 starts? Not blocking now; fallback is a built-in validator for a keyword subset · Resolved 2026-11-30: Martin OK'd it ("ok for everything")
+- [x] 2026-11-30 · Release · Freezr layout (ADR 042, 25e938e) + freeware license (ADR 043, d0f3003) · Resolved: private `braceray-src` (full history, tags, release copies); public `MartinHar/braceray` = one downloads-only commit 6585b74, v0.1.0 / v0.2.0 tags moved there (same releases, files and download counts), private vulnerability reporting on. Left for Martin: delete the archived `braceray-releases` (needs `delete_repo` scope); optionally delete the public repo's 31 old CI runs / 9 artifacts (Actions tab) and turn Actions off there
 <!-- Format: - [ ] YYYY-MM-DD · Step NN · question or blocker · what you need from me -->
 
 ---
@@ -52,7 +53,7 @@
 | 13 | Advanced search (regex, keys/values) | v1 | ✅ | 2026-11-29 | 2026-11-29 | 786b7dd (13a), ab09587 (13b) |
 | 14 | JSONPath queries | v1 | ✅ | 2026-11-29 | 2026-11-29 | bdc4d30 (14a), 1569a61 (14b) |
 | 15 | Bookmarks | v1 | ✅ | 2026-11-30 | 2026-11-30 | 270415e (15a), 42d2038 (15b) |
-| 16 | NDJSON / JSON Lines | v1 | ⬜ | | | |
+| 16 | NDJSON / JSON Lines | v1 | 🟦 | 2026-11-30 | | |
 | 16b | Table / grid view (added 2026-11-29, ADR 037) | v1 | ⬜ | | | |
 | 17 | Export JSON / CSV · release v1.0.0 | v1 | ⬜ | | | |
 | 18 | Diff two files · release v2.0.0 | v2 | ⬜ | | | |
@@ -104,7 +105,8 @@ Fill in with real measurements (details and machine info in `docs/PERF.md`). Mar
 | Expand 1M-child node | < 200 ms | < 0.01 ms in the app (groups); 10M array 56 ns bench; deep group children ~110 ms warm in the background | M3P | 07 | ✅ |
 | Scrolling p99 frame time | < 16 ms | tree: p99 0.94 ms, max 1.15 ms (10 M rows, drag); raw view: thumb drag on `orders_min_2g` CPU frame p99 7.2 / max 15.4 ms, paging p99 8.8 ms, 200 MB string p99 10.7 ms; results list (2.45 M rows) p99 4.5 / max 6.0 ms | M3P | 07/08/10 | ✅ |
 | App memory excl. mapped file | < 300 MB + index | 476 MB with a 471 MB index (≈ 5 MB besides it), peak 979 MB during the build; 5 MB re-opened from cache (`alloc-stats` build) | M3P | 12 | ✅ |
-| Index memory (% of file) | ≤ 25 % | 21.9 % (pretty) / 4.2 % (minified, adaptive) | M3P | 04 | ✅ |
+| Index memory (% of file) | ≤ 25 % | 21.9 % (pretty) / 4.2 % (minified, adaptive); JSON Lines `logs_1g.ndjson` 12.8 % (adaptive) | M3P | 04/16 | ✅ |
+| JSON Lines full index (1 GB) | same as JSON (< 2.5 s) | 0.28 s (3.87 GB/s), 4.29 M records, warm, best of 3 | M3P | 16 | ✅ |
 | Diff 2 × 1 GB, warm | < 30 s | | | 18 | — |
 
 ---
@@ -812,6 +814,42 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 - With duplicate keys, a path finds the first member, so a bookmark on a later duplicate moves to the first one after the file changes.
 - Adding and finding bookmarks needs the full index (like JSONPath).
 
+### Step 16 — NDJSON / JSON Lines
+**Status:** 🟦 In progress · **Started:** 2026-11-30 · **Finished:** —
+
+**Plan**
+- 16a core
+  - [x] `IndexOptions::json_lines`; `index::records`: `Records { starts (line start of every non-blank line), errors: Vec<RecordError { record, error: JsonError }> }`, `Index::records()`; JSON Lines index keeps `validation = Valid` (errors live per record)
+  - [x] Parallel builder: newline-aligned chunks, the reference `Parser` re-armed per line (a raw `\n` can't be inside a valid string, so every `\n` ends a record); bad line → error recorded, unclosed nodes end at the error, next line goes on; `\r\n`, blank lines, trailing newline; adaptive mode = smallest depth limit of all chunks; progress + cancel
+  - [x] Detection: `.ndjson` / `.jsonl` / `.ldjson` by extension; by content: the first two non-blank lines are each one complete value, the first ends on its line (pretty JSON never matches)
+  - [x] Navigator: virtual records root (`Container::records`), children / counts / `child_containing` from the record table; `node_at_offset`, `path_of`, `address_of` start with the record index
+  - [x] JSONPath: `$` = each record (per-record root, filters' `$` too); job units = runs of records; `first` / `resolve_paths` / bookmarks: first path segment = record
+  - [x] Keys/values search: string state resets at every newline in JSON Lines mode
+  - [x] Cache: format version 2, flag + record table + error list; the mode is part of the stamp
+  - [x] Tests: detection (true / false positives), per-line serde oracle proptest (validity, nodes, search counts, JSONPath results), invalid-line fixture (exact line / column list), `\r\n`, cache round trip, cancel; bench `index_ndjson`
+- 16b app
+  - [ ] Mode from extension / banner "This looks like JSON Lines…" (remembered per file) / View menu toggle
+  - [ ] Tree root "Records (N)", grouped, `#line` labels, invalid records with red ⚠ + message
+  - [ ] Errors panel "N invalid lines" (line numbers + messages, click = jump)
+  - [ ] Paths `#line $.a.b` (breadcrumb, results, copy), JSONPath hint "$ = each record"
+  - [ ] Raw view: Original by default, Pretty per selected record
+  - [ ] kittests: records root, errors panel, detection banner; egui-mcp check on `logs_1g.ndjson`
+  - [ ] Docs: ADR, CHANGELOG, README, PERF
+
+**Acceptance criteria** (copied from the step file)
+- [x] `logs_1g.ndjson` indexes within the same targets as JSON of the same size. (core: 0.28 s, 12.8 % of the file; app check in 16b)
+- [ ] A file with invalid lines sprinkled in: all valid records browsable, exact list of invalid lines with line/column.
+- [x] Search counts and JSONPath results equal a per-line serde oracle. (`tests/json_lines.rs` proptests)
+- [x] `\r\n` files work. A JSON file with pretty multi-line objects is **not** misdetected as NDJSON. (core; banner in 16b)
+
+**Quality gates (last run)** 2026-12-03, after 16a
+- [x] fmt · [x] clippy · [x] tests (431 passed, 0 failed, 14 ignored) · [x] cargo deny · [x] benches (`index_100m`, `search_scope_100m` within noise; new `index_ndjson_100m` 30 ms)
+
+**Notes (16a)**
+- The "invalid lines" criterion is met in core (exact record / line / column list equals the JSON builder on each line alone); the browsable tree and errors panel come in 16b.
+- JSONPath skips invalid records (a partial parse would give results the line doesn't hold); search still finds text in them.
+- Switching a file between JSON and JSON Lines mode discards its cache entry (the mode is in the stamp) and rebuilds.
+
 ---
 
 ## Session log
@@ -824,6 +862,18 @@ Newest first. One entry per Claude Code session (keep each entry 3–6 lines).
 - Commits: abc1234, def5678
 - Next: …
 -->
+
+### 2026-12-03 · Step 16a core done
+- Root cleanup: `.DS_Store` files, `target/debug`, `target/tmp`, `fuzz/target` (target 23 → 12 GB); kept `target/ci`, `criterion`, `bench-fixtures`, `fixtures-data`, `fuzz/corpus`
+- Did: fixed the two test files that didn't compile, cache test for format v2; JSONPath skips invalid records; new `tests/json_lines.rs` (per-line oracle proptests: records / errors / paths / adaptive / keys-values search / JSONPath vs `serde_json_path`; fixture, detection false positives, bookmarks, cancel, progress), `tests/json_lines_big.rs` (ignored, 1 GB), cache round trip, bench `index_ndjson_100m`
+- Tests: 431 passed, 0 failed, 14 ignored; clippy, fmt, deny clean. `logs_1g.ndjson` 0.28 s (3.87 GB/s), index 12.8 %
+- Next: 16b app
+
+### 2026-11-30 (2) · Step 16 start + releases repo
+- Did: step 16 plan; 16a core code written, uncommitted and untested: `index::records` (`Records`, `RecordError`), parallel JSON Lines builder (`index/json_lines.rs`, per-line `Parser::run_record`), sniff = first line one complete value, `has_json_lines_extension`, cache format v2 (record sections, mode in the stamp), navigator records root (`ValueKind::Records`, `Container::records`, `nav/records.rs`), JSONPath `$` = each record (`first_in_document` for bookmarks). Releases-repo switch (ADR 042) committed separately and checked in a clean worktree
+- Tests: app 0 failed on 6ce202b (worktree); step 16 code: only `detect` + `json_lines` unit tests run (the app doesn't compile yet: `ValueKind::Records` matches)
+- Commits: 6ce202b, d0f3003, 25e938e, pushed to the new private `braceray-src` (origin; old remote renamed `public-old`). public `braceray` rebuilt as downloads-only (6585b74), `braceray-releases` archived; CI run on braceray-src found a Windows-only test bug (fixed 76ea33f, not yet re-run on Windows); CI is now manual (afa2c57)
+- Next: 16a tests, then app matches
 
 ### 2026-11-30 (1) · Step 15 Bookmarks
 - Did: 15a core (`bookmarks` store with lenient load + LRU, identity check, `resolve` by offset or JSONPath, `describe`; `jsonpath::resolve_paths` on the evaluator's direct singular lookup); 15b app (`bookmarks.json` loaded / saved off the UI thread, Ctrl/Cmd+B + context menu, ★ in both gutters, sidebar section with rename / drag / delete / copy all / keyboard, F2 / Shift+F2, Ctrl/Cmd+Shift+B), ADR 041

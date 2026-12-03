@@ -143,6 +143,7 @@ mod tests {
             chunk_size: 512,
             max_stored_results: 100,
             threads: Some(2),
+            json_lines: false,
         };
         let h = start_search(
             Arc::new(bytes.to_vec()),

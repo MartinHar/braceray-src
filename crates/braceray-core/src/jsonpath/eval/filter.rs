@@ -54,7 +54,7 @@ impl Ctx<'_> {
     /// The value of a singular query (its first node), or Nothing.
     fn singular(&self, q: &Query, cur: &Child) -> Result<Val<'static>, Error> {
         let start = if q.absolute {
-            match self.root {
+            match self.root.get() {
                 Some(r) => r,
                 None => return Ok(Val::Nothing),
             }
@@ -75,7 +75,8 @@ impl Ctx<'_> {
             let Some(c) = self.nav.container_of(&node) else {
                 return Ok(None);
             };
-            let (is_array, sel) = (node.kind == ValueKind::Array, &seg.selectors[0]);
+            let is_array = matches!(node.kind, ValueKind::Array | ValueKind::Records);
+            let sel = &seg.selectors[0];
             let target = match sel {
                 Selector::Name(_) if is_array => return Ok(None),
                 Selector::Index(_) if !is_array => return Ok(None),
@@ -88,8 +89,9 @@ impl Ctx<'_> {
                 }
                 _ => None,
             };
-            if let Some(t) = target.filter(|&t| t >= CHECKPOINT_EVERY) {
-                // Far into an array: jump there with the checkpoint table.
+            if let Some(t) = target.filter(|&t| t >= CHECKPOINT_EVERY || c.records) {
+                // Far into an array: jump there with the checkpoint table (records: the
+                // record table).
                 match self.nav.children(&c, t..t + 1).first() {
                     Some(&ch) => node = ch,
                     None => return Ok(None),
@@ -202,7 +204,7 @@ impl Ctx<'_> {
             if let Some(v) = self.absolute.borrow().get(&key) {
                 return Ok(Rc::clone(v));
             }
-            let Some(root) = self.root else {
+            let Some(root) = self.root.get() else {
                 return Ok(Rc::default());
             };
             let v = Rc::new(self.nodelist(q, root, usize::MAX)?);

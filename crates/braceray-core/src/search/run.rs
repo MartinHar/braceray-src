@@ -61,6 +61,8 @@ pub(crate) struct Shared {
     pub progress: Progress,
     pub repaint: Repaint,
     pub started: Instant,
+    /// Keys / values scope over JSON Lines ([`SearchOptions::json_lines`](super::SearchOptions)).
+    json_lines: bool,
     /// String states of a keys / values search, computed before the chunks are scanned.
     states: OnceLock<StringStates>,
     next_chunk: AtomicUsize,
@@ -104,6 +106,7 @@ impl Shared {
         engine: Engine,
         chunk_size: u64,
         cap: usize,
+        json_lines: bool,
         repaint: Repaint,
     ) -> Shared {
         let len = (*hay).as_ref().len() as u64;
@@ -125,6 +128,7 @@ impl Shared {
             progress: Progress::new(passes * len),
             repaint,
             started: Instant::now(),
+            json_lines,
             states: OnceLock::new(),
             next_chunk: AtomicUsize::new(0),
             active: AtomicUsize::new(0),
@@ -173,7 +177,7 @@ impl Shared {
         self.active.store(1, Ordering::SeqCst);
         let me = self.clone();
         on_pool(move || {
-            let states = StringStates::build(me.bytes(), &me.cancel, &me.progress);
+            let states = StringStates::build(me.bytes(), me.json_lines, &me.cancel, &me.progress);
             if let Some(states) = states {
                 let _ = me.states.set(states);
                 me.active.fetch_add(workers, Ordering::SeqCst);

@@ -301,7 +301,8 @@ fn patch(entry: &Path, at: u64, bytes: &[u8]) {
 #[test]
 fn other_format_or_app_version_is_rebuilt() {
     check_damage("format version 0", |p, _| patch(p, 8, &0u32.to_le_bytes()));
-    check_damage("format version 2", |p, _| patch(p, 8, &2u32.to_le_bytes()));
+    check_damage("format version 3", |p, _| patch(p, 8, &3u32.to_le_bytes()));
+    check_damage("format version 1", |p, _| patch(p, 8, &1u32.to_le_bytes()));
     check_damage("app version", |p, _| {
         patch(p, 16, b"0.0.0-old\0\0\0\0\0\0\0")
     });
@@ -504,4 +505,59 @@ proptest! {
         let cached = env.cache.load(&doc, &opts, &CancelToken::new());
         prop_assert_eq!(cached.as_ref(), Some(&built));
     }
+}
+
+#[test]
+fn json_lines_entry_round_trips_with_its_records() {
+    let env = Env::new(all_sizes());
+    let mut text = Vec::new();
+    for i in 0..3000 {
+        if i % 97 == 5 {
+            text.extend_from_slice(b"{\"broken\": \r\n");
+        } else {
+            text.extend_from_slice(format!("{{\"id\":{i},\"tags\":[\"a\",\"b\"]}}\n").as_bytes());
+        }
+    }
+    let path = env.file("logs.ndjson", &text);
+    let doc = Document::open(&path).unwrap();
+    let lines = IndexOptions {
+        json_lines: true,
+        ..IndexOptions::default()
+    };
+    let load = |opts: &IndexOptions| {
+        let l = load_or_build(
+            &doc,
+            opts,
+            Some(&env.cache),
+            &CancelToken::new(),
+            &Progress::default(),
+        )
+        .unwrap();
+        if let Some(w) = l.pending_write {
+            w.join().unwrap().unwrap();
+        }
+        (l.index, l.source)
+    };
+    let (built, src) = load(&lines);
+    assert_eq!(src, IndexSource::Built);
+    let records = built.records().unwrap();
+    assert_eq!(records.len(), 3000);
+    assert_eq!(records.errors().len(), 31);
+
+    let (cached, src) = load(&lines);
+    assert_eq!(src, IndexSource::Cache);
+    assert!(cached.is_from_cache());
+    assert_eq!(*cached, *built);
+    let nav = Navigator::new(doc.bytes(), &cached);
+    assert_eq!(
+        nav.record(2999).unwrap().value.slice(doc.bytes()),
+        br#"{"id":2999,"tags":["a","b"]}"#
+    );
+
+    // The other mode doesn't use the JSON Lines entry: it is rebuilt as JSON (invalid).
+    let (json, src) = load(&IndexOptions::default());
+    assert_eq!(src, IndexSource::Built);
+    assert!(json.records().is_none());
+    assert!(!json.is_valid());
+    assert_eq!(load(&IndexOptions::default()).1, IndexSource::Cache);
 }

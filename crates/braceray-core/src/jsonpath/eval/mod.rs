@@ -14,6 +14,10 @@
 //!
 //! Filters use a small nodelist evaluator (RFC order and duplicates, which `count()`
 //! needs) over the candidate's subtree.
+//!
+//! **JSON Lines** (step 16): `$` is each record in turn. [`Ctx::walk`] and [`Ctx::first`]
+//! run the query once per record (records whose value starts in the unit), with the
+//! record as the root of absolute queries inside filters too.
 
 mod filter;
 mod value;
@@ -77,7 +81,11 @@ pub(crate) struct Ctx<'a> {
     pub bytes: &'a [u8],
     cancel: &'a CancelToken,
     ticks: Cell<u32>,
-    root: Option<Child>,
+    /// The value `$` stands for: the document's top-level value, or (JSON Lines) the
+    /// record being evaluated.
+    root: Cell<Option<Child>>,
+    /// JSON Lines: the records container (`$` = each record).
+    records: Option<Container>,
     /// Results of absolute queries inside filters (they don't depend on `@`).
     absolute: RefCell<HashMap<*const Query, Rc<Vec<Child>>>>,
     /// Patterns of `match()` / `search()` that came from the document.
@@ -88,12 +96,16 @@ impl<'a> Ctx<'a> {
     pub fn new(nav: Navigator<'a>, cancel: &'a CancelToken) -> Self {
         let bytes = nav.bytes();
         let root = nav.root();
+        let records = root
+            .and_then(|r| nav.container_of(&r))
+            .filter(|c| c.records);
         Ctx {
             nav,
             bytes,
             cancel,
             ticks: Cell::new(0),
-            root,
+            root: Cell::new(root),
+            records,
             absolute: RefCell::default(),
             regexes: RefCell::default(),
         }
@@ -112,14 +124,63 @@ impl<'a> Ctx<'a> {
     /// The first value `query` selects from the root, in document order. A singular query
     /// (names and indices only) is followed directly; others walk the document.
     pub fn first(&self, query: &Query) -> Result<Option<Child>, Error> {
-        let Some(root) = self.root else {
+        if self.records.is_some() {
+            let n = self.nav.records().map_or(0, |r| r.len());
+            for k in 0..n {
+                self.tick()?;
+                let Some(record) = self.enter_record(k) else {
+                    continue;
+                };
+                if let Some(found) = self.first_from(query, record)? {
+                    return Ok(Some(found));
+                }
+            }
+            return Ok(None);
+        }
+        match self.root.get() {
+            Some(root) => self.first_from(query, root),
+            None => Ok(None),
+        }
+    }
+
+    /// The first value `query` selects with `$` addressing the whole document: for JSON
+    /// Lines, the records array (`$[k]` is record `k`), so a path from
+    /// [`Navigator::path_of`] finds its value again (bookmarks).
+    pub fn first_in_document(&self, query: &Query) -> Result<Option<Child>, Error> {
+        if self.records.is_none() {
+            return self.first(query);
+        }
+        let Some(root) = self.nav.root() else {
             return Ok(None);
         };
         if query.is_singular() {
             return self.singular_node(query, root);
         }
+        // `$[k]…` with other selectors below: evaluate inside the records it names.
+        Ok(None)
+    }
+
+    /// Record `k` becomes `$`; absolute results cached for the previous record are
+    /// dropped. `None` for an invalid record: queries skip it (its partial parse would
+    /// give results the line doesn't really hold).
+    fn enter_record(&self, k: u64) -> Option<Child> {
+        if self.nav.records()?.error_of(k).is_some() {
+            return None;
+        }
+        let record = self.nav.record(k)?;
+        self.root.set(Some(record));
+        if !self.absolute.borrow().is_empty() {
+            self.absolute.borrow_mut().clear();
+        }
+        Some(record)
+    }
+
+    fn first_from(&self, query: &Query, root: Child) -> Result<Option<Child>, Error> {
+        if query.is_singular() {
+            return self.singular_node(query, root);
+        }
         let mut first = None;
-        self.walk(query, Unit::all(), &mut |c| {
+        self.walk_from(query, root, Unit::all(), &mut |c| {
             first.get_or_insert(c);
         })?;
         Ok(first)
@@ -132,9 +193,36 @@ impl<'a> Ctx<'a> {
         unit: Unit<'_>,
         emit: &mut dyn FnMut(Child),
     ) -> Result<(), Error> {
-        let Some(root) = self.root else {
+        if self.records.is_some() {
+            let Some(records) = self.nav.records() else {
+                return Ok(());
+            };
+            // Records whose line starts in the unit (job units are cut at line starts).
+            let starts = records.starts();
+            let from = starts.partition_point(|&s| s < unit.lo);
+            let to = starts.partition_point(|&s| s < unit.hi);
+            for k in from..to {
+                self.tick()?;
+                if let Some(record) = self.enter_record(k as u64) {
+                    self.walk_from(query, record, Unit::all(), emit)?;
+                }
+            }
             return Ok(());
-        };
+        }
+        match self.root.get() {
+            Some(root) => self.walk_from(query, root, unit, emit),
+            None => Ok(()),
+        }
+    }
+
+    /// [`walk`](Self::walk) with `root` as `$`.
+    fn walk_from(
+        &self,
+        query: &Query,
+        root: Child,
+        unit: Unit<'_>,
+        emit: &mut dyn FnMut(Child),
+    ) -> Result<(), Error> {
         let n = query.segments.len();
         debug_assert!(n < 64, "the parser limits segments");
         let done = 1u64 << n;

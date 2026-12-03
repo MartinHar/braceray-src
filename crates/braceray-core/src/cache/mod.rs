@@ -276,6 +276,11 @@ impl IndexCache {
         stamp: format::Stamp,
         index: &Index,
     ) -> Result<StoreOutcome, CacheError> {
+        // The entry describes the index it holds, whatever options the caller passed.
+        let stamp = format::Stamp {
+            json_lines: index.is_json_lines(),
+            ..stamp
+        };
         if let Some(reason) = self.skip_reason(identity.size) {
             return Ok(StoreOutcome::Skipped(reason));
         }
@@ -384,6 +389,7 @@ fn stamp(doc: &Document, opts: &IndexOptions) -> format::Stamp {
         mtime_nanos: mtime_nanos(id.mtime),
         content_hash: id.content_hash,
         memory_budget: opts.budget_for(doc.len()),
+        json_lines: opts.json_lines,
     }
 }
 

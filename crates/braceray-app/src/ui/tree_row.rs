@@ -71,6 +71,7 @@ pub fn kind_name(kind: ValueKind) -> &'static str {
         ValueKind::Number => "number",
         ValueKind::Bool => "boolean",
         ValueKind::Null => "null",
+        ValueKind::Records => "records",
     }
 }
 
@@ -199,6 +200,11 @@ fn value_row(w: &mut Writer<'_>, bytes: &[u8], v: &ValueRow, cut_at: Option<u64>
             if len > BIG_VALUE_BYTES && !cut_off {
                 w.badge(&format::bytes(len));
             }
+        }
+        ValueKind::Records => {
+            // Step 16b gives the records root its own row; until then, a plain count.
+            let count = v.count.map_or_else(|| "…".to_owned(), format::group_digits);
+            w.push(&format!("Records ({count})"), palette.faint);
         }
     }
 }

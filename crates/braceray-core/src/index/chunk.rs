@@ -115,26 +115,34 @@ pub(crate) fn summarize(
 /// Phase B: the real start state of every chunk (sequential, O(#chunks)).
 pub(crate) fn start_states(summaries: &[Summary]) -> Vec<ScanState> {
     let mut states = Vec::with_capacity(summaries.len());
-    let (mut escape, mut in_string) = (0u64, false);
+    let mut state = ScanState::default();
     for s in summaries {
-        states.push(ScanState {
-            escaped_carry: escape,
-            in_string_carry: if in_string { u64::MAX } else { 0 },
-        });
-        let (mut parity, mut carry) = (s.quote_parity, s.escape_carry);
-        if escape == 1 {
-            // An escape carried in flips the escape status of the byte after the leading
-            // backslash run, and the carry out if the whole chunk is that run.
-            if s.lead_end < s.len {
-                parity ^= s.lead_is_quote;
-            } else {
-                carry ^= 1;
-            }
-        }
-        in_string ^= parity;
-        escape = carry;
+        states.push(state);
+        state = advance(state, s);
     }
     states
+}
+
+/// The state after a chunk summarized by `s` that starts in `state`.
+pub(crate) fn advance(state: ScanState, s: &Summary) -> ScanState {
+    let (mut parity, mut carry) = (s.quote_parity, s.escape_carry);
+    if state.escaped_carry == 1 {
+        // An escape carried in flips the escape status of the byte after the leading
+        // backslash run, and the carry out if the whole chunk is that run.
+        if s.lead_end < s.len {
+            parity ^= s.lead_is_quote;
+        } else {
+            carry ^= 1;
+        }
+    }
+    ScanState {
+        escaped_carry: carry,
+        in_string_carry: if parity {
+            !state.in_string_carry
+        } else {
+            state.in_string_carry
+        },
+    }
 }
 
 fn classify_partial(simd: &Simd, rest: &[u8]) -> RawMasks {

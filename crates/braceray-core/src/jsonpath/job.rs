@@ -238,7 +238,9 @@ impl QueryShared {
             };
             top.pos = next;
             top.idx += 1;
-            let big = child.value.end - child.value.start > self.unit;
+            // JSON Lines: a unit walks every record whose line starts in it from the
+            // record's root, so a big record isn't split.
+            let big = child.value.end - child.value.start > self.unit && !top.c.records;
             if big && let Some(inner) = nav.container_of(&child) {
                 let link = Arc::new(SeekLink {
                     seek: Seek {

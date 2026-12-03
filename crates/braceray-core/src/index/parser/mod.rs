@@ -49,6 +49,20 @@ pub(crate) fn intern_expected(text: &str) -> Option<&'static str> {
     EXPECTED_TEXTS.iter().copied().find(|&t| t == text)
 }
 
+/// Stable number of an `expected` text (its position in the list; the record error list
+/// of the index cache stores it).
+pub(crate) fn expected_code(text: &'static str) -> u32 {
+    EXPECTED_TEXTS
+        .iter()
+        .position(|&t| t == text)
+        .map_or(u32::MAX, |p| p as u32)
+}
+
+/// The text of an [`expected_code`].
+pub(crate) fn expected_text(code: u32) -> Option<&'static str> {
+    EXPECTED_TEXTS.get(code as usize).copied()
+}
+
 pub(crate) struct Fail {
     pub(crate) offset: usize,
     pub(crate) expected: &'static str,
@@ -135,6 +149,31 @@ impl<'a> Parser<'a> {
     pub(crate) fn run(&mut self) -> Result<(), Stop> {
         while self.step()? {}
         Ok(())
+    }
+
+    /// JSON Lines: parses one record, the value starting at or after `start` in `line`
+    /// (the document bytes up to the end of the record's line, so offsets stay absolute).
+    /// The stack is reset first; on an error, the containers still open end at the error
+    /// offset (as in an invalid document) and the parser is ready for the next record.
+    pub(crate) fn run_record(&mut self, line: &'a [u8], start: usize) -> Result<(), Stop> {
+        self.bytes = line;
+        self.i = start;
+        self.expect = Expect::Value;
+        self.stack.clear();
+        let result = self.run();
+        if let Err(Stop::Invalid(f)) = &result {
+            for frame in self.stack.drain(..) {
+                if frame.node != NO_PARENT {
+                    self.nodes[frame.node as usize].set_end(f.offset as u64);
+                }
+            }
+        }
+        result
+    }
+
+    /// The stored nodes and the adaptive depth limit (JSON Lines builder).
+    pub(crate) fn into_parts(self) -> (Vec<Node>, Option<u32>) {
+        (self.nodes, self.max_stored_depth)
     }
 
     /// Parses one token (after skipping whitespace). `Ok(false)` at a valid end of input.
@@ -377,6 +416,7 @@ impl<'a> Parser<'a> {
             validation,
             max_stored_depth: self.max_stored_depth,
             len: bytes.len() as u64,
+            records: None,
         }
     }
 

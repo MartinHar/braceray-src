@@ -3,9 +3,11 @@
 
 mod build;
 pub(crate) mod chunk;
+mod json_lines;
 mod lines;
 mod node;
 mod parser;
+mod records;
 pub mod scalar;
 pub mod simd;
 mod store;
@@ -14,9 +16,11 @@ pub use build::{DEFAULT_CHUNK_SIZE, IndexOptions, build_bytes, build_bytes_with,
 
 use std::fmt;
 
+pub(crate) use json_lines::is_single_value;
 pub use lines::{LINE_BLOCK, LineTable, TextPos};
 pub use node::{ContainerKind, MAX_DEPTH, MAX_OFFSET, NO_PARENT, Node, UNKNOWN_COUNT};
 pub(crate) use parser::intern_expected;
+pub use records::{RecordError, Records};
 pub(crate) use store::NodeStore;
 
 /// The first error in an invalid document.
@@ -75,6 +79,8 @@ pub struct Index {
     pub(crate) validation: Validation,
     pub(crate) max_stored_depth: Option<u32>,
     pub(crate) len: u64,
+    /// JSON Lines: the record table (`None` for a JSON document).
+    pub(crate) records: Option<Records>,
 }
 
 impl Index {
@@ -89,6 +95,18 @@ impl Index {
     /// The line table.
     pub fn lines(&self) -> &LineTable {
         &self.lines
+    }
+
+    /// The record table of a JSON Lines document (`None` for JSON). Invalid records are
+    /// listed there; the [`validation`](Self::validation) of a JSON Lines index is always
+    /// `Valid`.
+    pub fn records(&self) -> Option<&Records> {
+        self.records.as_ref()
+    }
+
+    /// `true` for a JSON Lines index.
+    pub fn is_json_lines(&self) -> bool {
+        self.records.is_some()
     }
 
     /// Validation result.
@@ -119,7 +137,9 @@ impl Index {
     /// Bytes used by the index: heap, plus the mapped cache file when it was loaded from
     /// the index cache.
     pub fn memory_bytes(&self) -> usize {
-        self.nodes.memory_bytes() + self.lines.memory_bytes()
+        self.nodes.memory_bytes()
+            + self.lines.memory_bytes()
+            + self.records.as_ref().map_or(0, Records::memory_bytes)
     }
 
     /// `true` if the node table is a zero-copy view of an index cache file.

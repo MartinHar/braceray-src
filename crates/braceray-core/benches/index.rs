@@ -1,4 +1,5 @@
-//! Index benchmarks on a 100 MB `orders` fixture (generated into `target/bench-fixtures`).
+//! Index benchmarks on a 100 MB `orders` fixture and a 100 MB JSON Lines `logs` fixture
+//! (generated into `target/bench-fixtures`).
 //!
 //! `cargo bench -p braceray-core -- --quick` · results go to docs/PERF.md.
 
@@ -21,6 +22,22 @@ fn fixture_100m() -> Vec<u8> {
             minified: false,
         };
         gen_fixtures::orders::generate_orders(&path, opts).expect("generate fixture");
+    }
+    std::fs::read(&path).expect("read fixture")
+}
+
+/// 100 MB of JSON Lines log records (step 16), generated like the orders fixture.
+fn ndjson_100m() -> Vec<u8> {
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/bench-fixtures");
+    std::fs::create_dir_all(&dir).expect("create bench fixture dir");
+    let path = dir.join("logs_100m.ndjson");
+    if !path.exists() {
+        let opts = gen_fixtures::orders::RecordsOpts {
+            size: 100 << 20,
+            seed: 42,
+            minified: true,
+        };
+        gen_fixtures::logs::generate_ndjson(&path, opts).expect("generate fixture");
     }
     std::fs::read(&path).expect("read fixture")
 }
@@ -60,6 +77,20 @@ fn benches(c: &mut Criterion) {
             b.iter(|| index::build_bytes(&bytes, &opts, &cancel, &progress).expect("index"))
         });
     }
+    g.finish();
+
+    let logs = ndjson_100m();
+    let mut g = c.benchmark_group("index_ndjson_100m");
+    g.throughput(Throughput::Bytes(logs.len() as u64));
+    g.sample_size(10);
+    g.measurement_time(Duration::from_secs(10));
+    let opts = IndexOptions {
+        json_lines: true,
+        ..IndexOptions::default()
+    };
+    g.bench_function("json_lines_parallel", |b| {
+        b.iter(|| index::build_bytes(&logs, &opts, &cancel, &progress).expect("index"))
+    });
     g.finish();
 
     let array = million_array();

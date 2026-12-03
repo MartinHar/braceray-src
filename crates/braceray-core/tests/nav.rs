@@ -15,6 +15,7 @@ fn build(bytes: &[u8], budget: u64) -> Index {
         chunk_size: 4096,
         memory_budget: budget,
         threads: None,
+        ..IndexOptions::default()
     };
     index::build_bytes(bytes, &opts, &CancelToken::new(), &Progress::default()).unwrap()
 }

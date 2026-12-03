@@ -117,6 +117,9 @@ pub fn select(
 /// are followed directly, reading only the children up to each step's target, so this is
 /// fast even on huge files; other queries walk the document.
 ///
+/// JSON Lines: `$` is the records array here (`$[12].user` is the `user` of record 12),
+/// the address [`Navigator::path_of`] gives; only singular queries resolve.
+///
 /// # Errors
 /// [`Error::Cancelled`] when `cancel` fires.
 ///
@@ -144,7 +147,7 @@ pub fn resolve_paths(
     let mut out = Vec::with_capacity(queries.len());
     for q in queries {
         cancel.check()?;
-        out.push(ctx.first(&q.query)?);
+        out.push(ctx.first_in_document(&q.query)?);
     }
     Ok(out)
 }

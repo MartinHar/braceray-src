@@ -5,7 +5,7 @@
 //! offset  size  field
 //!      0     8  magic "BRXIDX\0\0"
 //!      8     4  format_version
-//!     12     4  flags (bit 0: invalid document, bit 1: adaptive mode)
+//!     12     4  flags (bit 0: invalid document, bit 1: adaptive mode, bit 2: JSON Lines)
 //!     16    16  app_version (UTF-8, zero padded)
 //!     32     8  file_size (with BOM)          ┐
 //!     40     8  content_len (indexed bytes)   │ must equal the
@@ -20,13 +20,18 @@
 //!    112    24  error offset, line, column
 //!    136     4  error expected length
 //!    140    64  error expected text
-//!    204    52  zero padding (header = 256 bytes)
+//!    204     8  record_count (JSON Lines)
+//!    212     8  record_error_count (JSON Lines)
+//!    220    36  zero padding (header = 256 bytes)
 //!    256        [Node; node_count]        (24 bytes each, #[repr(C)])
 //!               [u64; line_entries]       (line checkpoints)
+//!               [u64; record_count]       (record line starts)
+//!               [RecordError; record_error_count] (24 bytes each, #[repr(C)])
 //!               u64 checksum
 //! ```
-//! The checksum is xxh3-64 over the xxh3-64 of every 16 MiB block of the three sections
-//! (header, nodes, lines), so it is computed on all cores and covers every byte.
+//! The checksum is xxh3-64 over the xxh3-64 of every 16 MiB block of the five sections
+//! (header, nodes, lines, records, record errors), so it is computed on all cores and
+//! covers every byte. Version 2 added the JSON Lines flag and sections (step 16).
 
 use std::io::{self, Write};
 use std::sync::Arc;
@@ -35,7 +40,9 @@ use rayon::prelude::*;
 use xxhash_rust::xxh3::{Xxh3, xxh3_64};
 
 use super::CacheError;
-use crate::index::{Index, JsonError, LINE_BLOCK, LineTable, Node, NodeStore, Validation};
+use crate::index::{
+    Index, JsonError, LINE_BLOCK, LineTable, Node, NodeStore, RecordError, Records, Validation,
+};
 use crate::job::CancelToken;
 use crate::mmap::MappedFile;
 
@@ -43,13 +50,14 @@ use crate::mmap::MappedFile;
 pub(crate) const MAGIC: [u8; 8] = *b"BRXIDX\0\0";
 
 /// Bump on every change of the layout or of the index semantics.
-pub(crate) const FORMAT_VERSION: u32 = 1;
+pub(crate) const FORMAT_VERSION: u32 = 2;
 
 /// Header size; the node table starts here (8-byte aligned, a multiple of 64).
 pub(crate) const HEADER_LEN: usize = 256;
 
 const FLAG_INVALID: u32 = 1;
 const FLAG_ADAPTIVE: u32 = 2;
+const FLAG_JSON_LINES: u32 = 4;
 const FOUND_EOF: u32 = 0x100;
 const EXPECTED_MAX: usize = 64;
 const CHECKSUM_BLOCK: usize = 16 << 20;
@@ -64,6 +72,7 @@ pub(crate) struct Stamp {
     pub(crate) mtime_nanos: i128,
     pub(crate) content_hash: u64,
     pub(crate) memory_budget: u64,
+    pub(crate) json_lines: bool,
 }
 
 /// Total size of the encoded entry for `index`.
@@ -71,7 +80,17 @@ pub(crate) fn encoded_len(index: &Index) -> u64 {
     (HEADER_LEN
         + std::mem::size_of_val(index.nodes())
         + std::mem::size_of_val(index.lines().checkpoints())
+        + std::mem::size_of_val(record_starts(index))
+        + std::mem::size_of_val(record_errors(index))
         + 8) as u64
+}
+
+fn record_starts(index: &Index) -> &[u64] {
+    index.records().map_or(&[], Records::starts)
+}
+
+fn record_errors(index: &Index) -> &[RecordError] {
+    index.records().map_or(&[], Records::errors)
 }
 
 /// The app version stored in the header: this crate's version, zero padded.
@@ -96,6 +115,9 @@ pub(crate) fn header(index: &Index, stamp: &Stamp) -> [u8; HEADER_LEN] {
     if index.max_stored_depth().is_some() {
         flags |= FLAG_ADAPTIVE;
     }
+    if stamp.json_lines {
+        flags |= FLAG_JSON_LINES;
+    }
     let expected = &expected.as_bytes()[..expected.len().min(EXPECTED_MAX)];
 
     h[0..8].copy_from_slice(&MAGIC);
@@ -117,6 +139,8 @@ pub(crate) fn header(index: &Index, stamp: &Stamp) -> [u8; HEADER_LEN] {
     put_u64(&mut h, 128, col);
     put_u32(&mut h, 136, expected.len() as u32);
     h[140..140 + expected.len()].copy_from_slice(expected);
+    put_u64(&mut h, 204, record_starts(index).len() as u64);
+    put_u64(&mut h, 212, record_errors(index).len() as u64);
     h
 }
 
@@ -125,12 +149,18 @@ pub(crate) fn write(out: &mut impl Write, index: &Index, stamp: &Stamp) -> io::R
     let header = header(index, stamp);
     let nodes: &[u8] = bytemuck::cast_slice(index.nodes());
     let lines: &[u8] = bytemuck::cast_slice(index.lines().checkpoints());
-    let sum = checksum(&[&header, nodes, lines], &CancelToken::new()).ok_or_else(|| {
+    let starts: &[u8] = bytemuck::cast_slice(record_starts(index));
+    let errors: &[u8] = bytemuck::cast_slice(record_errors(index));
+    let sum = checksum(
+        &[&header, nodes, lines, starts, errors],
+        &CancelToken::new(),
+    )
+    .ok_or_else(|| {
         io::Error::other("checksum cancelled") // unreachable: the token is fresh
     })?;
-    out.write_all(&header)?;
-    out.write_all(nodes)?;
-    out.write_all(lines)?;
+    for part in [&header[..], nodes, lines, starts, errors] {
+        out.write_all(part)?;
+    }
     out.write_all(&sum.to_le_bytes())?;
     out.flush()
 }
@@ -163,6 +193,7 @@ pub(crate) fn read(
         mtime_nanos: i128::from_le_bytes(h[48..64].try_into().unwrap_or_default()),
         content_hash: get_u64(h, 64),
         memory_budget: get_u64(h, 72),
+        json_lines: get_u32(h, 12) & FLAG_JSON_LINES != 0,
     };
     if found != *stamp {
         return Err(CacheError::Stale);
@@ -176,18 +207,34 @@ pub(crate) fn read(
     let lines_len = line_entries
         .checked_mul(8)
         .ok_or(CacheError::Corrupt("line count"))?;
+    let starts_len = get_u64(h, 204)
+        .checked_mul(8)
+        .ok_or(CacheError::Corrupt("record count"))?;
+    let errors_len = get_u64(h, 212)
+        .checked_mul(std::mem::size_of::<RecordError>() as u64)
+        .ok_or(CacheError::Corrupt("record error count"))?;
     let total = (HEADER_LEN as u64 + 8)
         .checked_add(nodes_len)
         .and_then(|t| t.checked_add(lines_len))
+        .and_then(|t| t.checked_add(starts_len))
+        .and_then(|t| t.checked_add(errors_len))
         .ok_or(CacheError::Corrupt("sizes"))?;
     if total != b.len() as u64 {
         return Err(CacheError::Corrupt("file size doesn't match the header"));
     }
     let nodes_end = HEADER_LEN + nodes_len as usize;
     let lines_end = nodes_end + lines_len as usize;
-    let stored_sum = get_u64(b, lines_end);
+    let starts_end = lines_end + starts_len as usize;
+    let errors_end = starts_end + errors_len as usize;
+    let stored_sum = get_u64(b, errors_end);
     let sum = checksum(
-        &[h, &b[HEADER_LEN..nodes_end], &b[nodes_end..lines_end]],
+        &[
+            h,
+            &b[HEADER_LEN..nodes_end],
+            &b[nodes_end..lines_end],
+            &b[lines_end..starts_end],
+            &b[starts_end..errors_end],
+        ],
         cancel,
     )
     .ok_or(CacheError::Cancelled)?;
@@ -227,26 +274,46 @@ pub(crate) fn read(
     };
     let nodes = NodeStore::mapped(map.clone(), HEADER_LEN..nodes_end)
         .ok_or(CacheError::Corrupt("node table alignment"))?;
-    check_nodes(nodes.as_slice(), stamp.content_len)?;
+    check_nodes(nodes.as_slice(), stamp.content_len, stamp.json_lines)?;
+    let records = if stamp.json_lines {
+        let starts: &[u64] = bytemuck::try_cast_slice(&b[lines_end..starts_end])
+            .map_err(|_| CacheError::Corrupt("record table alignment"))?;
+        let errors: &[RecordError] = bytemuck::try_cast_slice(&b[starts_end..errors_end])
+            .map_err(|_| CacheError::Corrupt("record error alignment"))?;
+        let records = Records {
+            starts: starts.to_vec(),
+            errors: errors.to_vec(),
+        };
+        if !records.is_consistent(stamp.content_len) || validation != Validation::Valid {
+            return Err(CacheError::Corrupt("record table values"));
+        }
+        Some(records)
+    } else if starts_len + errors_len != 0 {
+        return Err(CacheError::Corrupt("records in a JSON entry"));
+    } else {
+        None
+    };
     Ok(Index {
         nodes,
         lines,
         validation,
         max_stored_depth,
         len: stamp.content_len,
+        records,
     })
 }
 
 /// Cheap structural checks that navigation relies on (offsets in range, parents before
-/// children). Parallel; a few ms for 20 M nodes.
-fn check_nodes(nodes: &[Node], len: u64) -> Result<(), CacheError> {
+/// children; only JSON Lines has several top-level nodes). Parallel; a few ms for 20 M
+/// nodes.
+fn check_nodes(nodes: &[Node], len: u64, json_lines: bool) -> Result<(), CacheError> {
     let ok = nodes
         .par_iter()
         .enumerate()
         .with_min_len(1 << 16)
         .all(|(i, n)| {
-            let parent_ok = if i == 0 {
-                n.parent() == crate::index::NO_PARENT
+            let parent_ok = if n.parent() == crate::index::NO_PARENT {
+                i == 0 || json_lines
             } else {
                 (n.parent() as usize) < i
             };

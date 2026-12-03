@@ -152,6 +152,10 @@ pub struct SearchOptions {
     /// Worker tasks (default: one per thread of the search pool, which has one thread
     /// per core and is separate from the global rayon pool the index build uses).
     pub threads: Option<usize>,
+    /// The bytes are JSON Lines (step 16): a keys / values search reads every line as
+    /// starting outside a string, so an invalid line can't affect the next ones
+    /// (default: off).
+    pub json_lines: bool,
 }
 
 impl Default for SearchOptions {
@@ -160,6 +164,7 @@ impl Default for SearchOptions {
             chunk_size: 8 << 20,
             max_stored_results: 5_000_000,
             threads: None,
+            json_lines: false,
         }
     }
 }
@@ -237,6 +242,7 @@ where
         engine,
         chunk_size as u64,
         options.max_stored_results,
+        options.json_lines,
         repaint,
     ));
     let workers = options.threads.unwrap_or_else(run::default_workers);

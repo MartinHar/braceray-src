@@ -15,6 +15,27 @@ pub(crate) use detect::is_json_ws;
 use crate::error::Error;
 use crate::mmap::MappedFile;
 
+/// File extensions (lowercase) that always mean JSON Lines.
+pub const JSON_LINES_EXTENSIONS: &[&str] = &["ndjson", "jsonl", "ldjson"];
+
+/// `true` if `path` has a JSON Lines extension (`.ndjson`, `.jsonl`, `.ldjson`; any case).
+///
+/// # Example
+/// ```
+/// use std::path::Path;
+/// use braceray_core::document::has_json_lines_extension;
+///
+/// assert!(has_json_lines_extension(Path::new("logs/app.NDJSON")));
+/// assert!(!has_json_lines_extension(Path::new("data.json")));
+/// ```
+pub fn has_json_lines_extension(path: &Path) -> bool {
+    path.extension().and_then(|e| e.to_str()).is_some_and(|e| {
+        JSON_LINES_EXTENSIONS
+            .iter()
+            .any(|x| e.eq_ignore_ascii_case(x))
+    })
+}
+
 /// Bytes hashed at each end of the file for [`FileIdentity::content_hash`].
 const HASH_WINDOW: usize = 1024 * 1024;
 
@@ -157,7 +178,8 @@ impl Document {
         }
     }
 
-    /// Guesses whether the content is a single JSON document or NDJSON (first 64 KiB only).
+    /// Guesses whether the content is a single JSON document or NDJSON (JSON Lines) from its
+    /// first line (at most 1 MiB is parsed).
     pub fn sniff(&self) -> Sniff {
         detect::sniff(self.bytes())
     }

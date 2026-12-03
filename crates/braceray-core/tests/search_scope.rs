@@ -19,6 +19,7 @@ fn search(hay: &Arc<Vec<u8>>, q: &SearchQuery, chunk: usize, cap: usize) -> Sear
         chunk_size: chunk,
         max_stored_results: cap,
         threads: Some(4),
+        ..SearchOptions::default()
     };
     let h = start_search(hay.clone(), q, opts, no_repaint()).unwrap();
     h.wait();

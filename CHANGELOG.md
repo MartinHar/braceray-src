@@ -14,9 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Bookmarks: Ctrl/Cmd+B (or the tree's context menu) bookmarks the selected value; a ★ marks it in the tree and the raw view. The sidebar's Bookmarks section lists them as name, path and line: click to show the value, double-click to rename, drag to reorder, ✕ or Del to delete, and "Copy all as JSONPath list". F2 / Shift+F2 go to the next / previous bookmark in the file; Ctrl/Cmd+Shift+B shows or hides the section. Bookmarks are kept per file (up to 10,000 per file, the last 200 files) in `bookmarks.json` next to the settings. When the file changed, they are found again by their path; ones that aren't there any more are marked "⚠ not found" and kept until you delete them.
 
+- JSON Lines engine (`.ndjson`, `.jsonl`, `.ldjson`): every non-blank line is indexed as its own record in parallel (a 1 GB log file in about 0.3 s); an invalid line is listed with its line and column and the other lines still work; `\r\n` and blank lines are fine. JSONPath `$` means each record, and keys / values search reads every line on its own. Detection by extension, or by content when the first line holds one complete value and another value follows. The app uses it in the next update.
+
 ### Changed
 - On the narrowest windows the search field hides its × button (Esc still clears) and shrinks the scope chip to its arrow, so the typed text keeps room.
 - License: Braceray is now freeware (free to use, personal and commercial; no modification, reverse engineering or resale), no longer MIT. Versions up to 0.2.0 stay under MIT. See `LICENSE`.
+- The index cache format is now version 2 (JSON Lines); existing cache entries are rebuilt once.
 - The source code is no longer public. Downloads, the README and issues stay at [github.com/MartinHar/braceray](https://github.com/MartinHar/braceray).
 
 ## [0.2.0] - 2026-11-29

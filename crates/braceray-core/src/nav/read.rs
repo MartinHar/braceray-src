@@ -19,6 +19,9 @@ impl Navigator<'_> {
     /// Number of direct children. Builds the checkpoint table when the index doesn't know
     /// the count (may scan the whole container).
     pub fn child_count(&self, c: &Container) -> u64 {
+        if c.records {
+            return self.records().map_or(0, |r| r.len());
+        }
         match self.stored_count(c) {
             Some(n) => n,
             None => self.checkpoints(c).count,
@@ -29,18 +32,24 @@ impl Navigator<'_> {
     /// cached, or a container of at most [`SYNC_SCAN_BYTES`]. `None`: call
     /// [`prepare`](Self::prepare) on a worker first.
     pub fn child_count_if_ready(&self, c: &Container) -> Option<u64> {
+        if c.records {
+            return Some(self.child_count(c));
+        }
         self.stored_count(c)
             .or_else(|| self.ready_checkpoints(c).map(|cps| cps.count))
     }
 
     /// `true` when any range of children can be read without slow work.
     pub fn is_ready(&self, c: &Container) -> bool {
-        self.ready_checkpoints(c).is_some()
+        c.records || self.ready_checkpoints(c).is_some()
     }
 
     /// Children `range` of `c` (clamped to the child count). Builds the checkpoint table
     /// first when the range starts beyond the first [`CHECKPOINT_EVERY`] children.
     pub fn children(&self, c: &Container, range: Range<u64>) -> Vec<Child> {
+        if c.records {
+            return self.record_children(range);
+        }
         let cps = if self.reachable_without_table(c, range.start) {
             self.cache().get(c.start)
         } else {
@@ -57,6 +66,9 @@ impl Navigator<'_> {
     /// containers of at most [`SYNC_SCAN_BYTES`] are ready unless they contain such a
     /// child; [`prepare`](Self::prepare) records those and makes them ready.
     pub fn children_if_ready(&self, c: &Container, range: Range<u64>) -> Option<Vec<Child>> {
+        if c.records {
+            return Some(self.record_children(range));
+        }
         let cps = if self.reachable_without_table(c, range.start) {
             self.cache().get(c.start)
         } else {
@@ -75,7 +87,7 @@ impl Navigator<'_> {
     pub fn prepare(&self, c: &Container, cancel: &CancelToken) -> Result<(), Error> {
         // A table is built with every big child end recorded, so once it is cached the
         // `*_if_ready` reads of `c` never need more than their scan budget.
-        if self.cache().get(c.start).is_none() {
+        if !c.records && self.cache().get(c.start).is_none() {
             let cps = Arc::new(self.build_checkpoints(c, Some(cancel))?);
             self.cache().insert(c.start, cps);
         }
@@ -85,6 +97,11 @@ impl Navigator<'_> {
     /// Offset of the latest cached checkpoint (a child start, before its whitespace) at
     /// or before `offset`, if `c`'s checkpoint table is cached. Never builds one.
     pub(crate) fn checkpoint_before_if_ready(&self, c: &Container, offset: u64) -> Option<u64> {
+        if c.records {
+            let records = self.records()?;
+            let k = records.record_at(offset)?;
+            return records.starts().get(k as usize).copied();
+        }
         let cps = self.cache().get(c.start)?;
         let k = cps
             .starts
@@ -221,6 +238,9 @@ impl Navigator<'_> {
 
     /// Child of `c` whose key or value contains `offset`, with its index.
     pub(super) fn child_containing(&self, c: &Container, offset: u64) -> Option<(u64, Child)> {
+        if c.records {
+            return self.record_containing(offset);
+        }
         if offset <= c.start || offset >= c.end {
             return None;
         }
@@ -264,6 +284,13 @@ impl Navigator<'_> {
         hint: Option<&mut usize>,
         ends: &mut scan::Ends<'_>,
     ) -> Option<(Child, usize)> {
+        if c.records {
+            return if pos < self.bytes.len() {
+                self.record_at_pos(pos)
+            } else {
+                None
+            };
+        }
         let bytes = self.bytes;
         let end = (c.end as usize).min(bytes.len());
         let p = scan::skip_ws(bytes, pos, end);

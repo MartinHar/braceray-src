@@ -6,8 +6,8 @@ use crate::error::{Encoding, Error};
 /// Size of the sample used for the NUL-pattern and binary checks.
 pub(crate) const ENCODING_SAMPLE: usize = 4 * 1024;
 
-/// Size of the sample used by [`sniff`].
-const SNIFF_SAMPLE: usize = 64 * 1024;
+/// Longest first line [`sniff`] parses (a longer one reads as JSON).
+const FIRST_LINE_MAX: usize = 1 << 20;
 
 /// What kind of JSON a file contains. Refined in step 16 (NDJSON support).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -125,11 +125,11 @@ pub(crate) fn first_value_byte(content: &[u8]) -> Result<usize, Error> {
     }
 }
 
-/// Guesses whether `content` is one JSON document or NDJSON, from its first 64 KiB.
+/// Guesses whether `content` is one JSON document or NDJSON (JSON Lines).
 ///
-/// NDJSON: the first line is a complete-looking container (`{…}` or `[…]` on one line) and
-/// another line starting with `{` or `[` follows. A pretty-printed document never has that
-/// shape, because its first line ends with `{` or `[`.
+/// NDJSON: the first non-blank line holds exactly one complete JSON value (of at most
+/// [`FIRST_LINE_MAX`] bytes), and another value starts on a later line. A pretty-printed
+/// document never has that shape: its first value doesn't end on its first line.
 pub(crate) fn sniff(content: &[u8]) -> Sniff {
     let Some(start) = content.iter().position(|&b| !is_json_ws(b)) else {
         return Sniff::Unknown;
@@ -137,33 +137,19 @@ pub(crate) fn sniff(content: &[u8]) -> Sniff {
     if !is_value_start(content[start]) {
         return Sniff::Unknown;
     }
-    let sample = &content[start..content.len().min(start + SNIFF_SAMPLE)];
-    let mut lines = sample
-        .split(|&b| b == b'\n')
-        .map(trim_ws)
-        .filter(|l| !l.is_empty());
-    let (Some(first), Some(second)) = (lines.next(), lines.next()) else {
+    let limit = content.len().min(start.saturating_add(FIRST_LINE_MAX));
+    let Some(nl) = memchr::memchr(b'\n', &content[start..limit]) else {
         return Sniff::Json;
     };
-    let opens = |l: &[u8]| matches!(l.first(), Some(b'{' | b'['));
-    let closes = matches!(first.last(), Some(b'}' | b']'));
-    if opens(first) && closes && opens(second) {
-        Sniff::NdJson
-    } else {
-        Sniff::Json
+    let line_end = start + nl;
+    if !crate::index::is_single_value(&content[..line_end], start) {
+        return Sniff::Json;
     }
-}
-
-fn trim_ws(line: &[u8]) -> &[u8] {
-    let start = line
-        .iter()
-        .position(|&b| !is_json_ws(b))
-        .unwrap_or(line.len());
-    let end = line
-        .iter()
-        .rposition(|&b| !is_json_ws(b))
-        .map_or(start, |e| e + 1);
-    &line[start..end.max(start)]
+    let rest = &content[line_end + 1..];
+    match rest.iter().position(|&b| !is_json_ws(b)) {
+        Some(p) if is_value_start(rest[p]) => Sniff::NdJson,
+        _ => Sniff::Json,
+    }
 }
 
 #[cfg(test)]
@@ -274,12 +260,24 @@ mod tests {
         assert_eq!(sniff(b"   "), Sniff::Unknown);
         assert_eq!(sniff(b"<xml/>"), Sniff::Unknown);
         assert_eq!(sniff(b"42"), Sniff::Json);
-    }
-
-    #[test]
-    fn trim() {
-        assert_eq!(trim_ws(b"  a b \r"), b"a b");
-        assert_eq!(trim_ws(b" \r "), b"");
-        assert_eq!(trim_ws(b""), b"");
+        // Every line one value, scalars too; CRLF.
+        assert_eq!(sniff(b"1\n\"two\"\nnull\n"), Sniff::NdJson);
+        assert_eq!(sniff(b"{\"a\":1}\r\n{\"a\":2}\r\n"), Sniff::NdJson);
+        // A one-line document followed by nothing (or whitespace) is JSON.
+        assert_eq!(sniff(b"{\"a\":1}\n"), Sniff::Json);
+        assert_eq!(sniff(b"{\"a\":1}\n  \r\n"), Sniff::Json);
+        // The first line is not one complete value.
+        assert_eq!(sniff(b"[1,\n2]\n"), Sniff::Json);
+        assert_eq!(sniff(b"{\"a\":1} {\"b\":2}\n{}\n"), Sniff::Json);
+        assert_eq!(sniff(b"{\"a\":1}}\n{}\n"), Sniff::Json);
+        assert_eq!(sniff(b"{\"a\":\n1}\n{}\n"), Sniff::Json);
+        // Pretty documents whose first line looks closed.
+        assert_eq!(sniff(b"[{}, \n {}]\n"), Sniff::Json);
+        assert_eq!(sniff(b"[]\n,[]\n"), Sniff::Json);
+        // A first line longer than the limit reads as JSON.
+        let mut long = b"[".to_vec();
+        long.extend(std::iter::repeat_n(b'1', FIRST_LINE_MAX));
+        long.extend_from_slice(b"]\n[]\n");
+        assert_eq!(sniff(&long), Sniff::Json);
     }
 }

@@ -163,6 +163,7 @@ fn matches_in_agrees_with_the_store_and_beyond_a_cap() {
                     chunk_size: chunk,
                     max_stored_results: cap,
                     threads: None,
+                    ..SearchOptions::default()
                 },
             );
             for (a, b) in [(0, 50), (100, 4000), (30_000, 30_100), (0, u64::MAX)] {
