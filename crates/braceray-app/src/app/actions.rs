@@ -6,11 +6,33 @@ use braceray_core::job::JobHandle;
 use eframe::egui;
 
 use super::BracerayApp;
+use crate::tab::TabState;
 use crate::ui::goto::GoToDialog;
 use crate::ui::settings_page::CacheInfo;
 use crate::ui::{self, Action};
 
 impl BracerayApp {
+    /// Remembers the mode for tab `i`'s file, then re-opens the tab in that mode (or, when
+    /// it already is, swaps the suggestion banner for the usual one).
+    fn set_json_lines(&mut self, i: usize, json_lines: bool) {
+        let Some(key) = self.tabs.get(i).map(|t| t.key.clone()) else {
+            return;
+        };
+        self.settings.set_mode_choice(&key, json_lines);
+        self.store.save(&self.settings);
+        let env = self.open_env(&key);
+        let Some(t) = self.tabs.get_mut(i) else {
+            return;
+        };
+        if t.json_lines != json_lines {
+            t.reload(env);
+        } else if let TabState::Ready { loaded, .. } = &t.state {
+            t.banner = crate::tab::invalid_banner(&t.path, loaded);
+        } else {
+            t.banner = None;
+        }
+    }
+
     pub(super) fn apply(&mut self, ctx: &egui::Context, action: Action) {
         if self.apply_copy(ctx, &action) {
             return;
@@ -38,9 +60,24 @@ impl BracerayApp {
                 }
             }
             Action::Reload(i) => {
-                let env = self.open_env();
-                if let Some(t) = self.tabs.get_mut(i) {
-                    t.reload(env);
+                if let Some(key) = self.tabs.get(i).map(|t| t.key.clone()) {
+                    let env = self.open_env(&key);
+                    if let Some(t) = self.tabs.get_mut(i) {
+                        t.reload(env);
+                    }
+                }
+            }
+            Action::SetJsonLines(i, json_lines) => self.set_json_lines(i, json_lines),
+            Action::GoToRecord(k) => {
+                let repaint = self.repaint();
+                if let Some(tab) = self.tabs.get_mut(self.active)
+                    && let Some(tree) = tab.tree.as_mut()
+                {
+                    let span = tree.nav().record(k).map(|c| c.value);
+                    if let (Some(raw), Some(span)) = (tab.panes.raw.as_mut(), span) {
+                        raw.reveal(tree, span, &repaint);
+                    }
+                    tab.panes.reveal_in_tree(tree, vec![k], &repaint);
                 }
             }
             Action::DismissBanner(i) => {

@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 use braceray_core::Error;
 use braceray_core::job::{JobEvent, JobHandle, Repaint};
-use braceray_core::path::jsonpath;
+use braceray_core::path::{DEFAULT_JS_ROOT, PathFormat, display_path};
 use braceray_core::search::SearchNav;
 
 use crate::tree_view::{TreeView, navigator};
@@ -70,7 +70,6 @@ impl CopyPaths {
             repaint.clone(),
             move |ctx| {
                 let tree_nav = navigator(&doc, &source, &cache);
-                let bytes = tree_nav.bytes();
                 let to_file = rows > COPY_TO_FILE_ABOVE;
                 let mut text = String::new();
                 let mut file = if to_file {
@@ -90,8 +89,12 @@ impl CopyPaths {
                         }
                     }
                     let Some(m) = nav.get(i) else { break };
-                    let path =
-                        jsonpath(bytes, &tree_nav.path_of(&tree_nav.node_at_offset(m.offset)));
+                    let path = display_path(
+                        &tree_nav,
+                        &tree_nav.path_of(&tree_nav.node_at_offset(m.offset)),
+                        PathFormat::JsonPath,
+                        DEFAULT_JS_ROOT,
+                    );
                     match &mut file {
                         Some((p, w)) => {
                             if let Err(e) = writeln!(w, "{path}") {

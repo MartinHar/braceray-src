@@ -55,6 +55,35 @@ impl RecordError {
         expected_text(self.expected).is_some() && self.found <= FOUND_END
     }
 
+    /// A one-line message for the errors list and the tree, e.g. `Line 4, column 6:
+    /// expected ',' or ']', found end of line`.
+    ///
+    /// # Example
+    /// ```
+    /// use braceray_core::index::{build_bytes, IndexOptions};
+    /// use braceray_core::{CancelToken, Progress};
+    ///
+    /// let bytes = b"{}\n[1,2\n";
+    /// let opts = IndexOptions { json_lines: true, ..IndexOptions::default() };
+    /// let index = build_bytes(bytes, &opts, &CancelToken::new(), &Progress::default())?;
+    /// let e = index.records().unwrap().errors()[0];
+    /// assert_eq!(e.message(bytes, index.lines()), "Line 2, column 5: expected ',' or ']', found end of line");
+    /// # Ok::<(), braceray_core::Error>(())
+    /// ```
+    pub fn message(&self, bytes: &[u8], lines: &LineTable) -> String {
+        let e = self.to_json_error(bytes, lines);
+        let found = match e.found {
+            None | Some(b'\n' | b'\r') => "end of line".to_owned(),
+            Some(b) if b.is_ascii_graphic() => format!("'{}'", b as char),
+            Some(b' ') => "a space".to_owned(),
+            Some(b) => format!("byte 0x{b:02X}"),
+        };
+        format!(
+            "Line {}, column {}: expected {}, found {found}",
+            e.line, e.column, e.expected
+        )
+    }
+
     /// The full error with its line and column (a lookup in the line table).
     pub fn to_json_error(&self, bytes: &[u8], lines: &LineTable) -> JsonError {
         let (line, column) = lines.line_col(bytes, self.offset);

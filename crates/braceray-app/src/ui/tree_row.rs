@@ -2,7 +2,7 @@
 //! plain-text label for screen readers and tests.
 
 use braceray_core::index::ContainerKind;
-use braceray_core::nav::ValueKind;
+use braceray_core::nav::{Navigator, ValueKind};
 use braceray_core::tree::{Row, RowItem, ValueRow};
 use eframe::egui::text::{LayoutJob, TextFormat};
 use eframe::egui::{Color32, FontId};
@@ -35,6 +35,8 @@ pub struct Palette {
     pub faint: Color32,
     /// Other text.
     pub text: Color32,
+    /// Invalid JSON Lines records.
+    pub error: Color32,
 }
 
 impl Palette {
@@ -49,6 +51,7 @@ impl Palette {
             index: t.muted,
             faint: t.faint,
             text: t.text,
+            error: t.error,
         }
     }
 }
@@ -112,6 +115,33 @@ impl Writer<'_> {
     }
 }
 
+/// What a JSON Lines record row shows instead of its index (step 16).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RecordLabel {
+    /// 1-based file line of the record.
+    pub line: u64,
+    /// For an invalid line: "Line 4, column 6: expected …".
+    pub error: Option<String>,
+}
+
+/// The record label of `row` if it shows a JSON Lines record (a value that starts its
+/// line, under the records root). A few binary searches and a short line count.
+pub fn record_label(nav: &Navigator<'_>, row: &Row) -> Option<RecordLabel> {
+    let RowItem::Value(v) = &row.item else {
+        return None;
+    };
+    let records = nav.records()?;
+    if v.child.kind == ValueKind::Records || v.child.key.is_some() {
+        return None;
+    }
+    let k = nav.record_starting_at(v.child.value.start)?;
+    let lines = nav.index().lines();
+    Some(RecordLabel {
+        line: nav.record_line(k)?,
+        error: records.error_of(k).map(|e| e.message(nav.bytes(), lines)),
+    })
+}
+
 /// The laid-out text and accessible label of `row`.
 ///
 /// `cut_at` is the end of the preview prefix in preview mode: a container reaching it may
@@ -123,6 +153,19 @@ pub fn row_text(
     font: FontId,
     cut_at: Option<u64>,
 ) -> (LayoutJob, String) {
+    row_text_with(bytes, row, palette, font, cut_at, None)
+}
+
+/// [`row_text`] for a row that may be a JSON Lines record: `#line` instead of `[index]`,
+/// and an invalid record as `⚠ raw text  message` in the error colour.
+pub fn row_text_with(
+    bytes: &[u8],
+    row: &Row,
+    palette: &Palette,
+    font: FontId,
+    cut_at: Option<u64>,
+    record: Option<&RecordLabel>,
+) -> (LayoutJob, String) {
     let mut w = Writer {
         job: LayoutJob::default(),
         label: String::new(),
@@ -132,7 +175,10 @@ pub fn row_text(
     w.job.wrap.max_rows = 1;
     w.job.wrap.break_anywhere = true;
     match &row.item {
-        RowItem::Value(v) => value_row(&mut w, bytes, v, cut_at),
+        RowItem::Value(v) => match record {
+            Some(r) => record_row(&mut w, bytes, v, r, cut_at),
+            None => value_row(&mut w, bytes, v, cut_at),
+        },
         RowItem::Group { range, .. } => {
             let text = format!(
                 "[{} … {}]",
@@ -156,9 +202,41 @@ pub fn row_text(
     (w.job, w.label)
 }
 
+/// A record row: `#line : value` (or `#line : ⚠ raw line  message`).
+fn record_row(
+    w: &mut Writer<'_>,
+    bytes: &[u8],
+    v: &ValueRow,
+    r: &RecordLabel,
+    cut_at: Option<u64>,
+) {
+    let palette = *w.palette;
+    let Some(message) = &r.error else {
+        w.push(&format!("#{}", format::group_digits(r.line)), palette.index);
+        value_part(w, bytes, v, cut_at);
+        return;
+    };
+    w.push(&format!("#{}", format::group_digits(r.line)), palette.error);
+    w.push(" : ", palette.punct);
+    w.push("⚠ ", palette.error);
+    w.push(&preview_text(v.child.value.slice(bytes)).0, palette.text);
+    w.label.push_str("  ");
+    w.job.append(
+        message,
+        12.0,
+        TextFormat {
+            font_id: FontId::proportional(w.font.size - 1.5),
+            color: palette.error,
+            ..TextFormat::default()
+        },
+    );
+    w.label.push_str(message);
+}
+
 fn value_row(w: &mut Writer<'_>, bytes: &[u8], v: &ValueRow, cut_at: Option<u64>) {
     let palette = *w.palette;
     match (v.parent, v.child.key) {
+        (None, _) if v.child.kind == ValueKind::Records => {}
         (None, _) => w.push("root", palette.text),
         (Some(ContainerKind::Object), Some(key)) => {
             w.push(&preview_text(inner(key.slice(bytes))).0, palette.key)
@@ -167,6 +245,18 @@ fn value_row(w: &mut Writer<'_>, bytes: &[u8], v: &ValueRow, cut_at: Option<u64>
             &format!("[{}]", format::group_digits(v.index)),
             palette.index,
         ),
+    }
+    value_part(w, bytes, v, cut_at);
+}
+
+/// ` : value` of a value row.
+fn value_part(w: &mut Writer<'_>, bytes: &[u8], v: &ValueRow, cut_at: Option<u64>) {
+    let palette = *w.palette;
+    if v.child.kind == ValueKind::Records {
+        // The JSON Lines root: "Records (12,345)".
+        let count = v.count.map_or_else(|| "…".to_owned(), format::group_digits);
+        w.push(&format!("Records ({count})"), palette.text);
+        return;
     }
     w.push(" : ", palette.punct);
     let raw = v.child.value.slice(bytes);
@@ -201,11 +291,7 @@ fn value_row(w: &mut Writer<'_>, bytes: &[u8], v: &ValueRow, cut_at: Option<u64>
                 w.badge(&format::bytes(len));
             }
         }
-        ValueKind::Records => {
-            // Step 16b gives the records root its own row; until then, a plain count.
-            let count = v.count.map_or_else(|| "…".to_owned(), format::group_digits);
-            w.push(&format!("Records ({count})"), palette.faint);
-        }
+        ValueKind::Records => {} // handled above
     }
 }
 

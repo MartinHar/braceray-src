@@ -571,3 +571,116 @@ fn logs_fixture_is_detected_and_matches_its_manifest() {
         .collect();
     assert_eq!(seqs, (0..records.len()).collect::<Vec<_>>());
 }
+
+/// Pretty text of `bytes` from `start` (every row, as text).
+fn pretty_text(bytes: &[u8], start: braceray_core::pretty::PrettyPos) -> Vec<String> {
+    use braceray_core::pretty::{PrettyOptions, pretty_lines};
+    pretty_lines(bytes, start, usize::MAX, &PrettyOptions::default())
+        .iter()
+        .map(|l| {
+            let mut out = Vec::new();
+            l.write_text(bytes, 2, &mut out);
+            String::from_utf8(out).unwrap()
+        })
+        .collect()
+}
+
+#[test]
+fn pretty_mode_formats_each_record_and_anchors_at_records() {
+    use braceray_core::pretty::{PrettyOptions, PrettyPos, Seek, anchor_before, seek};
+    let records: [&[u8]; 4] = [
+        br#"{"a":1,"b":[1,2]}"#,
+        b"7",
+        br#"  {"c":{}}"#,
+        br#"["x",{"y":null}]"#,
+    ];
+    let mut bytes = Vec::new();
+    for (i, r) in records.iter().enumerate() {
+        bytes.extend_from_slice(r);
+        bytes.extend_from_slice(if i == 1 { b"\n\n" } else { b"\r\n" });
+    }
+    let index = build(&bytes, 4096, 0).unwrap();
+    let nav = Navigator::new(&bytes, &index);
+    // The stream equals every record pretty-printed on its own, in order.
+    let want: Vec<String> = records
+        .iter()
+        .flat_map(|r| pretty_text(r, PrettyPos::START))
+        .collect();
+    assert_eq!(pretty_text(&bytes, PrettyPos::START), want);
+    // From any offset: the anchor lies in the same record (never back at the file start
+    // for a later record), and seeking from it finds the same row as from the start.
+    let opts = PrettyOptions::default();
+    let starts = index.records().unwrap().starts();
+    for x in 0..bytes.len() as u64 {
+        let a = anchor_before(&nav, x);
+        let k = starts.partition_point(|&s| s <= x) - 1;
+        assert!(a.offset >= starts[k] && a.offset <= x, "{x}: {a:?}");
+        let Seek::Found(from_anchor) = seek(&bytes, a, x, usize::MAX, &opts) else {
+            panic!("{x}")
+        };
+        let Seek::Found(from_start) = seek(&bytes, PrettyPos::START, x, usize::MAX, &opts) else {
+            panic!("{x}")
+        };
+        // Same row: same text and end (a row from the anchor may start a few blank bytes
+        // later, after the previous record's line break).
+        let row = |p| pretty_text_one(&bytes, p);
+        assert_eq!(row(from_anchor), row(from_start), "{x}");
+    }
+}
+
+fn pretty_text_one(bytes: &[u8], p: braceray_core::pretty::PrettyPos) -> (String, u64) {
+    let l = &braceray_core::pretty::pretty_lines(bytes, p, 1, &Default::default())[0];
+    let mut out = Vec::new();
+    l.write_text(bytes, 2, &mut out);
+    (String::from_utf8(out).unwrap(), l.source_span().end)
+}
+
+#[test]
+fn parallel_query_job_equals_select_for_any_unit_size() {
+    use braceray_core::jsonpath::start_query;
+    let mut text = String::new();
+    for i in 0..400 {
+        if i % 37 == 3 {
+            text.push_str("{\"level\": \"cut\n");
+        } else {
+            text.push_str(&format!(
+                "{{\"level\":\"l{i}\",\"n\":[{i},{{\"level\":{i}}}]}}\n"
+            ));
+        }
+    }
+    let bytes = Arc::new(text.into_bytes());
+    let index = Arc::new(build(&bytes, 4096, 0).unwrap());
+    for q in [
+        "$.level",
+        "$..level",
+        "$.n[?@.level > 300]",
+        "$[?@[0] == 7]",
+    ] {
+        let query = JsonPath::parse(q).unwrap();
+        let want: Vec<u64> = select(&bytes, &index, &query, &CancelToken::new())
+            .unwrap()
+            .iter()
+            .map(|c| c.value.start)
+            .collect();
+        assert!(!want.is_empty(), "{q}");
+        for chunk in [1usize, 100, 1000, 1 << 20] {
+            let opts = SearchOptions {
+                chunk_size: chunk,
+                max_stored_results: usize::MAX,
+                threads: Some(3),
+                json_lines: true,
+            };
+            let h = start_query(
+                Arc::clone(&bytes),
+                Arc::clone(&index),
+                &query,
+                opts,
+                no_repaint(),
+            );
+            h.wait();
+            let got: Vec<u64> = (0..h.stored()).map(|i| h.get(i).unwrap().offset).collect();
+            assert_eq!(got, want, "{q} chunk {chunk}");
+            assert_eq!(h.count(), want.len() as u64);
+        }
+    }
+}

@@ -20,6 +20,18 @@ pub use crate::theme::Accent;
 pub const MAX_RECENT: usize = 15;
 /// Searches kept in the history.
 pub const MAX_HISTORY: usize = 20;
+/// Files whose JSON / JSON Lines choice is remembered.
+pub const MAX_MODE_CHOICES: usize = 200;
+
+/// How a file is read, as the user chose it (step 16): the "looks like JSON Lines"
+/// banner or the status bar's mode switch.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ModeChoice {
+    /// Canonical path of the file.
+    pub path: PathBuf,
+    /// `true`: JSON Lines (one record per line); `false`: one JSON document.
+    pub json_lines: bool,
+}
 
 /// Light, dark or follow the OS.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -187,6 +199,8 @@ pub struct Settings {
     pub search_options: SearchToggles,
     /// The sidebar's Bookmarks section is expanded (Ctrl/Cmd+Shift+B).
     pub bookmarks_open: bool,
+    /// Files read in a mode other than the automatic one, newest first.
+    pub mode_choices: Vec<ModeChoice>,
 }
 
 /// Allowed range of [`Settings::index_cache_max_bytes`]: 64 MiB ..= 1 TiB.
@@ -235,6 +249,7 @@ impl Default for Settings {
             remember_search_options: true,
             search_options: SearchToggles::default(),
             bookmarks_open: true,
+            mode_choices: Vec::new(),
         }
     }
 }
@@ -285,6 +300,7 @@ impl Settings {
             ),
             search_options: field(&obj, "search_options", d.search_options),
             bookmarks_open: field(&obj, "bookmarks_open", d.bookmarks_open),
+            mode_choices: field(&obj, "mode_choices", d.mode_choices),
         };
         s.validate();
         s
@@ -361,6 +377,36 @@ impl Settings {
             keep
         });
         self.search_history.truncate(MAX_HISTORY);
+        let mut seen: Vec<PathBuf> = Vec::with_capacity(self.mode_choices.len());
+        self.mode_choices.retain(|c| {
+            let keep = !c.path.as_os_str().is_empty() && !seen.contains(&c.path);
+            if keep {
+                seen.push(c.path.clone());
+            }
+            keep
+        });
+        self.mode_choices.truncate(MAX_MODE_CHOICES);
+    }
+
+    /// The remembered mode of the file at canonical path `path`, if the user chose one.
+    pub fn mode_choice(&self, path: &Path) -> Option<bool> {
+        self.mode_choices
+            .iter()
+            .find(|c| c.path == path)
+            .map(|c| c.json_lines)
+    }
+
+    /// Remembers that the file at canonical path `path` is read as JSON Lines or not.
+    pub fn set_mode_choice(&mut self, path: &Path, json_lines: bool) {
+        self.mode_choices.retain(|c| c.path != path);
+        self.mode_choices.insert(
+            0,
+            ModeChoice {
+                path: path.to_path_buf(),
+                json_lines,
+            },
+        );
+        self.mode_choices.truncate(MAX_MODE_CHOICES);
     }
 
     /// Moves `text` to the front of the search history. Returns `true` if it changed.

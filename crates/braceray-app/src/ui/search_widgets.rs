@@ -148,6 +148,10 @@ pub const EXAMPLES: &[(&str, &str)] = &[
     ),
 ];
 
+/// Note above the examples in a JSON Lines file.
+pub const RECORDS_NOTE: &str =
+    "JSON Lines: $ is each record, so $.level gives the level of every line.";
+
 /// Accessible name of the examples box.
 pub const EXAMPLES_NAME: &str = "JSONPath examples";
 
@@ -155,11 +159,13 @@ pub const EXAMPLES_NAME: &str = "JSONPath examples";
 /// It opens when `open` turns true and closes on a click outside, on a pick (which puts
 /// the example in the field) or when `allowed` turns false (the text changed). Losing
 /// the field's focus doesn't close it: the click on an example takes the focus.
+/// `records`: the file is JSON Lines, where `$` is each record (said above the list).
 pub fn show_examples(
     ui: &egui::Ui,
     field: &egui::Response,
     rect: egui::Rect,
     (open, allowed): (bool, bool),
+    records: bool,
     actions: &mut Vec<super::Action>,
 ) {
     let id = field.id.with("jsonpath_examples");
@@ -180,6 +186,9 @@ pub fn show_examples(
             ui.set_width(rect.width().max(320.0));
             ui.label(RichText::new("JSONPath examples").size(12.0).color(t.muted))
                 .widget_info(|| egui::WidgetInfo::labeled(Role::Label, true, EXAMPLES_NAME));
+            if records {
+                ui.label(RichText::new(RECORDS_NOTE).size(11.5).color(t.accent_text));
+            }
             for (q, what) in EXAMPLES {
                 ui.horizontal(|ui| {
                     let b = ui.add(

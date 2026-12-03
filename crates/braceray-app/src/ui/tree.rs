@@ -141,21 +141,40 @@ pub fn show(
     let painter = ui.painter_at(list);
     let doc = std::sync::Arc::clone(tree.document());
     let bytes = doc.bytes();
+    // JSON Lines: `#line` labels and errors of record rows (read before the loop, which
+    // borrows the tree mutably).
+    let records: Vec<Option<tree_row::RecordLabel>> = {
+        let nav = tree.nav();
+        if nav.records().is_some() {
+            rows.rows
+                .iter()
+                .map(|r| tree_row::record_label(&nav, r))
+                .collect()
+        } else {
+            Vec::new()
+        }
+    };
     let mut clicked = None;
     for (k, row) in rows.rows.iter().enumerate() {
+        let record = records.get(k).and_then(Option::as_ref);
         let index = first + k as u64;
         let top = list.top() + k as f32 * ROW_HEIGHT - offset;
         let row_rect = Rect::from_min_size(pos2(list.left(), top), vec2(list.width(), ROW_HEIGHT));
         let id = egui::Id::unique(("tree_row", cx.tab_id, index));
         let response = ui.interact(row_rect.intersect(list), id, Sense::CLICK);
         let selected = tree.selected == Some(index);
-        let (job, label) = tree_row::row_text(bytes, row, &palette, font.clone(), cut_at);
+        let (job, label) =
+            tree_row::row_text_with(bytes, row, &palette, font.clone(), cut_at, record);
         response
             .widget_info(|| egui::WidgetInfo::selected(Role::Row, true, selected, label.clone()));
 
-        let response = match tree_row::type_name(row) {
-            Some(name) => response.on_hover_text(name),
-            None => response,
+        let response = match (
+            record.and_then(|r| r.error.as_deref()),
+            tree_row::type_name(row),
+        ) {
+            (Some(error), _) => response.on_hover_text(error),
+            (None, Some(name)) => response.on_hover_text(name),
+            (None, None) => response,
         };
         if selected {
             painter.rect_filled(row_rect, 0.0, t.sel);

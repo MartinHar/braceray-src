@@ -206,6 +206,20 @@ impl QueryShared {
             emit(0, len, None);
             return Ok(units);
         };
+        if rc.records {
+            // JSON Lines: units are runs of records, cut at the first line start at or
+            // after every `unit` bytes (one binary search per unit; no record is read).
+            let starts = nav.records().map_or(&[][..], |r| r.starts());
+            let mut lo = 0u64;
+            while lo < len {
+                self.cancel.check()?;
+                let i = starts.partition_point(|&s| s < lo.saturating_add(self.unit));
+                let hi = starts.get(i).copied().unwrap_or(len);
+                emit(lo, hi, None);
+                lo = hi;
+            }
+            return Ok(units);
+        }
 
         struct Frame {
             c: crate::nav::Container,

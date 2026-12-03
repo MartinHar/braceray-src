@@ -384,12 +384,14 @@ impl BracerayApp {
         }
     }
 
-    fn open_env(&self) -> OpenEnv {
+    /// What a tab of the file with canonical path `key` needs to open.
+    fn open_env(&self, key: &Path) -> OpenEnv {
         OpenEnv {
             cache: self.index_cache(),
             repaint: self.repaint(),
             hold: self.hold_indexing.clone(),
             group_size: self.settings.tree_group_size,
+            mode: self.settings.mode_choice(key),
         }
     }
 
@@ -406,7 +408,7 @@ impl BracerayApp {
             self.active = i;
             return;
         }
-        let tab = OpenDocument::open(self.next_id, path, self.open_env());
+        let tab = OpenDocument::open(self.next_id, path, self.open_env(&key));
         self.next_id += 1;
         self.tabs.push(tab);
         self.active = self.tabs.len() - 1;

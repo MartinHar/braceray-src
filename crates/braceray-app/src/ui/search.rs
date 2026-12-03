@@ -50,6 +50,8 @@ pub const REGEX_TIP: &str = "Regular expression (Rust regex syntax). ^ and $ mat
                              patterns that can match empty text aren't allowed.";
 /// Hint text of the field in JSONPath mode.
 pub const HINT_JSONPATH: &str = "JSONPath, like $..price";
+/// Hint text of the field in JSONPath mode on a JSON Lines file (step 16).
+pub const HINT_JSONPATH_RECORDS: &str = "JSONPath, $ = each record, like $.level";
 /// Tooltip of `$`.
 pub const JSONPATH_TIP: &str = "JSONPath query (RFC 9535), like $.items[*].email, $..price or \
                                 $.items[?@.price > 10]. Turns on by itself when the text \
@@ -381,7 +383,12 @@ pub fn show(
         }
 
         let id = egui::Id::unique("search_field");
-        let hint = if bar.jsonpath { HINT_JSONPATH } else { HINT };
+        let records = search.is_some_and(|s| s.json_lines);
+        let hint = match (bar.jsonpath, records) {
+            (true, true) => HINT_JSONPATH_RECORDS,
+            (true, false) => HINT_JSONPATH,
+            (false, _) => HINT,
+        };
         let field = egui::TextEdit::singleline(&mut bar.text)
             .id(id)
             .hint_text(RichText::new(hint).color(t.faint))
@@ -404,6 +411,7 @@ pub fn show(
             &response,
             rect,
             (allowed && bar.has_focus, allowed),
+            records,
             actions,
         );
 

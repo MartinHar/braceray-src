@@ -195,13 +195,16 @@ impl BracerayApp {
                 let Some(tab) = self.tabs.get_mut(self.active) else {
                     ui.horizontal_centered(|ui| {
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            ui::status::show(ui, None, memory)
+                            ui::status::show(ui, None, memory);
                         });
                     });
                     return;
                 };
                 let line = ui::status::StatusLine::of(tab);
-                let mut status = |ui: &mut egui::Ui| ui::status::show(ui, Some(&line), memory);
+                let mut switch_mode = false;
+                let mut status = |ui: &mut egui::Ui| {
+                    switch_mode |= ui::status::show(ui, Some(&line), memory);
+                };
                 match tab.tree.as_mut() {
                     Some(tree) => {
                         ui.horizontal_centered(|ui| {
@@ -231,6 +234,9 @@ impl BracerayApp {
                             );
                         });
                     }
+                }
+                if switch_mode {
+                    actions.push(Action::SetJsonLines(self.active, !tab.json_lines));
                 }
             })
             .response

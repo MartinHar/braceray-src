@@ -20,6 +20,7 @@ pub fn show(
     let color = match banner.kind {
         BannerKind::InvalidJson => t.error,
         BannerKind::FileChanged => t.warn,
+        BannerKind::LooksLikeJsonLines => t.accent,
     };
     // A quiet strip across the content: no tint (text keeps its contrast), a coloured bar
     // on the left, a line below.
@@ -49,6 +50,14 @@ pub fn show(
                     BannerKind::FileChanged => {
                         if primary_button(ui, "Reload").clicked() {
                             actions.push(Action::Reload(tab));
+                        }
+                    }
+                    BannerKind::LooksLikeJsonLines => {
+                        if primary_button(ui, "View as records").clicked() {
+                            actions.push(Action::SetJsonLines(tab, true));
+                        }
+                        if text_button(ui, "No, treat as JSON").clicked() {
+                            actions.push(Action::SetJsonLines(tab, false));
                         }
                     }
                 }

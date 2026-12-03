@@ -70,4 +70,24 @@ fn index_1g_json_lines_within_the_json_targets() {
         start.elapsed()
     );
     assert_eq!(found.len() as u64, records.len());
+
+    // The parallel job the app runs (all cores).
+    let want = found.len() as u64;
+    let bytes = std::sync::Arc::new(doc.bytes().to_vec());
+    let index = std::sync::Arc::new(index);
+    let start = Instant::now();
+    let h = braceray_core::jsonpath::start_query(
+        bytes,
+        index,
+        &q,
+        braceray_core::search::SearchOptions::default(),
+        braceray_core::job::no_repaint(),
+    );
+    h.wait();
+    eprintln!(
+        "$.level job: {} results in {:?}",
+        h.count(),
+        start.elapsed()
+    );
+    assert_eq!(h.count(), want);
 }

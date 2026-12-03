@@ -8,7 +8,7 @@
 //! Work per frame is proportional to the segments shown, not to the depth.
 
 use braceray_core::job::Repaint;
-use braceray_core::path::{PathFormat, format_path};
+use braceray_core::path::{PathFormat, display_path};
 use braceray_core::tree::RowItem;
 use eframe::egui::{self, Align, Layout, Rect, RichText, Role};
 
@@ -175,7 +175,7 @@ fn right_controls(
         ui.label(RichText::new(copy_label(cx.format)).strong());
         let text = tree
             .selected_path()
-            .map(|p| format_path(tree.document().bytes(), &p, cx.format, cx.js_root));
+            .map(|p| display_path(&tree.nav(), &p, cx.format, cx.js_root));
         ui.label(RichText::new(text.unwrap_or_default()).monospace());
     });
     if button.clicked() {

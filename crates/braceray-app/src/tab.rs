@@ -6,10 +6,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use braceray_core::cache::{IndexCache, IndexSource, LoadedIndex, load_or_build};
+use braceray_core::document::has_json_lines_extension;
 use braceray_core::index::IndexOptions;
 use braceray_core::job::{JobEvent, JobHandle, Repaint};
 use braceray_core::tree::preview::{PREVIEW_BYTES, Preview};
-use braceray_core::{Document, Error, Validation};
+use braceray_core::{Document, Error, Sniff, Validation};
 
 use crate::bookmarks::TabBookmarks;
 use crate::copy_job::CopyState;
@@ -23,7 +24,16 @@ use crate::ui::breadcrumb::BreadcrumbState;
 pub const CHANGE_CHECK_EVERY: Duration = Duration::from_secs(5);
 
 /// The open + index job: `Partial` = the file is mapped, `Done` = the index is ready.
-type OpenJob = JobHandle<Arc<Document>, LoadedIndex>;
+type OpenJob = JobHandle<Arc<Document>, Opened>;
+
+/// What the open + index job hands back.
+#[derive(Debug)]
+pub struct Opened {
+    /// The index and where it came from.
+    pub loaded: LoadedIndex,
+    /// Read as JSON, but the content looks like JSON Lines (no choice remembered).
+    pub looks_like_lines: bool,
+}
 
 /// Where a tab is in its life.
 #[derive(Debug)]
@@ -62,6 +72,9 @@ pub enum BannerKind {
     InvalidJson,
     /// The file changed on disk; "Reload" re-opens it.
     FileChanged,
+    /// Read as JSON, but it looks like JSON Lines: "View as records" / "No, treat as
+    /// JSON" (step 16).
+    LooksLikeJsonLines,
 }
 
 /// A message bar above the content.
@@ -98,6 +111,9 @@ pub struct OpenEnv {
     pub hold: Option<Arc<AtomicBool>>,
     /// Children per group row in the tree.
     pub group_size: u64,
+    /// The remembered JSON / JSON Lines choice for this file (`None`: by extension, and
+    /// the content is checked).
+    pub mode: Option<bool>,
 }
 
 impl std::fmt::Debug for OpenEnv {
@@ -139,6 +155,8 @@ pub struct OpenDocument {
     pub crumbs: BreadcrumbState,
     /// Bookmarks of this file.
     pub bookmarks: TabBookmarks,
+    /// Read as JSON Lines: every line is a record (step 16).
+    pub json_lines: bool,
     /// When the file was opened (or reloaded).
     pub opened: Instant,
     /// Time from opening to the first frame with tree rows.
@@ -173,6 +191,7 @@ impl OpenDocument {
             copy: CopyState::default(),
             crumbs: BreadcrumbState::default(),
             bookmarks: TabBookmarks::default(),
+            json_lines: false,
             opened: Instant::now(),
             first_rows: None,
             group_size: env.group_size,
@@ -213,8 +232,12 @@ impl OpenDocument {
             repaint,
             hold,
             group_size: _,
+            mode,
         } = env;
         let path = self.path.clone();
+        let json_lines = mode.unwrap_or_else(|| has_json_lines_extension(&path));
+        self.json_lines = json_lines;
+        self.search.json_lines = json_lines;
         self.job = Some(JobHandle::spawn("open-index", 0, repaint, move |ctx| {
             let doc = Document::open(&path)?;
             ctx.partial(doc.clone());
@@ -222,13 +245,17 @@ impl OpenDocument {
                 ctx.cancel().check()?;
                 std::thread::sleep(Duration::from_millis(2));
             }
-            load_or_build(
-                &doc,
-                &IndexOptions::default(),
-                cache.as_ref(),
-                ctx.cancel(),
-                ctx.progress(),
-            )
+            // Parses at most the first line (≤ 1 MiB), so it stays on the worker.
+            let looks_like_lines = mode.is_none() && !json_lines && doc.sniff() == Sniff::NdJson;
+            let opts = IndexOptions {
+                json_lines,
+                ..IndexOptions::default()
+            };
+            let loaded = load_or_build(&doc, &opts, cache.as_ref(), ctx.cancel(), ctx.progress())?;
+            Ok(Opened {
+                loaded,
+                looks_like_lines,
+            })
         }));
         self.last_change_check = Instant::now();
     }
@@ -306,7 +333,7 @@ impl OpenDocument {
         }
     }
 
-    fn apply(&mut self, event: JobEvent<Arc<Document>, LoadedIndex>, repaint: &Repaint) {
+    fn apply(&mut self, event: JobEvent<Arc<Document>, Opened>, repaint: &Repaint) {
         match event {
             JobEvent::Partial(doc) => {
                 self.state = TabState::Indexing {
@@ -314,7 +341,10 @@ impl OpenDocument {
                     since: Instant::now(),
                 };
             }
-            JobEvent::Done(loaded) => {
+            JobEvent::Done(Opened {
+                loaded,
+                looks_like_lines,
+            }) => {
                 let doc = match std::mem::replace(&mut self.state, TabState::Opening) {
                     TabState::Indexing { doc, .. } => doc,
                     other => {
@@ -323,17 +353,22 @@ impl OpenDocument {
                         return;
                     }
                 };
-                if let Validation::Invalid(e) = loaded.index.validation() {
-                    self.banner = Some(Banner {
-                        kind: BannerKind::InvalidJson,
-                        message: e.to_string(),
+                self.banner = if looks_like_lines {
+                    Some(Banner {
+                        kind: BannerKind::LooksLikeJsonLines,
+                        message:
+                            "This looks like JSON Lines (one record per line). View as records?"
+                                .to_owned(),
                         details: format!(
-                            "{e}\n\nFile: {}\nThe {} containers before the error can still be browsed.",
-                            self.path.display(),
-                            format::group_digits(loaded.index.nodes().len() as u64),
+                            "File: {}\nIts first line holds one complete JSON value and another \
+                             value follows on the next line. Read as one JSON document, it \
+                             stops after the first value.",
+                            self.path.display()
                         ),
-                    });
-                }
+                    })
+                } else {
+                    invalid_banner(&self.path, &loaded)
+                };
                 let index = Arc::clone(&loaded.index);
                 match &mut self.tree {
                     Some(tree) => tree.switch_to_full(index, repaint),
@@ -458,6 +493,22 @@ impl OpenDocument {
             let _ = w.join();
         }
     }
+}
+
+/// The invalid-JSON banner for an index, if the document is invalid.
+pub fn invalid_banner(path: &Path, loaded: &LoadedIndex) -> Option<Banner> {
+    let Validation::Invalid(e) = loaded.index.validation() else {
+        return None;
+    };
+    Some(Banner {
+        kind: BannerKind::InvalidJson,
+        message: e.to_string(),
+        details: format!(
+            "{e}\n\nFile: {}\nThe {} containers before the error can still be browsed.",
+            path.display(),
+            format::group_digits(loaded.index.nodes().len() as u64),
+        ),
+    })
 }
 
 /// Canonical form of `path` for de-duplicating tabs (the path itself if that fails).

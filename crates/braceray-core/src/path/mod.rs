@@ -117,6 +117,46 @@ pub fn format_path(
     out
 }
 
+/// [`format_path`] as shown to the user: for a JSON Lines document (a `nav` over a JSON
+/// Lines index) the first step is a record, written as its file line before the path
+/// inside the record (`#12 $.user.id`); otherwise the same as [`format_path`].
+///
+/// # Example
+/// ```
+/// use braceray_core::index::{build_bytes, IndexOptions};
+/// use braceray_core::nav::Navigator;
+/// use braceray_core::path::{display_path, PathFormat};
+/// use braceray_core::{CancelToken, Progress};
+///
+/// let bytes = b"{\"id\": 1}\n\n{\"user\": {\"id\": 2}}\n";
+/// let opts = IndexOptions { json_lines: true, ..IndexOptions::default() };
+/// let index = build_bytes(bytes, &opts, &CancelToken::new(), &Progress::default())?;
+/// let nav = Navigator::new(bytes, &index);
+/// let path = nav.path_of(&nav.node_at_offset(27)); // the 2
+/// assert_eq!(display_path(&nav, &path, PathFormat::JsonPath, "data"), "#3 $.user.id");
+/// assert_eq!(display_path(&nav, &path[..1], PathFormat::Pointer, "data"), "#3");
+/// # Ok::<(), braceray_core::Error>(())
+/// ```
+pub fn display_path(
+    nav: &crate::nav::Navigator<'_>,
+    path: &[PathSegment],
+    format: PathFormat,
+    js_root: &str,
+) -> String {
+    if let (Some(_), Some((PathSegment::Index(k), rest))) = (nav.records(), path.split_first())
+        && let Some(line) = nav.record_line(*k)
+    {
+        if rest.is_empty() {
+            return format!("#{line}");
+        }
+        return format!(
+            "#{line} {}",
+            format_path(nav.bytes(), rest, format, js_root)
+        );
+    }
+    format_path(nav.bytes(), path, format, js_root)
+}
+
 /// The JSONPath of `path`: [`format_path`] with [`PathFormat::JsonPath`].
 ///
 /// # Example

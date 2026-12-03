@@ -11,10 +11,10 @@
 ## Current status
 | Field | Value |
 |---|---|
-| **Current step** | 16 — NDJSON / JSON Lines |
-| **Status** | 🟦 In progress |
-| **Current sub-task** | 16b app: mode from extension / banner / View toggle, records root, errors panel |
-| **Next action** | 16b: open `.ndjson` / `.jsonl` in JSON Lines mode (app passes `IndexOptions::json_lines` + `SearchOptions::json_lines`), then the records root row and the errors panel |
+| **Current step** | 16b — Table / grid view |
+| **Status** | ⬜ Not started |
+| **Current sub-task** | — |
+| **Next action** | Start step 16b (Table / grid view); step 16 JSON Lines is done |
 | **Last updated** | 2026-12-03 |
 | **Last session by** | Claude Code |
 | **Latest version** | [v0.2.0](https://github.com/MartinHar/braceray/releases/tag/v0.2.0) (2026-11-29, Native UI preview; 12b visual checks still open) |
@@ -53,7 +53,7 @@
 | 13 | Advanced search (regex, keys/values) | v1 | ✅ | 2026-11-29 | 2026-11-29 | 786b7dd (13a), ab09587 (13b) |
 | 14 | JSONPath queries | v1 | ✅ | 2026-11-29 | 2026-11-29 | bdc4d30 (14a), 1569a61 (14b) |
 | 15 | Bookmarks | v1 | ✅ | 2026-11-30 | 2026-11-30 | 270415e (15a), 42d2038 (15b) |
-| 16 | NDJSON / JSON Lines | v1 | 🟦 | 2026-11-30 | | |
+| 16 | NDJSON / JSON Lines | v1 | ✅ | 2026-11-30 | 2026-12-03 | 86ace66 (16a), 16b: see git log (`feat(app): JSON Lines…`) |
 | 16b | Table / grid view (added 2026-11-29, ADR 037) | v1 | ⬜ | | | |
 | 17 | Export JSON / CSV · release v1.0.0 | v1 | ⬜ | | | |
 | 18 | Diff two files · release v2.0.0 | v2 | ⬜ | | | |
@@ -61,7 +61,7 @@
 | 20 | JSON Schema validation (added 2026-11-29, ADR 039) | v2.1 | ⬜ | | | |
 | 21 | Type generation · release v2.1.0 (added 2026-11-29, ADR 039) | v2.1 | ⬜ | | | |
 
-**MVP:** 12 / 12 · **v1:** 4 / 7 · **v2:** 0 / 1 · **v2.1:** 0 / 3
+**MVP:** 12 / 12 · **v1:** 5 / 7 · **v2:** 0 / 1 · **v2.1:** 0 / 3
 
 ### MVP time estimate (made 2026-11-25, after step 01)
 About **15–20 working sessions** for steps 02–12, or **2–4 calendar weeks**. At 1–2 sessions a day it's about 2–3 weeks; at a few sessions a week, about 5–6. Step 01 took one session. Update this when real numbers differ.
@@ -815,7 +815,7 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 - Adding and finding bookmarks needs the full index (like JSONPath).
 
 ### Step 16 — NDJSON / JSON Lines
-**Status:** 🟦 In progress · **Started:** 2026-11-30 · **Finished:** —
+**Status:** ✅ Done · **Started:** 2026-11-30 · **Finished:** 2026-12-03
 
 **Plan**
 - 16a core
@@ -828,22 +828,27 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
   - [x] Cache: format version 2, flag + record table + error list; the mode is part of the stamp
   - [x] Tests: detection (true / false positives), per-line serde oracle proptest (validity, nodes, search counts, JSONPath results), invalid-line fixture (exact line / column list), `\r\n`, cache round trip, cancel; bench `index_ndjson`
 - 16b app
-  - [ ] Mode from extension / banner "This looks like JSON Lines…" (remembered per file) / View menu toggle
-  - [ ] Tree root "Records (N)", grouped, `#line` labels, invalid records with red ⚠ + message
-  - [ ] Errors panel "N invalid lines" (line numbers + messages, click = jump)
-  - [ ] Paths `#line $.a.b` (breadcrumb, results, copy), JSONPath hint "$ = each record"
-  - [ ] Raw view: Original by default, Pretty per selected record
-  - [ ] kittests: records root, errors panel, detection banner; egui-mcp check on `logs_1g.ndjson`
-  - [ ] Docs: ADR, CHANGELOG, README, PERF
+  - [x] Mode from extension / banner "This looks like JSON Lines…" (remembered per file, `settings.mode_choices`) / manual switch = status-bar chip (no View menu exists, ADR 044)
+  - [x] Tree root "Records (N)", grouped, `#line` labels, invalid records with red ⚠ + message (tooltip too)
+  - [x] Errors panel "N invalid lines" in the sidebar (line:column + expected/found, virtualized, click = reveal in tree + raw view)
+  - [x] Paths `#line $.a.b` (breadcrumb hover + crumbs "Records › #line", results, copy path, copy all paths), JSONPath hint + examples note "$ = each record"
+  - [x] Raw view: Original by default; Pretty formats each record on its own (pretty anchor at every record start; core test over every offset)
+  - [x] JSONPath job: units planned from the record table (`$.level` on 1 GB 8.0 s → 0.36 s core / 1.13 s in the app)
+  - [x] kittests (`braceray-app/tests/json_lines.rs`, 6): records root + labels, invalid line, errors panel jump, `#5 $.level`, both banner answers remembered, pretty JSON not offered, status chip both ways, `$.level` count; settings test for mode choices; egui-mcp check on `logs_1g.ndjson` and a 20 MB file with 80 invalid lines
+  - [x] Docs: ADR 044, CHANGELOG, README (both copies), PERF
 
 **Acceptance criteria** (copied from the step file)
-- [x] `logs_1g.ndjson` indexes within the same targets as JSON of the same size. (core: 0.28 s, 12.8 % of the file; app check in 16b)
-- [ ] A file with invalid lines sprinkled in: all valid records browsable, exact list of invalid lines with line/column.
+- [x] `logs_1g.ndjson` indexes within the same targets as JSON of the same size. (core: 0.28 s, 12.8 % of the file; app: "indexed in 1.4 s" incl. disk read + cache store)
+- [x] A file with invalid lines sprinkled in: all valid records browsable, exact list of invalid lines with line/column. (core: list equals the JSON builder per line; app: `mixed.ndjson` 20 MB, "80 invalid lines" 997:130, 1,994:130, …; click → `#997` selected, raw view on line 997)
 - [x] Search counts and JSONPath results equal a per-line serde oracle. (`tests/json_lines.rs` proptests)
-- [x] `\r\n` files work. A JSON file with pretty multi-line objects is **not** misdetected as NDJSON. (core; banner in 16b)
+- [x] `\r\n` files work. A JSON file with pretty multi-line objects is **not** misdetected as NDJSON. (core; app kittests `pretty_json_is_not_offered_as_json_lines`, CRLF line in the fixture)
 
-**Quality gates (last run)** 2026-12-03, after 16a
-- [x] fmt · [x] clippy · [x] tests (431 passed, 0 failed, 14 ignored) · [x] cargo deny · [x] benches (`index_100m`, `search_scope_100m` within noise; new `index_ndjson_100m` 30 ms)
+**Quality gates (last run)** 2026-12-03, after 16b
+- [x] fmt · [x] clippy · [x] tests (442 passed, 0 failed, 14 ignored) · [x] cargo deny (after `pin-project-lite` 0.2.18 was yanked upstream: lockfile bump to 0.2.19) · [x] benches (`jsonpath_*`, `pretty_100m` within 10 %; `match` A/B vs afa2c57 ≈ +4 % under load, see PERF.md)
+
+**Notes (16b)**
+- The spec's "View menu toggle" became a status-bar chip: the app has no menu bar. The chip shows only in JSON Lines mode and for invalid JSON files, so it doesn't take path-bar room from ordinary JSON files.
+- Not checked live: Pretty mode near the end of the 1 GB file (an egui-mcp attempt didn't move the raw view); covered by the core test that seeks from the anchor of every offset.
 
 **Notes (16a)**
 - The "invalid lines" criterion is met in core (exact record / line / column list equals the JSON builder on each line alone); the browsable tree and errors panel come in 16b.
@@ -862,6 +867,12 @@ Newest first. One entry per Claude Code session (keep each entry 3–6 lines).
 - Commits: abc1234, def5678
 - Next: …
 -->
+
+### 2026-12-03 (2) · Step 16 done (16b app)
+- Did: JSON Lines in the app: mode by extension / remembered choice / "looks like JSON Lines" banner / status-bar chip; "Records (N)" root, `#line` rows, invalid rows ⚠ + message; sidebar *Invalid lines* list with jump; `#line $.a` paths everywhere; raw Original default, Pretty per record (core anchor fix); JSONPath job planner from the record table (8.0 s → 0.36 s); ADR 044
+- egui-mcp (release build, isolated HOME) on `logs_1g.ndjson` (Records (4,291,037), `$.level` 4,291,037 matches in 1.13 s) and a 20 MB file with 80 invalid lines (list, jump to #997; fixed overlapping long positions in the list)
+- Tests: 442 passed, 0 failed, 14 ignored; clippy, fmt, deny clean (after the yanked `pin-project-lite` bump); jsonpath / pretty benches within 10 %
+- Next: step 16b Table / grid view (waits for Martin)
 
 ### 2026-12-03 · Step 16a core done
 - Root cleanup: `.DS_Store` files, `target/debug`, `target/tmp`, `fuzz/target` (target 23 → 12 GB); kept `target/ci`, `criterion`, `bench-fixtures`, `fixtures-data`, `fuzz/corpus`

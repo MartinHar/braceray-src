@@ -80,8 +80,12 @@ impl std::fmt::Debug for RawView {
     }
 }
 
-/// The default mode for a document: Pretty when its lines are long on average.
+/// The default mode for a document: Pretty when its lines are long on average; always
+/// Original for JSON Lines, whose lines are its records.
 pub fn default_mode(nav: &Navigator<'_>) -> RawMode {
+    if nav.records().is_some() {
+        return RawMode::Original;
+    }
     let lines = nav.index().lines().line_count().max(1);
     if nav.bytes().len() as u64 / lines > PRETTY_AVG_LINE {
         RawMode::Pretty

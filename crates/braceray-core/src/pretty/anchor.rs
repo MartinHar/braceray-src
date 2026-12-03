@@ -87,6 +87,16 @@ pub fn anchor_before(nav: &Navigator<'_>, offset: u64) -> PrettyPos {
         }
     };
 
+    // JSON Lines: every record starts a top-level row at its line start (whitespace
+    // before the value is skipped by the generator), so no seek starts further back than
+    // the record holding x.
+    if let Some(records) = nav.records()
+        && let Some(k) = records.record_at(x)
+        && let Some(&start) = records.starts().get(k as usize)
+    {
+        consider(PrettyPos::line(start, 0));
+    }
+
     // The innermost container whose *inside* holds x (its opening bracket lies on the
     // parent's row; an empty container is a single row of the parent).
     let mut inner = nav.innermost_node(x);

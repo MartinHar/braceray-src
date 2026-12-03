@@ -108,4 +108,24 @@ impl Navigator<'_> {
         }
         self.record_containing(self.node(n).start())
     }
+
+    /// The record whose value starts at `value_start` (the first non-blank byte of its
+    /// line), if any: tells record rows apart from values inside records.
+    pub fn record_starting_at(&self, value_start: u64) -> Option<u64> {
+        let records = self.records()?;
+        let k = records.record_at(value_start)?;
+        let line_start = *records.starts().get(k as usize)? as usize;
+        let start = usize::try_from(value_start).ok()?;
+        self.bytes
+            .get(line_start..start)?
+            .iter()
+            .all(|&b| is_json_ws(b))
+            .then_some(k)
+    }
+
+    /// The 1-based file line of record `k`.
+    pub fn record_line(&self, k: u64) -> Option<u64> {
+        let start = *self.records()?.starts().get(usize::try_from(k).ok()?)?;
+        Some(self.index.lines().line_of(self.bytes, start))
+    }
 }

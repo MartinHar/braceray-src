@@ -15,6 +15,7 @@ pub mod pane;
 pub mod raw;
 mod raw_gutter;
 mod raw_input;
+pub mod record_errors;
 pub mod results;
 mod results_header;
 pub mod search;
@@ -53,6 +54,11 @@ pub enum Action {
     DismissBanner(usize),
     /// Browse the valid prefix of invalid tab `n`.
     OpenAnyway(usize),
+    /// Read tab `n` as JSON Lines (`true`) or as one JSON document, and remember it for
+    /// the file (step 16).
+    SetJsonLines(usize, bool),
+    /// Show record `n` of the active JSON Lines tab in the tree and the raw view.
+    GoToRecord(u64),
     /// Copy text to the clipboard.
     Copy(String),
     /// Remove a file from the recent list.

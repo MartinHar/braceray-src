@@ -93,6 +93,8 @@ pub fn step(nav: &SearchNav, cursor: Cursor, forward: bool, done: bool) -> Step 
 
 /// Search state of one tab.
 pub struct TabSearch {
+    /// The file is read as JSON Lines (keys / values restart at every line; step 16).
+    pub json_lines: bool,
     handle: Option<SearchHandle>,
     query: SearchQuery,
     /// The query text is a JSONPath query (`query`'s toggles don't apply).
@@ -136,6 +138,7 @@ pub struct TabSearch {
 impl Default for TabSearch {
     fn default() -> Self {
         TabSearch {
+            json_lines: false,
             handle: None,
             query: SearchQuery::default(),
             jsonpath: false,
@@ -221,6 +224,7 @@ impl TabSearch {
         }
         let options = SearchOptions {
             max_stored_results: max_stored,
+            json_lines: self.json_lines,
             ..SearchOptions::default()
         };
         if jsonpath {
@@ -284,6 +288,7 @@ impl TabSearch {
     pub fn reset(&mut self) {
         *self = TabSearch {
             generation: self.generation + 1,
+            json_lines: self.json_lines,
             ..TabSearch::default()
         };
     }

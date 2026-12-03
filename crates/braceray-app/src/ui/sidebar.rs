@@ -1,4 +1,5 @@
-//! The sidebar (replaces the tab strip): *Open* files, *Recent* files, *Bookmarks* of the
+//! The sidebar (replaces the tab strip): *Open* files, the active JSON Lines file's
+//! *Invalid lines* (step 16, `ui::record_errors`), *Recent* files, *Bookmarks* of the
 //! active file (step 15, `ui::bookmarks`), and Settings / Help at the bottom.
 //!
 //! Open files: click switches, × (on hover, always for the active file) or a middle click
@@ -107,6 +108,9 @@ pub fn show(
             }
             for (i, tab) in cx.tabs.iter().enumerate() {
                 open_item(ui, &t, i, tab, i == cx.active && !cx.settings_open, actions);
+            }
+            if let Some(tab) = cx.tabs.get(cx.active) {
+                super::record_errors::show(ui, &t, tab, actions);
             }
 
             let open: HashSet<&Path> = cx.tabs.iter().map(|t| t.key.as_path()).collect();

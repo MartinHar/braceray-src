@@ -32,10 +32,13 @@ parsed into memory as a whole, so a 2 GB file does not need 20 GB of RAM.
 - **Bookmarks** on any value (Ctrl/Cmd+B), named, reordered and kept per file across restarts;
   F2 / Shift+F2 step through them. If the file is regenerated, they're found again by their
   path (next release).
+- **JSON Lines** (`.ndjson`, `.jsonl`): one record per line, each indexed on its own (a 1 GB log
+  in under a second); invalid lines are listed with line and column while the rest stays browsable;
+  JSONPath `$` is each record (next release).
 - A calm native look: sidebar with open and recent files, Tree · Split · Raw (Ctrl/Cmd+1 / 2 / 3),
   dark, light and system themes, six accent colours.
 
-Planned: NDJSON, a table view for
+Planned: a table view for
 arrays of objects, export to JSON / CSV (v1); diff of two big files (v2); a command-line tool, JSON Schema
 validation and type generation (v2.1). Out of scope: editing, cloud features, accounts, telemetry.
 
@@ -120,7 +123,7 @@ Other desktop viewers for large JSON files, as described on their own websites a
 | Text search (keys and values) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Regex search | ✅ (next release) | ✅ | – | ✅ | – |
 | JSONPath queries | ✅ (next release) | – | ✅ | – | – |
-| NDJSON / JSON Lines | 🔜 | ✅ | – | ✅ | – |
+| NDJSON / JSON Lines | ✅ (next release) | ✅ | – | ✅ | – |
 | Export to CSV | 🔜 | ✅ | – | ✅ | – |
 | Diff two files | 🔜 | – | ❌ (not yet) | – | ✅ (up to 200 MB) |
 | Editing | ❌ (read-only by design) | – | ❌ | ❌ | ✅ (up to 200 MB) |

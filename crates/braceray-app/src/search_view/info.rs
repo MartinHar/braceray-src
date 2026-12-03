@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 
 use braceray_core::job::{JobEvent, JobHandle, Repaint};
-use braceray_core::path::jsonpath;
+use braceray_core::path::{DEFAULT_JS_ROOT, PathFormat, display_path};
 use braceray_core::search::Match;
 
 use crate::tree_view::{TreeView, navigator};
@@ -114,7 +114,7 @@ impl InfoCache {
                     out.push((
                         off,
                         RowInfo {
-                            path: jsonpath(nav.bytes(), &path),
+                            path: display_path(&nav, &path, PathFormat::JsonPath, DEFAULT_JS_ROOT),
                             line,
                             preview: crate::ui::results::preview(nav.bytes(), m),
                         },

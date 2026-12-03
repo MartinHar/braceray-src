@@ -3,7 +3,7 @@
 
 use braceray_core::copy::CopyStyle;
 use braceray_core::job::Repaint;
-use braceray_core::path::{PathFormat, format_path};
+use braceray_core::path::{PathFormat, display_path, format_path};
 use eframe::egui;
 
 use super::BracerayApp;
@@ -80,12 +80,7 @@ impl BracerayApp {
         let Some(path) = tree.selected_path() else {
             return;
         };
-        let text = format_path(
-            tree.document().bytes(),
-            &path,
-            format,
-            &self.settings.js_root,
-        );
+        let text = display_path(&tree.nav(), &path, format, &self.settings.js_root);
         tab.copy.notify(format!("Copied {}", format.label()), false);
         self.copy_text(ctx, text);
     }

@@ -188,3 +188,33 @@ fn search_options_round_trip_and_bad_values() {
         braceray_core::search::Scope::Keys
     );
 }
+
+#[test]
+fn mode_choices_are_remembered_capped_and_validated() {
+    let mut s = Settings::default();
+    let a = Path::new("/data/a.json");
+    assert_eq!(s.mode_choice(a), None);
+    s.set_mode_choice(a, true);
+    s.set_mode_choice(Path::new("/data/b.log"), false);
+    s.set_mode_choice(a, false);
+    assert_eq!(s.mode_choice(a), Some(false));
+    assert_eq!(s.mode_choices.len(), 2);
+    assert_eq!(s.mode_choices[0].path, a);
+    let back = Settings::from_json(&s.to_json());
+    assert_eq!(back.mode_choices, s.mode_choices);
+
+    for i in 0..MAX_MODE_CHOICES + 10 {
+        s.set_mode_choice(Path::new(&format!("/f{i}")), true);
+    }
+    assert_eq!(s.mode_choices.len(), MAX_MODE_CHOICES);
+
+    // A bad entry resets the field only; duplicates and empty paths are dropped.
+    let bad = Settings::from_json(r#"{"mode_choices": [{"path": 3}], "tree_group_size": 50}"#);
+    assert!(bad.mode_choices.is_empty());
+    assert_eq!(bad.tree_group_size, 50);
+    let dup = Settings::from_json(
+        r#"{"mode_choices": [{"path": "/x", "json_lines": true}, {"path": "/x", "json_lines": false}, {"path": "", "json_lines": true}]}"#,
+    );
+    assert_eq!(dup.mode_choice(Path::new("/x")), Some(true));
+    assert_eq!(dup.mode_choices.len(), 1);
+}

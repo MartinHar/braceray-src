@@ -63,13 +63,25 @@ impl TreeView {
 
     /// Breadcrumb label of a value row: `$` for the root, `[i]` for array elements, the
     /// decoded key (cut at [`LABEL_CHARS`]) for members.
+    ///
+    /// JSON Lines: `Records` for the root, `#line` for a record.
     pub fn crumb_label(&self, v: &ValueRow) -> String {
         match (v.parent, v.child.key) {
+            (None, _) if v.child.kind == ValueKind::Records => "Records".to_owned(),
             (None, _) => "$".to_owned(),
             (Some(ContainerKind::Object), Some(k)) => {
                 cut(&decode_key(k.slice(self.document().bytes())))
             }
-            _ => format!("[{}]", v.index),
+            _ => {
+                let nav = self.nav();
+                match nav
+                    .record_starting_at(v.child.value.start)
+                    .and_then(|k| nav.record_line(k))
+                {
+                    Some(line) => format!("#{line}"),
+                    None => format!("[{}]", v.index),
+                }
+            }
         }
     }
 
@@ -126,9 +138,12 @@ impl TreeView {
             .enumerate()
             .map(|(i, c)| Sibling {
                 index: i as u64,
-                label: match c.key {
-                    Some(k) => cut(&decode_key(k.slice(bytes))),
-                    None => format!("[{i}]"),
+                label: match (c.key, parent.records) {
+                    (Some(k), _) => cut(&decode_key(k.slice(bytes))),
+                    (None, true) => nav
+                        .record_line(i as u64)
+                        .map_or_else(|| format!("[{i}]"), |line| format!("#{line}")),
+                    (None, false) => format!("[{i}]"),
                 },
             })
             .collect();
