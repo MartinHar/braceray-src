@@ -10,6 +10,10 @@ use super::TableRow;
 /// as written, nothing for a missing cell. A field holding a tab, a line break or `"` is
 /// quoted, with `"` doubled (the convention Excel, LibreOffice and Sheets read).
 ///
+/// A string starting with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading
+/// `'`, so a spreadsheet shows it as text instead of running it as a formula (CSV
+/// injection). Numbers are written as they are (`-12.5` stays a number).
+///
 /// # Example
 /// ```
 /// use braceray_core::nav::{Child, Span, ValueKind};
@@ -30,6 +34,12 @@ pub fn tsv_field(bytes: &[u8], cell: Option<&Child>, out: &mut Vec<u8>) {
     if cell.kind == ValueKind::String {
         // The no-op check never fails.
         let _ = decode_escapes(strip_quotes(raw), out, |_| Ok(()));
+        if out
+            .get(start)
+            .is_some_and(|b| matches!(b, b'=' | b'+' | b'-' | b'@' | b'\t' | b'\r'))
+        {
+            out.insert(start, b'\'');
+        }
     } else {
         out.extend_from_slice(raw);
     }
@@ -114,6 +124,17 @@ mod tests {
             "Ереван é".as_bytes()
         );
         assert_eq!(field(b"12.5", ValueKind::Number), b"12.5");
+        assert_eq!(field(b"-12.5", ValueKind::Number), b"-12.5");
+        // Formula-like strings are neutralised.
+        assert_eq!(
+            field(br#""=HYPERLINK(\"x\")""#, ValueKind::String),
+            br#""'=HYPERLINK(""x"")""#
+        );
+        assert_eq!(field(br#""+1""#, ValueKind::String), b"'+1");
+        assert_eq!(field(br#""-1""#, ValueKind::String), b"'-1");
+        assert_eq!(field(br#""@SUM(A1)""#, ValueKind::String), b"'@SUM(A1)");
+        assert_eq!(field(br#""\tx""#, ValueKind::String), b"\"'\tx\"");
+        assert_eq!(field(br#""a=b""#, ValueKind::String), b"a=b");
         assert_eq!(
             field(b"{\"a\": 1}", ValueKind::Object),
             b"\"{\"\"a\"\": 1}\""

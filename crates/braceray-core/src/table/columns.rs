@@ -17,6 +17,12 @@ pub const SAMPLE_HEAD: u64 = 10_000;
 pub const SAMPLE_SPREAD: u64 = 1_000;
 /// At most this many columns are kept; keys first seen after that are ignored.
 pub const MAX_COLUMNS: usize = 65_536;
+/// At most this many bytes of key text are kept (over all columns); keys first seen
+/// after that are ignored.
+pub const MAX_KEY_BYTES: usize = 16 << 20;
+/// Runs read in parallel before their keys are merged (bounds the memory of key lists
+/// waiting for the merge).
+const MERGE_BATCH: usize = 64;
 
 /// How much of the array [`discover_columns`] reads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,7 +35,7 @@ pub enum Discovery {
 }
 
 /// What a column shows.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum ColumnKey {
     /// The member with this raw key (without quotes, escapes as written).
     Member(Box<[u8]>),
@@ -144,13 +150,15 @@ struct Found {
     members: HashMap<Box<[u8]>, usize>,
     value: Option<usize>,
     scanned: u64,
+    key_bytes: usize,
 }
 
 impl Found {
     fn see_member(&mut self, raw: &[u8], first: FirstSeen) {
         if let Some(&i) = self.members.get(raw) {
             self.order[i].2 += 1;
-        } else if self.order.len() < MAX_COLUMNS {
+        } else if self.order.len() < MAX_COLUMNS && self.key_bytes + raw.len() <= MAX_KEY_BYTES {
+            self.key_bytes += raw.len();
             self.members.insert(raw.into(), self.order.len());
             self.order.push((ColumnKey::Member(raw.into()), first, 1));
         }
@@ -232,58 +240,108 @@ pub fn discover_columns(
         }
     }
     progress.reset(total);
-    let found: Vec<Found> = runs
-        .par_iter()
-        .map(|&(s, e)| {
-            let mut f = Found::default();
-            for_each_element(nav, array, s..e, cancel, |i, el| {
-                if is_invalid_record(nav, array, i) {
-                    return ControlFlow::Continue(());
-                }
-                f.scanned += 1;
-                if el.kind == ValueKind::Object {
-                    let mut pos = 0u32;
-                    for_each_member(nav, &el, |m| {
-                        let raw = key_bytes(nav.bytes(), &m);
-                        f.see_member(raw, (i, pos));
-                        pos += 1;
-                        ControlFlow::Continue(())
-                    });
-                } else {
-                    f.see_value((i, 0));
-                }
-                ControlFlow::Continue(())
-            })?;
-            progress.add(e - s);
-            Ok(f)
-        })
-        .collect::<Result<_, Error>>()?;
-    Ok(merge(found, total, mode == Discovery::Full))
+    let mut merged = Merged::default();
+    for batch in runs.chunks(MERGE_BATCH) {
+        let found: Vec<Found> = batch
+            .par_iter()
+            .map(|&(s, e)| scan_run(nav, array, s..e, cancel, progress))
+            .collect::<Result<_, Error>>()?;
+        merged.add(found);
+    }
+    Ok(merged.finish(total, mode == Discovery::Full))
 }
 
-/// Combines per-run key lists: first-seen position = the earliest, counts add up.
-fn merge(found: Vec<Found>, total: u64, exact: bool) -> Columns {
-    let mut all: HashMap<ColumnKey, (FirstSeen, u64)> = HashMap::new();
-    let mut scanned = 0;
-    for f in found {
-        scanned += f.scanned;
-        for (key, first, count) in f.order {
-            let e = all.entry(key).or_insert((first, 0));
-            e.0 = e.0.min(first);
-            e.1 += count;
+/// The keys of elements `range`.
+fn scan_run(
+    nav: &Navigator<'_>,
+    array: &Container,
+    range: std::ops::Range<u64>,
+    cancel: &CancelToken,
+    progress: &Progress,
+) -> Result<Found, Error> {
+    let mut f = Found::default();
+    let n = range.end - range.start;
+    for_each_element(nav, array, range, cancel, |i, el| {
+        if is_invalid_record(nav, array, i) {
+            return ControlFlow::Continue(());
+        }
+        f.scanned += 1;
+        if el.kind == ValueKind::Object {
+            let mut pos = 0u32;
+            for_each_member(nav, &el, |m| {
+                f.see_member(key_bytes(nav.bytes(), &m), (i, pos));
+                pos += 1;
+                ControlFlow::Continue(())
+            });
+        } else {
+            f.see_value((i, 0));
+        }
+        ControlFlow::Continue(())
+    })?;
+    progress.add(n);
+    Ok(f)
+}
+
+/// Keys of the runs merged so far: first-seen position = the earliest, counts add up.
+/// Batches come in run order, so once the caps are reached a later batch can't hold a
+/// key seen earlier than the kept ones: new keys are then only counted if already kept.
+#[derive(Default)]
+struct Merged {
+    all: HashMap<ColumnKey, (FirstSeen, u64)>,
+    key_bytes: usize,
+    scanned: u64,
+}
+
+impl Merged {
+    fn add(&mut self, found: Vec<Found>) {
+        let mut fresh: Vec<(ColumnKey, FirstSeen, u64)> = Vec::new();
+        for f in found {
+            self.scanned += f.scanned;
+            for (key, first, count) in f.order {
+                match self.all.get_mut(&key) {
+                    Some(e) => {
+                        e.0 = e.0.min(first);
+                        e.1 += count;
+                    }
+                    None => fresh.push((key, first, count)),
+                }
+            }
+        }
+        // New keys of this batch: combine duplicates, then keep the earliest within the caps.
+        fresh.sort_unstable_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
+        let mut combined: Vec<(ColumnKey, FirstSeen, u64)> = Vec::with_capacity(fresh.len());
+        for (key, first, count) in fresh {
+            match combined.last_mut() {
+                Some(last) if last.0 == key => last.2 += count,
+                _ => combined.push((key, first, count)),
+            }
+        }
+        combined.sort_unstable_by_key(|(_, first, _)| *first);
+        for (key, first, count) in combined {
+            let len = match &key {
+                ColumnKey::Member(raw) => raw.len(),
+                ColumnKey::Value => 0,
+            };
+            if self.all.len() >= MAX_COLUMNS || self.key_bytes + len > MAX_KEY_BYTES {
+                break;
+            }
+            self.key_bytes += len;
+            self.all.insert(key, (first, count));
         }
     }
-    let mut list: Vec<_> = all.into_iter().collect();
-    list.sort_unstable_by_key(|(_, (first, _))| *first);
-    list.truncate(MAX_COLUMNS);
-    let mut cols = Columns {
-        scanned,
-        total,
-        exact,
-        ..Columns::default()
-    };
-    for (key, (_, count)) in list {
-        cols.push(key, count);
+
+    fn finish(self, total: u64, exact: bool) -> Columns {
+        let mut list: Vec<_> = self.all.into_iter().collect();
+        list.sort_unstable_by_key(|(_, (first, _))| *first);
+        let mut cols = Columns {
+            scanned: self.scanned,
+            total,
+            exact,
+            ..Columns::default()
+        };
+        for (key, (_, count)) in list {
+            cols.push(key, count);
+        }
+        cols
     }
-    cols
 }

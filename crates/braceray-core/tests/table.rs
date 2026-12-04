@@ -512,3 +512,34 @@ fn deep_values_in_cells() {
         assert_eq!(sorted, [1, 0]);
     }
 }
+
+/// Every element with a new key: the columns stop at `MAX_COLUMNS`, keeping the earliest.
+#[test]
+fn column_count_is_capped_globally() {
+    use braceray_core::table::MAX_COLUMNS;
+    let n = MAX_COLUMNS + 5_000;
+    let mut text = String::from("[");
+    for i in 0..n {
+        if i > 0 {
+            text.push(',');
+        }
+        text.push_str(&format!("{{\"k{i}\": 1, \"id\": {i}}}"));
+    }
+    text.push(']');
+    let bytes = text.into_bytes();
+    let idx = index(&bytes, false);
+    let nav = Navigator::new(&bytes, &idx);
+    let cols = columns(&nav, &nav.root_container().unwrap(), Discovery::Full);
+    assert_eq!(cols.len(), MAX_COLUMNS);
+    assert_eq!(cols.get(0).unwrap().name, "k0");
+    assert_eq!(cols.get(1).unwrap().name, "id");
+    assert_eq!(
+        cols.get(1).unwrap().count,
+        n as u64,
+        "kept keys are still counted"
+    );
+    assert_eq!(
+        cols.get(MAX_COLUMNS - 1).unwrap().name,
+        format!("k{}", MAX_COLUMNS - 2)
+    );
+}
