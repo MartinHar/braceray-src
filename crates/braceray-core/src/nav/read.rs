@@ -237,7 +237,7 @@ impl Navigator<'_> {
     }
 
     /// Child of `c` whose key or value contains `offset`, with its index.
-    pub(super) fn child_containing(&self, c: &Container, offset: u64) -> Option<(u64, Child)> {
+    pub(crate) fn child_containing(&self, c: &Container, offset: u64) -> Option<(u64, Child)> {
         if c.records {
             return self.record_containing(offset);
         }

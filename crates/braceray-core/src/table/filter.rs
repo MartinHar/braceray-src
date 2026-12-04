@@ -41,6 +41,10 @@ pub fn rows_with_matches(
     if offsets.is_empty() {
         return Ok(Vec::new());
     }
+    if let Some(obj) = super::single(array) {
+        let hit = offsets.iter().any(|&o| obj.value.contains(o));
+        return Ok(if hit { vec![0] } else { Vec::new() });
+    }
     if array.records {
         let Some(records) = nav.records() else {
             return Ok(Vec::new());

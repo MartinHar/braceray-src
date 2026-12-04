@@ -60,7 +60,11 @@ pub fn rows_if_ready(
 ) -> TableRows {
     let mut out = TableRows::default();
     for run in runs(indices) {
-        let Some(elements) = nav.children_if_ready(array, run.0..run.1) else {
+        let elements = match super::single(array) {
+            Some(obj) => Some(if run.0 == 0 { vec![obj] } else { Vec::new() }),
+            None => nav.children_if_ready(array, run.0..run.1),
+        };
+        let Some(elements) = elements else {
             if !out.pending.contains(array) {
                 out.pending.push(*array);
             }

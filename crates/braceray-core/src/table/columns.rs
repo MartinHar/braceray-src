@@ -248,7 +248,9 @@ pub fn discover_columns(
             .collect::<Result<_, Error>>()?;
         merged.add(found);
     }
-    Ok(merged.finish(total, mode == Discovery::Full))
+    // A sample whose head covers the whole array saw every element.
+    let exact = mode == Discovery::Full || total <= SAMPLE_HEAD;
+    Ok(merged.finish(total, exact))
 }
 
 /// The keys of elements `range`.

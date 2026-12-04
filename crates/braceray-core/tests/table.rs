@@ -144,6 +144,8 @@ proptest! {
         prop_assert_eq!(full.total_rows(), values.len() as u64);
         let sample = columns(&nav, &array, Discovery::Sample);
         prop_assert_eq!(names(&sample), names(&full));
+        // Small arrays fit in the sample's head: every element was seen.
+        prop_assert!(sample.is_exact());
 
         let all: Vec<u64> = (0..values.len() as u64).collect();
         let worker = rows(&nav, &array, &full, &all, &CancelToken::new()).unwrap();
@@ -542,4 +544,58 @@ fn column_count_is_capped_globally() {
         cols.get(MAX_COLUMNS - 1).unwrap().name,
         format!("k{}", MAX_COLUMNS - 2)
     );
+}
+
+/// An object cell drills down to a one-row table; `locate` finds rows and members.
+#[test]
+fn object_tables_and_locate() {
+    use braceray_core::table::{drill_source, element_count, locate};
+    let bytes = br#"[{"id": 1, "customer": {"name": "Ann", "tags": ["x"]}}, {"id": 2}]"#;
+    for adaptive in [false, true] {
+        let idx = index(bytes, adaptive);
+        let nav = Navigator::new(bytes, &idx);
+        let array = nav.root_container().unwrap();
+        let cols = columns(&nav, &array, Discovery::Full);
+        let first = rows(&nav, &array, &cols, &[0], &CancelToken::new()).unwrap();
+        let customer = first[0].cells[1].unwrap();
+        let obj = drill_source(&nav, &customer).unwrap();
+        assert_eq!(element_count(&nav, &obj), 1);
+        let inner = columns(&nav, &obj, Discovery::Sample);
+        let names: Vec<_> = inner.as_slice().iter().map(|c| c.name.as_str()).collect();
+        assert_eq!(names, ["name", "tags"]);
+        let got = rows_if_ready(&nav, &obj, &inner, &[0]);
+        assert_eq!(
+            got.rows[0].cells[0].unwrap().value.slice(bytes),
+            br#""Ann""#
+        );
+        let n = bytes.iter().position(|&b| b == b'A').unwrap() as u64;
+        assert_eq!(locate(&nav, &obj, n).unwrap().0, 0);
+        let (row, member) = locate(&nav, &array, n).unwrap();
+        assert_eq!(
+            (row, member.unwrap().key.unwrap().slice(bytes)),
+            (0, &br#""customer""#[..])
+        );
+        let two = bytes.iter().position(|&b| b == b'2').unwrap() as u64;
+        assert_eq!(locate(&nav, &array, two).unwrap().0, 1);
+        assert_eq!(
+            locate(&nav, &array, 0),
+            None,
+            "the bracket is outside every element"
+        );
+        let sorted = sort_rows(
+            &nav,
+            &obj,
+            &inner,
+            0,
+            SortOrder::Ascending,
+            &CancelToken::new(),
+            &Progress::default(),
+        )
+        .unwrap();
+        assert_eq!(sorted, [0]);
+        assert_eq!(
+            rows_with_matches(&nav, &obj, &[n], &CancelToken::new()).unwrap(),
+            [0]
+        );
+    }
 }

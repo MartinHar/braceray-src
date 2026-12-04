@@ -426,6 +426,59 @@ impl SearchNav {
     }
 }
 
+/// A read-only view of a search's stored matches that can move to a worker (clone it
+/// freely). Unlike [`SearchHandle`], dropping it doesn't cancel the search.
+///
+/// # Example
+/// ```
+/// use braceray_core::search::{start_search, SearchOptions, SearchQuery};
+/// use braceray_core::job::no_repaint;
+/// use std::sync::Arc;
+///
+/// let bytes = Arc::new(b"[\"ab\", \"cab\"]".to_vec());
+/// let handle = start_search(bytes, &SearchQuery::new("ab"), SearchOptions::default(), no_repaint())?;
+/// handle.wait();
+/// let stored = handle.stored_results().unwrap();
+/// let offsets = std::thread::spawn(move || (0..stored.stored()).filter_map(|i| stored.get(i)).map(|m| m.offset).collect::<Vec<_>>())
+///     .join()
+///     .unwrap();
+/// assert_eq!(offsets, [2, 9]);
+/// # Ok::<(), braceray_core::Error>(())
+/// ```
+#[derive(Clone)]
+pub struct StoredResults {
+    shared: Arc<dyn Results>,
+}
+
+impl std::fmt::Debug for StoredResults {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("StoredResults")
+            .field("stored", &self.stored())
+            .finish()
+    }
+}
+
+impl StoredResults {
+    /// Number of stored matches (see [`SearchHandle::stored`]).
+    pub fn stored(&self) -> usize {
+        self.shared.stored()
+    }
+
+    /// Stored match `i` (document order).
+    pub fn get(&self, i: usize) -> Option<Match> {
+        self.shared.get(i)
+    }
+}
+
+impl SearchHandle {
+    /// The stored matches, for a worker (`None` for an empty query).
+    pub fn stored_results(&self) -> Option<StoredResults> {
+        self.shared.as_ref().map(|s| StoredResults {
+            shared: Arc::clone(s),
+        })
+    }
+}
+
 impl Drop for SearchHandle {
     fn drop(&mut self) {
         self.cancel();

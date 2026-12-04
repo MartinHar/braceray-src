@@ -33,6 +33,7 @@ pub use sort::{SortOrder, sort_rows};
 pub use tsv::{tsv_field, write_tsv};
 
 use crate::error::Error;
+use crate::index::ContainerKind;
 use crate::job::CancelToken;
 use crate::nav::{CHECKPOINT_EVERY, Child, Container, Navigator, ValueKind, scan};
 
@@ -104,6 +105,79 @@ pub fn table_source(nav: &Navigator<'_>, child: &Child) -> Result<Container, Not
     }
 }
 
+/// The container to show as a table when drilling into a cell: an array as is, an
+/// object as a table of one row (the object itself). `None` for scalars.
+///
+/// # Example
+/// ```
+/// use braceray_core::index::{build_bytes, IndexOptions};
+/// use braceray_core::nav::Navigator;
+/// use braceray_core::table::{drill_source, element_count};
+/// use braceray_core::{CancelToken, Progress};
+///
+/// let bytes = br#"[{"customer": {"name": "a"}, "items": [{"q": 1}, {"q": 2}]}]"#;
+/// let index = build_bytes(bytes, &IndexOptions::default(), &CancelToken::new(), &Progress::default())?;
+/// let nav = Navigator::new(bytes, &index);
+/// let row = nav.children(&nav.root_container().unwrap(), 0..1)[0];
+/// let members = nav.children(&nav.container_of(&row).unwrap(), 0..2);
+/// let customer = drill_source(&nav, &members[0]).unwrap();
+/// assert_eq!(element_count(&nav, &customer), 1);
+/// assert_eq!(element_count(&nav, &drill_source(&nav, &members[1]).unwrap()), 2);
+/// # Ok::<(), braceray_core::Error>(())
+/// ```
+pub fn drill_source(nav: &Navigator<'_>, child: &Child) -> Option<Container> {
+    nav.container_of(child)
+}
+
+/// For an object shown as a one-row table: the object as its only element.
+pub(crate) fn single(array: &Container) -> Option<Child> {
+    (!array.records && array.kind == ContainerKind::Object).then(|| Child {
+        key: None,
+        value: crate::nav::Span {
+            start: array.start,
+            end: array.end + 1,
+        },
+        kind: ValueKind::Object,
+    })
+}
+
+/// Where `offset` is in the table of `array`: the row whose element holds it, and the
+/// member of that element (an object) whose key or value holds it. `None` when the
+/// offset isn't inside an element. May build checkpoint tables (a worker call for big
+/// arrays).
+///
+/// # Example
+/// ```
+/// use braceray_core::index::{build_bytes, IndexOptions};
+/// use braceray_core::nav::Navigator;
+/// use braceray_core::table::locate;
+///
+/// let bytes = br#"[{"a": 1}, {"a": 2, "b": "x"}]"#;
+/// let index = build_bytes(bytes, &IndexOptions::default(), &braceray_core::CancelToken::new(), &Default::default())?;
+/// let nav = Navigator::new(bytes, &index);
+/// let array = nav.root_container().unwrap();
+/// let x = bytes.iter().position(|&b| b == b'x').unwrap() as u64;
+/// let (row, member) = locate(&nav, &array, x).unwrap();
+/// assert_eq!(row, 1);
+/// assert_eq!(member.unwrap().key.unwrap().slice(bytes), br#""b""#);
+/// # Ok::<(), braceray_core::Error>(())
+/// ```
+pub fn locate(nav: &Navigator<'_>, array: &Container, offset: u64) -> Option<(u64, Option<Child>)> {
+    let (row, element) = match single(array) {
+        Some(obj) => obj.value.contains(offset).then_some((0, obj))?,
+        None => nav.child_containing(array, offset)?,
+    };
+    if !element.value.contains(offset) {
+        return None;
+    }
+    let member = nav
+        .container_of(&element)
+        .filter(|c| c.kind == ContainerKind::Object)
+        .and_then(|c| nav.child_containing(&c, offset))
+        .map(|(_, m)| m);
+    Some((row, member))
+}
+
 /// `true` when record `k` of a JSON Lines `array` is an invalid line.
 pub(crate) fn is_invalid_record(nav: &Navigator<'_>, array: &Container, k: u64) -> bool {
     array.records && nav.records().is_some_and(|r| r.error_of(k).is_some())
@@ -119,6 +193,12 @@ pub(crate) fn for_each_element(
     cancel: &CancelToken,
     mut f: impl FnMut(u64, Child) -> ControlFlow<()>,
 ) -> Result<(), Error> {
+    if let Some(obj) = single(array) {
+        if range.contains(&0) {
+            let _ = f(0, obj);
+        }
+        return Ok(());
+    }
     if array.records {
         let n = nav.records().map_or(0, |r| r.len());
         for k in range.start.min(n)..range.end.min(n) {
@@ -179,9 +259,23 @@ pub(crate) fn for_each_member(
     }
 }
 
-/// Number of elements of `array` (a worker call: may build the checkpoint table).
-pub(crate) fn element_count(nav: &Navigator<'_>, array: &Container) -> u64 {
-    nav.child_count(array)
+/// Number of rows of `array` (1 for an object, see [`drill_source`]). May build the
+/// checkpoint table: a worker call for big arrays whose count the index doesn't store.
+pub fn element_count(nav: &Navigator<'_>, array: &Container) -> u64 {
+    if single(array).is_some() {
+        1
+    } else {
+        nav.child_count(array)
+    }
+}
+
+/// [`element_count`] without slow work (`None`: prepare `array` on a worker first).
+pub fn element_count_if_ready(nav: &Navigator<'_>, array: &Container) -> Option<u64> {
+    if single(array).is_some() {
+        Some(1)
+    } else {
+        nav.child_count_if_ready(array)
+    }
 }
 
 /// The raw key bytes of a member (its quotes stripped).
