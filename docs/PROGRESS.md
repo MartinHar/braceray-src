@@ -55,7 +55,7 @@
 | 14 | JSONPath queries | v1 | ✅ | 2026-11-29 | 2026-11-29 | bdc4d30 (14a), 1569a61 (14b) |
 | 15 | Bookmarks | v1 | ✅ | 2026-11-30 | 2026-11-30 | 270415e (15a), 42d2038 (15b) |
 | 16 | NDJSON / JSON Lines | v1 | ✅ | 2026-11-30 | 2026-12-03 | 86ace66 (16a), bc86569 (deps), 6d5bf7a (16b) |
-| 16b | Table / grid view (added 2026-11-29, ADR 037) | v1 | ⚠️ | 2026-12-04 | 2026-12-04 | b58b532, 3d7c35d (16b-a), 16b-b commit (see git log) |
+| 16b | Table / grid view (added 2026-11-29, ADR 037) | v1 | ⚠️ | 2026-12-04 | 2026-12-04 | b58b532, 3d7c35d (16b-a), 4542572, 9dc26bd (16b-b) |
 | 17 | Export JSON / CSV · release v1.0.0 | v1 | ⬜ | | | |
 | 18 | Diff two files · release v2.0.0 | v2 | ⬜ | | | |
 | 19 | Command-line tool (added 2026-11-29, ADR 039) | v2.1 | ⬜ | | | |
@@ -924,7 +924,7 @@ Newest first. One entry per Claude Code session (keep each entry 3–6 lines).
 ### 2026-12-04 (2) · Step 16b done (16b-b app), one manual check left
 - Did: table view in the app (switcher Table / Mod+4, "Open as table", virtual grid with frozen `#`, header sort / resize / move / hide, drill-down + breadcrumb, tree ↔ table sync, only rows with matches, copy cell / TSV on a worker, layouts per file, fitted widths); 6 kittests; ADR 046
 - egui-mcp (release + debug assertions, all cores for the build): open as table 110 ms / 53 ms (2 GB), drags p99 2.4 ms after cutting cell text to what fits (was 72 ms); 1,000 columns p99 1.2 ms; NDJSON ⚠ rows, deep_100k drill-down OK
-- Tests: 480 passed, 0 failed, 15 ignored; clippy, fmt, deny clean
+- Tests: 480 passed, 0 failed, 15 ignored; clippy, fmt, deny clean · Commits: 4542572 (core), 9dc26bd (app)
 - Next: Martin pastes a TSV copy into LibreOffice / Numbers; then step 17
 
 ### 2026-12-04 · Step 16b start, 16b-a core done
