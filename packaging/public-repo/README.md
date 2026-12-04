@@ -23,22 +23,21 @@ parsed into memory as a whole, so a 2 GB file does not need 20 GB of RAM.
 - **Raw view** next to the tree, syntax-highlighted, pretty-printed on the fly for minified
   files, synced with the tree both ways; Go to line, `line:col`, `@offset` or path.
 - **Search** at disk speed with an exact match count, a results list with JSON paths, F3 / Shift+F3,
-  match case and whole word; regex and keys-only / values-only search (next release).
+  match case and whole word; regex and keys-only / values-only search.
 - **JSONPath queries** (RFC 9535) in the same search field, on the whole file without loading it:
   `$..price`, `$.items[*].email`, `$.items[?@.price > 10]`, with `length`, `count`, `match`,
-  `search` and `value` (next release).
+  `search` and `value`.
 - **Breadcrumbs and copy**: path as JSONPath, jq, JavaScript or JSON Pointer; value raw,
   formatted or minified (big values in the background, or export to a file).
 - **Bookmarks** on any value (Ctrl/Cmd+B), named, reordered and kept per file across restarts;
   F2 / Shift+F2 step through them. If the file is regenerated, they're found again by their
-  path (next release).
+  path.
 - **JSON Lines** (`.ndjson`, `.jsonl`): one record per line, each indexed on its own (a 1 GB log
   in under a second); invalid lines are listed with line and column while the rest stays browsable;
-  JSONPath `$` is each record (next release).
+  JSONPath `$` is each record.
 - **Table view** (Ctrl/Cmd+4) for arrays of objects and JSON Lines records: columns found from a
   sample, sort by any column (millions of rows in under a second), resize / move / hide columns
-  (kept per file), open nested values one level down, copy cells as TSV for spreadsheets
-  (next release).
+  (kept per file), open nested values one level down, copy cells as TSV for spreadsheets.
 - A calm native look: sidebar with open and recent files, Tree · Split · Raw · Table
   (Ctrl/Cmd+1 / 2 / 3 / 4), dark, light and system themes, six accent colours.
 
@@ -122,11 +121,11 @@ Other desktop viewers for large JSON files, as described on their own websites a
 | Memory (stated) | File memory-mapped; index 4–22 % of file size | About 1 × file size | Close to the file size | 1.5–2 × file size | Files up to 2 GB read into memory; larger files memory-mapped |
 | Tree view | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Raw text view | ✅ | – | ❌ (not yet) | – | ✅ (code view) |
-| Table / grid view | ✅ (next release) | – | – | – | ✅ |
+| Table / grid view | ✅ | – | – | – | ✅ |
 | Text search (keys and values) | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Regex search | ✅ (next release) | ✅ | – | ✅ | – |
-| JSONPath queries | ✅ (next release) | – | ✅ | – | – |
-| NDJSON / JSON Lines | ✅ (next release) | ✅ | – | ✅ | – |
+| Regex search | ✅ | ✅ | – | ✅ | – |
+| JSONPath queries | ✅ | – | ✅ | – | – |
+| NDJSON / JSON Lines | ✅ | ✅ | – | ✅ | – |
 | Export to CSV | 🔜 | ✅ | – | ✅ | – |
 | Diff two files | 🔜 | – | ❌ (not yet) | – | ✅ (up to 200 MB) |
 | Editing | ❌ (read-only by design) | – | ❌ | ❌ | ✅ (up to 200 MB) |

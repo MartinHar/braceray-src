@@ -5,7 +5,7 @@ members = ["crates/braceray-core", "crates/braceray-app", "tools/fixtures", "too
 exclude = ["fuzz"]
 
 [workspace.package]
-version = "0.2.0"
+version = "1.0.1"
 edition = "2024"
 license-file = "LICENSE"
 repository = "https://github.com/MartinHar/braceray"

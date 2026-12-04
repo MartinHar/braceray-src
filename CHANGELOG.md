@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-04
+
 ### Added
 - Regex search: the `.*` toggle in the search field (Rust regex syntax, Unicode). `^` and `$` match at line starts and ends; a match stops at a line break and at 64 KiB; patterns that can match empty text are refused. An invalid pattern shows its problem right under the field ("Unclosed group at position 1").
 - Search in keys or values: the `All ▾` chip in the search field (Keys only / Values only). A match counts when it lies inside one key or one value (a string with its quotes, a number, `true`, `false` or `null`). Works with plain text and regex, also while the file is still being indexed.
@@ -131,6 +133,7 @@ SmartScreen / Gatekeeper step.
 - Up to 5,000,000 search results are stored; Next / Previous work past that, but the results
   list and tree markers stop at the cap.
 
-[Unreleased]: https://github.com/MartinHar/braceray/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/MartinHar/braceray/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/MartinHar/braceray/releases/tag/v1.0.1
 [0.2.0]: https://github.com/MartinHar/braceray/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/MartinHar/braceray/releases/tag/v0.1.0

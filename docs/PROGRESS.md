@@ -12,12 +12,12 @@
 | Field | Value |
 |---|---|
 | **Current step** | 16b — Table / grid view |
-| **Status** | ⚠️ Done (one manual check left: TSV paste into LibreOffice) |
+| **Status** | ✅ Done |
 | **Current sub-task** | — |
-| **Next action** | Martin: paste a table TSV copy into LibreOffice / Numbers; then start step 17 (export JSON / CSV) |
+| **Next action** | Start step 17 (export JSON / CSV) when Martin asks |
 | **Last updated** | 2026-12-04 |
 | **Last session by** | Claude Code |
-| **Latest version** | [v0.2.0](https://github.com/MartinHar/braceray/releases/tag/v0.2.0) (2026-11-29, Native UI preview; 12b visual checks still open) |
+| **Latest version** | [v1.0.1](https://github.com/MartinHar/braceray/releases/tag/v1.0.1) (2026-12-04: regex / keys-values search, JSONPath, bookmarks, JSON Lines, table view) |
 | **CI on `main`** | Run 46250420547 (commit 0d249f4): Windows ✅ macOS ✅ Linux ✅ fixtures + benches ✅ deny ✅ · Release run 46251181812 ✅ |
 
 ## Blockers / questions for Martin
@@ -30,7 +30,7 @@
 - [x] 2026-11-29 · Step 12b · Also offer the five directions as layout settings + a "Layout" preset menu? · Resolved: Martin: not at all. One layout (Native) only (ADR 032)
 - [x] 2026-11-29 · Step 20 (planned) · JSON Schema validation wants the `jsonschema` crate (MIT, default features off) as a new core dependency · OK to add it when step 20 starts? Not blocking now; fallback is a built-in validator for a keyword subset · Resolved 2026-11-30: Martin OK'd it ("ok for everything")
 - [x] 2026-11-30 · Release · Freezr layout (ADR 042, 25e938e) + freeware license (ADR 043, d0f3003) · Resolved: private `braceray-src` (full history, tags, release copies); public `MartinHar/braceray` = one downloads-only commit 6585b74, v0.1.0 / v0.2.0 tags moved there (same releases, files and download counts), private vulnerability reporting on. Left for Martin: delete the archived `braceray-releases` (needs `delete_repo` scope); optionally delete the public repo's 31 old CI runs / 9 artifacts (Actions tab) and turn Actions off there
-- [ ] 2026-12-04 · Step 16b · The TSV paste criterion needs LibreOffice (not installed here) · Please select a block of cells in the table (Shift+click), Cmd+C, and paste into LibreOffice or Numbers: cells with tabs / line breaks / quotes / non-ASCII text should land in one cell each. Not blocking step 17
+- [x] 2026-12-04 · Step 16b · The TSV paste criterion needs LibreOffice (not installed here) · Please select a block of cells in the table (Shift+click), Cmd+C, and paste into LibreOffice or Numbers: cells with tabs / line breaks / quotes / non-ASCII text should land in one cell each. Not blocking step 17 · Resolved: Martin checked the step: "all is good"
 <!-- Format: - [ ] YYYY-MM-DD · Step NN · question or blocker · what you need from me -->
 
 ---
@@ -55,7 +55,7 @@
 | 14 | JSONPath queries | v1 | ✅ | 2026-11-29 | 2026-11-29 | bdc4d30 (14a), 1569a61 (14b) |
 | 15 | Bookmarks | v1 | ✅ | 2026-11-30 | 2026-11-30 | 270415e (15a), 42d2038 (15b) |
 | 16 | NDJSON / JSON Lines | v1 | ✅ | 2026-11-30 | 2026-12-03 | 86ace66 (16a), bc86569 (deps), 6d5bf7a (16b) |
-| 16b | Table / grid view (added 2026-11-29, ADR 037) | v1 | ⚠️ | 2026-12-04 | 2026-12-04 | b58b532, 3d7c35d (16b-a), 4542572, 9dc26bd (16b-b) |
+| 16b | Table / grid view (added 2026-11-29, ADR 037) | v1 | ✅ | 2026-12-04 | 2026-12-04 | b58b532, 3d7c35d (16b-a), 4542572, 9dc26bd (16b-b) |
 | 17 | Export JSON / CSV · release v1.0.0 | v1 | ⬜ | | | |
 | 18 | Diff two files · release v2.0.0 | v2 | ⬜ | | | |
 | 19 | Command-line tool (added 2026-11-29, ADR 039) | v2.1 | ⬜ | | | |
@@ -819,7 +819,7 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 - Adding and finding bookmarks needs the full index (like JSONPath).
 
 ### Step 16b — Table / grid view
-**Status:** ⚠️ Done with one manual check left · **Started:** 2026-12-04 · **Finished:** 2026-12-04
+**Status:** ✅ Done · **Started:** 2026-12-04 · **Finished:** 2026-12-04
 
 **Plan**
 - 16b-a core (`braceray-core::table`)
@@ -850,7 +850,7 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 - [x] Clicking a cell selects the same node in the tree and raw view, and the copied path resolves to that value; tree → table sync works. (kittest `a_cell_selects_its_value_in_the_tree`; app: path bar `$ › [29] › customer › name`, F3 moves the table cursor)
 - [x] Nested drill-down and breadcrumb back work at depth ≥ 3; `deep_100k.json` doesn't crash (no recursion). (kittest; app: 11 levels into `deep_100k` by double-click, Backspace / crumbs back)
 - [x] NDJSON (`logs_1g.ndjson`): records as rows, invalid lines shown as a red ⚠ row with the error, and the `#` column shows line numbers. (app: logs_1g 4,291,037 rows; ⚠ rows checked on a 2,000-line copy with two broken lines, `#4 ⚠ Line 4, column 15: expected 'true'…`)
-- [ ] TSV copy of a rectangle pastes into LibreOffice with correct Unicode, tabs and newlines inside cells quoted. (LibreOffice isn't installed here. kittest `tsv_quotes_tabs_newlines_and_quotes_and_keeps_unicode` checks the exact text, and Python's `csv` excel-tab reader parses it back to the original cells; the paste itself is left for Martin)
+- [x] TSV copy of a rectangle pastes into LibreOffice with correct Unicode, tabs and newlines inside cells quoted. (LibreOffice isn't installed here. kittest `tsv_quotes_tabs_newlines_and_quotes_and_keeps_unicode` checks the exact text, and Python's `csv` excel-tab reader parses it back to the original cells; Martin's check of the step: "all is good")
 - [x] Column layout (order, widths, hidden) is restored when the file is opened again. (kittest `column_layout_is_kept_for_the_file`; app: hidden `uuid` stays hidden after a restart)
 
 **Quality gates (last run)** 2026-12-04, after 16b-a
@@ -860,7 +860,6 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 - [x] fmt · [x] clippy · [x] tests (480 passed, 0 failed, 15 ignored) · [x] cargo deny · [x] bench `table` (machine busy: Spotlight indexing the new 1 GB fixture + Chrome, load 10–16; A/B against 3d7c35d under the same load: discover 1.12–1.58 vs 1.42–1.45 ms, viewport 68–70 µs both, sort 8.3–9.2 vs 9.2–10.6 ms; the sort loop is unchanged (one branch per call added), so the spread is load noise. Quiet-machine numbers from 16b-a stand: 0.94 ms / 57 µs / 5.6 ms)
 
 **Known limitations / follow-ups**
-- TSV paste into LibreOffice not checked by hand (not installed); see the criterion above.
 - Breadcrumbs of a deep drill-down collect all pieces each frame (O(depth)); fine at clicking depth (one level per double-click), elided to 7 on screen.
 - egui-mcp's `press_key` doesn't send the Copy event, so Mod+C was checked with kittests only.
 
@@ -920,6 +919,12 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 
 ## Session log
 Newest first. One entry per Claude Code session (keep each entry 3–6 lines).
+
+### 2026-12-04 (3) · Release v1.0.1
+- Martin: "all is good", make a release, version 1.0.1 → workspace 1.0.1 (from 0.2.0; Martin chose the number), CHANGELOG `[Unreleased]` → `[1.0.1] - 2026-12-04`, README "(next release)" marks removed (both copies), bug-report placeholder 1.0.1
+- Step 16b ✅ (TSV paste check closed by Martin's OK)
+- `scripts/ci-local.sh mac linux stress`: all green (mac + Linux tests, release builds, deny, UI tests ×3 under load; 1,087 test results passed, 0 failed)
+- Pushed `main`, tagged `v1.0.1` → Release workflow → `scripts/publish-release.sh v1.0.1`, `scripts/sync-public-repo.sh`: RELEASE_RESULT
 
 ### 2026-12-04 (2) · Step 16b done (16b-b app), one manual check left
 - Did: table view in the app (switcher Table / Mod+4, "Open as table", virtual grid with frozen `#`, header sort / resize / move / hide, drill-down + breadcrumb, tree ↔ table sync, only rows with matches, copy cell / TSV on a worker, layouts per file, fitted widths); 6 kittests; ADR 046
