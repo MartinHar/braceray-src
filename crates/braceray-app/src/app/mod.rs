@@ -19,6 +19,7 @@ mod copy;
 mod input;
 mod layout;
 mod stats;
+mod table;
 use crate::ui;
 use crate::ui::debug_overlay::{self, FrameStats};
 use crate::ui::goto::GoToDialog;
@@ -357,6 +358,7 @@ impl BracerayApp {
         if !self.tabs.is_empty() {
             ctx.request_repaint_after(crate::tab::CHANGE_CHECK_EVERY);
         }
+        self.update_tables();
         self.poll_copies(ctx);
         self.poll_background();
         self.bookmarks_frame(&repaint);

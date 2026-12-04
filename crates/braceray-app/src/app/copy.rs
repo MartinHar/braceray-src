@@ -45,6 +45,7 @@ impl BracerayApp {
                     tab.copy.cancel();
                 }
             }
+            Action::CopyCells => self.copy_cells(ctx),
             _ => return false,
         }
         true
@@ -71,7 +72,7 @@ impl BracerayApp {
             // Tens of thousands of levels: read them on a worker (I-016).
             let js_root = self.settings.js_root.clone();
             tab.copy
-                .spawn_text(What::Path(format.label()), &repaint, move || {
+                .spawn_text(What::Path(format.label()), &repaint, move |_| {
                     let path = job.run().ok_or(braceray_core::Error::Cancelled)?;
                     Ok(format_path(job.document().bytes(), &path, format, &js_root))
                 });

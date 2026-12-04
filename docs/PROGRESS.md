@@ -12,9 +12,9 @@
 | Field | Value |
 |---|---|
 | **Current step** | 16b — Table / grid view |
-| **Status** | 🟦 In progress |
-| **Current sub-task** | 16b-b app (table view UI) |
-| **Next action** | 16b-a core committed; start 16b-b: view switcher Table (`Mod+4`), virtualized grid |
+| **Status** | ⚠️ Done (one manual check left: TSV paste into LibreOffice) |
+| **Current sub-task** | — |
+| **Next action** | Martin: paste a table TSV copy into LibreOffice / Numbers; then start step 17 (export JSON / CSV) |
 | **Last updated** | 2026-12-04 |
 | **Last session by** | Claude Code |
 | **Latest version** | [v0.2.0](https://github.com/MartinHar/braceray/releases/tag/v0.2.0) (2026-11-29, Native UI preview; 12b visual checks still open) |
@@ -30,6 +30,7 @@
 - [x] 2026-11-29 · Step 12b · Also offer the five directions as layout settings + a "Layout" preset menu? · Resolved: Martin: not at all. One layout (Native) only (ADR 032)
 - [x] 2026-11-29 · Step 20 (planned) · JSON Schema validation wants the `jsonschema` crate (MIT, default features off) as a new core dependency · OK to add it when step 20 starts? Not blocking now; fallback is a built-in validator for a keyword subset · Resolved 2026-11-30: Martin OK'd it ("ok for everything")
 - [x] 2026-11-30 · Release · Freezr layout (ADR 042, 25e938e) + freeware license (ADR 043, d0f3003) · Resolved: private `braceray-src` (full history, tags, release copies); public `MartinHar/braceray` = one downloads-only commit 6585b74, v0.1.0 / v0.2.0 tags moved there (same releases, files and download counts), private vulnerability reporting on. Left for Martin: delete the archived `braceray-releases` (needs `delete_repo` scope); optionally delete the public repo's 31 old CI runs / 9 artifacts (Actions tab) and turn Actions off there
+- [ ] 2026-12-04 · Step 16b · The TSV paste criterion needs LibreOffice (not installed here) · Please select a block of cells in the table (Shift+click), Cmd+C, and paste into LibreOffice or Numbers: cells with tabs / line breaks / quotes / non-ASCII text should land in one cell each. Not blocking step 17
 <!-- Format: - [ ] YYYY-MM-DD · Step NN · question or blocker · what you need from me -->
 
 ---
@@ -54,14 +55,14 @@
 | 14 | JSONPath queries | v1 | ✅ | 2026-11-29 | 2026-11-29 | bdc4d30 (14a), 1569a61 (14b) |
 | 15 | Bookmarks | v1 | ✅ | 2026-11-30 | 2026-11-30 | 270415e (15a), 42d2038 (15b) |
 | 16 | NDJSON / JSON Lines | v1 | ✅ | 2026-11-30 | 2026-12-03 | 86ace66 (16a), bc86569 (deps), 6d5bf7a (16b) |
-| 16b | Table / grid view (added 2026-11-29, ADR 037) | v1 | 🟦 | 2026-12-04 | | |
+| 16b | Table / grid view (added 2026-11-29, ADR 037) | v1 | ⚠️ | 2026-12-04 | 2026-12-04 | b58b532, 3d7c35d (16b-a), 16b-b commit (see git log) |
 | 17 | Export JSON / CSV · release v1.0.0 | v1 | ⬜ | | | |
 | 18 | Diff two files · release v2.0.0 | v2 | ⬜ | | | |
 | 19 | Command-line tool (added 2026-11-29, ADR 039) | v2.1 | ⬜ | | | |
 | 20 | JSON Schema validation (added 2026-11-29, ADR 039) | v2.1 | ⬜ | | | |
 | 21 | Type generation · release v2.1.0 (added 2026-11-29, ADR 039) | v2.1 | ⬜ | | | |
 
-**MVP:** 12 / 12 · **v1:** 5 / 7 · **v2:** 0 / 1 · **v2.1:** 0 / 3
+**MVP:** 12 / 12 · **v1:** 6 / 7 · **v2:** 0 / 1 · **v2.1:** 0 / 3
 
 ### MVP time estimate (made 2026-11-25, after step 01)
 About **15–20 working sessions** for steps 02–12, or **2–4 calendar weeks**. At 1–2 sessions a day it's about 2–3 weeks; at a few sessions a week, about 5–6. Step 01 took one session. Update this when real numbers differ.
@@ -107,7 +108,8 @@ Fill in with real measurements (details and machine info in `docs/PERF.md`). Mar
 | App memory excl. mapped file | < 300 MB + index | 476 MB with a 471 MB index (≈ 5 MB besides it), peak 979 MB during the build; 5 MB re-opened from cache (`alloc-stats` build) | M3P | 12 | ✅ |
 | Index memory (% of file) | ≤ 25 % | 21.9 % (pretty) / 4.2 % (minified, adaptive); JSON Lines `logs_1g.ndjson` 12.8 % (adaptive) | M3P | 04/16 | ✅ |
 | JSON Lines full index (1 GB) | same as JSON (< 2.5 s) | 0.28 s (3.87 GB/s), 4.29 M records, warm, best of 3 | M3P | 16 | ✅ |
-| Open as table (2 GB, warm, sampled) | < 200 ms | core: 114 ms (pretty, 110 ms of it the root checkpoint table) / 189 ms (minified); app not measured yet | M3P | 16b | — |
+| Open as table (2 GB, warm, sampled) | < 200 ms | app: key press → first cell 110–112 ms (pretty) / 53 ms (minified), logs_1g 112 ms, 1,000 columns 120 ms; core 114 / 189 ms | M3P | 16b | ✅ |
+| Table scrolling p99 frame time | < 16 ms | 2.45 M rows: drags p99 2.4–2.5 ms, horizontal 0.9 ms; minified 6.9 ms; 1,000 columns horizontal 1.2 ms | M3P | 16b | ✅ |
 | Table sort 2.45 M rows | < 3 s numeric / < 5 s string | core: 124 ms (`total`) / 101 ms (`uuid`); cancel 0.3 ms | M3P | 16b | ✅ |
 | Diff 2 × 1 GB, warm | < 30 s | | | 18 | — |
 
@@ -817,7 +819,7 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 - Adding and finding bookmarks needs the full index (like JSONPath).
 
 ### Step 16b — Table / grid view
-**Status:** 🟦 In progress · **Started:** 2026-12-04
+**Status:** ⚠️ Done with one manual check left · **Started:** 2026-12-04 · **Finished:** 2026-12-04
 
 **Plan**
 - 16b-a core (`braceray-core::table`)
@@ -830,29 +832,42 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
   - [x] Fixtures `wide_objects` (10,000 × 1,000 keys) and `sparse_objects` (1 M, 30 keys p = 0.4, rare key, 1/1000 numbers): `gen-fixtures wide-objects | sparse-objects`, in `all`
   - [x] Tests (`tests/table.rs`, 10): columns + cells vs serde (proptest, full and adaptive, both row readers, reversed order), sort vs a stable serde sort (proptest, both directions), match filter vs spans (proptest), sample prefix-consistency (40k elements), rare columns last, JSON Lines (invalid record, line columns, sort, filter), `table_source` reasons, cancel, TSV rectangle, 100k-deep cells; unit tests (runs, escape cuts, ordered bits, TSV quoting); bench `table` (`table_100m/viewport_rows` 57 µs, `discover_sampled` 0.94 ms, `sort_numeric` 5.6 ms); `tests/table_big.rs` (ignored, release)
 - 16b-b app
-  - [ ] View switcher Table (`Mod+4`), enabled / disabled with reason; tree context menu "Open as table"
-  - [ ] Virtualized grid (rows and columns), `#` column (NDJSON: line number), cell rendering rules, ⚠ rows
-  - [ ] Drill-down + breadcrumb back; header sort (asc / desc / none) with progress + cancel; "Scan all rows for columns"
-  - [ ] Column resize / reorder / hide (header menu), layout saved per file next to bookmarks
-  - [ ] Selection sync with tree / raw / breadcrumb, F3 through matches, "Only rows with matches"
-  - [ ] Copy cell (`Mod+C`), rectangle → TSV (size guard, worker for big), keyboard navigation
-  - [ ] kittests; egui-mcp check on `orders_2g.json`, `orders_min_2g.json`, `logs_1g.ndjson`, wide fixture
-  - [ ] Docs: ADR, CHANGELOG, README, PERF
+  - [x] View switcher Table (`Mod+4`), enabled / disabled with reason; tree context menu "Open as table"
+  - [x] Virtualized grid (rows and columns), `#` column (NDJSON: line number), cell rendering rules, ⚠ rows; widths fitted to header + first rows; cell text cut to what fits (frame fix)
+  - [x] Drill-down + breadcrumb back (deep breadcrumbs elided); header sort (asc / desc / none) with progress + cancel; "Scan all rows for columns"
+  - [x] Column resize / reorder / hide (header menu), layout saved per file in settings (`table_layouts`, last 200)
+  - [x] Selection sync with tree / raw / breadcrumb (own selections queued so quick arrows don't bounce), F3 through matches, "Only rows with matches"
+  - [x] Copy cell (`Mod+C`), rectangle → TSV (size guard, worker, cancellable), keyboard navigation
+  - [x] kittests (`tests/table.rs`, 6); egui-mcp check on `orders_10m`, `orders_2g.json`, `orders_min_2g.json`, `logs_1g.ndjson`, a 2,000-line NDJSON with invalid lines, `deep_100k.json`, `wide_objects.json` (1 GB, 1,000 columns)
+  - [x] Docs: ADR 046, CHANGELOG, README (both copies), PERF
 
 **Acceptance criteria** (copied from the step file)
-- [ ] `orders_2g.json`: **Open as table** on the root shows the first rows with correct columns in **< 200 ms** (warm, sampled discovery), also on `orders_min_2g.json` (adaptive index). (core: 114 / 189 ms; check in the app in 16b-b)
-- [ ] Scrolling (wheel and scrollbar drag, top to bottom) through 2.45 M rows, and horizontally through a 1,000-column fixture: CPU frame p99 **< 16 ms** (debug overlay).
+- [x] `orders_2g.json`: **Open as table** on the root shows the first rows with correct columns in **< 200 ms** (warm, sampled discovery), also on `orders_min_2g.json` (adaptive index). (app: key press → first cell 110–112 ms / 53 ms, release + egui-mcp)
+- [x] Scrolling (wheel and scrollbar drag, top to bottom) through 2.45 M rows, and horizontally through a 1,000-column fixture: CPU frame p99 **< 16 ms** (debug overlay). (2.4–2.5 ms drags, wheel 2.4 ms; 1,000 columns horizontal 1.2 ms; PERF.md)
 - [x] Sorting 2.45 M rows by a numeric column finishes in **< 3 s** warm, and by a string column in **< 5 s**; Cancel stops it within 50 ms; memory as specified. (core: 124 ms / 101 ms, cancel 0.3 ms, 24 B/row keys → 4 B/row result; the app adds the job wrapper only)
 - [x] Cell values, missing keys and `null` match a serde oracle on small fixtures (proptest: random arrays of objects with missing keys, nested values and non-object elements). (`tests/table.rs`)
 - [x] Column discovery equals the oracle (first-seen key order) for the full scan; the sampled result is a prefix-consistent subset. (`tests/table.rs`)
-- [ ] Clicking a cell selects the same node in the tree and raw view, and the copied path resolves to that value; tree → table sync works.
-- [ ] Nested drill-down and breadcrumb back work at depth ≥ 3; `deep_100k.json` doesn't crash (no recursion).
-- [ ] NDJSON (`logs_1g.ndjson`): records as rows, invalid lines shown as a red ⚠ row with the error, and the `#` column shows line numbers.
-- [ ] TSV copy of a rectangle pastes into LibreOffice with correct Unicode, tabs and newlines inside cells quoted.
-- [ ] Column layout (order, widths, hidden) is restored when the file is opened again.
+- [x] Clicking a cell selects the same node in the tree and raw view, and the copied path resolves to that value; tree → table sync works. (kittest `a_cell_selects_its_value_in_the_tree`; app: path bar `$ › [29] › customer › name`, F3 moves the table cursor)
+- [x] Nested drill-down and breadcrumb back work at depth ≥ 3; `deep_100k.json` doesn't crash (no recursion). (kittest; app: 11 levels into `deep_100k` by double-click, Backspace / crumbs back)
+- [x] NDJSON (`logs_1g.ndjson`): records as rows, invalid lines shown as a red ⚠ row with the error, and the `#` column shows line numbers. (app: logs_1g 4,291,037 rows; ⚠ rows checked on a 2,000-line copy with two broken lines, `#4 ⚠ Line 4, column 15: expected 'true'…`)
+- [ ] TSV copy of a rectangle pastes into LibreOffice with correct Unicode, tabs and newlines inside cells quoted. (LibreOffice isn't installed here. kittest `tsv_quotes_tabs_newlines_and_quotes_and_keeps_unicode` checks the exact text, and Python's `csv` excel-tab reader parses it back to the original cells; the paste itself is left for Martin)
+- [x] Column layout (order, widths, hidden) is restored when the file is opened again. (kittest `column_layout_is_kept_for_the_file`; app: hidden `uuid` stays hidden after a restart)
 
 **Quality gates (last run)** 2026-12-04, after 16b-a
 - [x] fmt · [x] clippy · [x] tests (466 passed, 0 failed, 15 ignored) · [x] cargo deny · [x] bench `table` (new; no other bench's code changed)
+
+**Quality gates (last run)** 2026-12-04, after 16b-b
+- [x] fmt · [x] clippy · [x] tests (480 passed, 0 failed, 15 ignored) · [x] cargo deny · [x] bench `table` (machine busy: Spotlight indexing the new 1 GB fixture + Chrome, load 10–16; A/B against 3d7c35d under the same load: discover 1.12–1.58 vs 1.42–1.45 ms, viewport 68–70 µs both, sort 8.3–9.2 vs 9.2–10.6 ms; the sort loop is unchanged (one branch per call added), so the spread is load noise. Quiet-machine numbers from 16b-a stand: 0.94 ms / 57 µs / 5.6 ms)
+
+**Known limitations / follow-ups**
+- TSV paste into LibreOffice not checked by hand (not installed); see the criterion above.
+- Breadcrumbs of a deep drill-down collect all pieces each frame (O(depth)); fine at clicking depth (one level per double-click), elided to 7 on screen.
+- egui-mcp's `press_key` doesn't send the Copy event, so Mod+C was checked with kittests only.
+
+**Notes (16b-b)**
+- Frame fix found by the egui-mcp run: a scrollbar drag makes every row new, and cells laid out up to ~210 characters of preview each (p99 up to 72 ms). Cells now get only the characters that fit (`view(…, max_chars)`), p99 2.4 ms.
+- Small sampled tables (≤ 10,000 rows) now count as exact, so "Scan all rows" and "(from N rows)" don't show when every row was seen.
+- Table is a per-tab state, not a pane mode (ADR 046).
 
 **Notes (16b-a)**
 - The spec's criterion bench `table_2g/sort_numeric` is the ignored release test `tests/table_big.rs` (like the other 2 GB checks), ADR 045.
@@ -905,6 +920,12 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 
 ## Session log
 Newest first. One entry per Claude Code session (keep each entry 3–6 lines).
+
+### 2026-12-04 (2) · Step 16b done (16b-b app), one manual check left
+- Did: table view in the app (switcher Table / Mod+4, "Open as table", virtual grid with frozen `#`, header sort / resize / move / hide, drill-down + breadcrumb, tree ↔ table sync, only rows with matches, copy cell / TSV on a worker, layouts per file, fitted widths); 6 kittests; ADR 046
+- egui-mcp (release + debug assertions, all cores for the build): open as table 110 ms / 53 ms (2 GB), drags p99 2.4 ms after cutting cell text to what fits (was 72 ms); 1,000 columns p99 1.2 ms; NDJSON ⚠ rows, deep_100k drill-down OK
+- Tests: 480 passed, 0 failed, 15 ignored; clippy, fmt, deny clean
+- Next: Martin pastes a TSV copy into LibreOffice / Numbers; then step 17
 
 ### 2026-12-04 · Step 16b start, 16b-a core done
 - Did: step 16b plan; `braceray-core::table` (source check, sampled / full column discovery, rows for UI and workers, cell text, TSV, parallel 24-byte-key sort, match filter); fixtures `wide_objects` / `sparse_objects`; ADR 045

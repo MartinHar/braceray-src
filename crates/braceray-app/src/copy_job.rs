@@ -171,12 +171,17 @@ impl CopyState {
         None
     }
 
-    /// Runs `work` on a worker and copies the text it returns (a deep path, I-016).
+    /// Runs `work` on a worker and copies the text it returns (a deep path, I-016; table
+    /// cells as TSV). `work` gets the job's cancel token (Esc / "Cancel" fire it).
     pub fn spawn_text<F>(&mut self, what: What, repaint: &Repaint, work: F)
     where
-        F: FnOnce() -> Result<String, braceray_core::Error> + Send + 'static,
+        F: FnOnce(&braceray_core::CancelToken) -> Result<String, braceray_core::Error>
+            + Send
+            + 'static,
     {
-        let job = JobHandle::spawn("copy-text", 0, repaint.clone(), move |_| work());
+        let job = JobHandle::spawn("copy-text", 0, repaint.clone(), move |ctx| {
+            work(ctx.cancel())
+        });
         self.running = Some(Running::Copy(job, what));
     }
 

@@ -201,6 +201,8 @@ pub struct Settings {
     pub bookmarks_open: bool,
     /// Files read in a mode other than the automatic one, newest first.
     pub mode_choices: Vec<ModeChoice>,
+    /// Saved table column layouts, newest first (step 16b).
+    pub table_layouts: Vec<TableLayout>,
 }
 
 /// Allowed range of [`Settings::index_cache_max_bytes`]: 64 MiB ..= 1 TiB.
@@ -250,6 +252,7 @@ impl Default for Settings {
             search_options: SearchToggles::default(),
             bookmarks_open: true,
             mode_choices: Vec::new(),
+            table_layouts: Vec::new(),
         }
     }
 }
@@ -301,6 +304,7 @@ impl Settings {
             search_options: field(&obj, "search_options", d.search_options),
             bookmarks_open: field(&obj, "bookmarks_open", d.bookmarks_open),
             mode_choices: field(&obj, "mode_choices", d.mode_choices),
+            table_layouts: field(&obj, "table_layouts", d.table_layouts),
         };
         s.validate();
         s
@@ -386,6 +390,7 @@ impl Settings {
             keep
         });
         self.mode_choices.truncate(MAX_MODE_CHOICES);
+        self.clean_table_layouts();
     }
 
     /// The remembered mode of the file at canonical path `path`, if the user chose one.
@@ -614,6 +619,10 @@ pub(crate) fn write_atomic(path: &Path, text: &str) -> std::io::Result<()> {
     std::fs::write(&tmp, text)?;
     std::fs::rename(&tmp, path)
 }
+
+mod table_layouts;
+
+pub use table_layouts::{TableLayout, WIDTH_RANGE};
 
 #[cfg(test)]
 mod tests;

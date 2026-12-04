@@ -38,6 +38,8 @@ pub const COPY_STRING: &str = "Copy string contents";
 pub const SCROLLBAR_LABEL: &str = "Tree scrollbar";
 /// Context menu item that scrolls the raw view to the row.
 pub const SHOW_IN_RAW: &str = "Show in raw view";
+/// Context menu: show an array as a table (step 16b).
+pub const OPEN_AS_TABLE: &str = "Open as table";
 /// Context menu: bookmark the row.
 pub const ADD_BOOKMARK: &str = "Add bookmark";
 /// Context menu: remove the row's bookmark.
@@ -369,5 +371,24 @@ fn context_menu(
     if ui.button(SHOW_IN_RAW).clicked() {
         actions.push(Action::ShowInRaw);
         ui.close();
+    }
+    if let RowItem::Value(v) = &row.item
+        && matches!(v.child.kind, ValueKind::Array | ValueKind::Records)
+    {
+        let ready = tree.full_index().is_some();
+        let check = braceray_core::table::table_source(&tree.nav(), &v.child);
+        let b = ui.add_enabled(
+            ready && check.is_ok(),
+            egui::Button::new(OPEN_AS_TABLE).shortcut_text(super::toolbar::shortcut(ui, "4")),
+        );
+        let b = match check {
+            Err(e) => b.on_disabled_hover_text(e.reason()),
+            Ok(_) if !ready => b.on_disabled_hover_text(crate::tab_table::NOT_READY),
+            Ok(_) => b,
+        };
+        if b.clicked() {
+            actions.push(Action::OpenTable(Some(v.child)));
+            ui.close();
+        }
     }
 }

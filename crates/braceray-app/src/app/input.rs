@@ -69,6 +69,9 @@ impl BracerayApp {
                     actions.push(Action::SetPaneMode(mode));
                 }
             }
+            if i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::Num4)) {
+                actions.push(Action::OpenTable(None));
+            }
             if i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::F)) {
                 actions.push(Action::FocusSearch);
             }

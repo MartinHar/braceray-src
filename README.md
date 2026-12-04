@@ -35,11 +35,14 @@ parsed into memory as a whole, so a 2 GB file does not need 20 GB of RAM.
 - **JSON Lines** (`.ndjson`, `.jsonl`): one record per line, each indexed on its own (a 1 GB log
   in under a second); invalid lines are listed with line and column while the rest stays browsable;
   JSONPath `$` is each record (next release).
-- A calm native look: sidebar with open and recent files, Tree · Split · Raw (Ctrl/Cmd+1 / 2 / 3),
-  dark, light and system themes, six accent colours.
+- **Table view** (Ctrl/Cmd+4) for arrays of objects and JSON Lines records: columns found from a
+  sample, sort by any column (millions of rows in under a second), resize / move / hide columns
+  (kept per file), open nested values one level down, copy cells as TSV for spreadsheets
+  (next release).
+- A calm native look: sidebar with open and recent files, Tree · Split · Raw · Table
+  (Ctrl/Cmd+1 / 2 / 3 / 4), dark, light and system themes, six accent colours.
 
-Planned: a table view for
-arrays of objects, export to JSON / CSV (v1); diff of two big files (v2); a command-line tool, JSON Schema
+Planned: export to JSON / CSV (v1); diff of two big files (v2); a command-line tool, JSON Schema
 validation and type generation (v2.1). Out of scope: editing, cloud features, accounts, telemetry.
 
 ## Install
@@ -120,7 +123,7 @@ Other desktop viewers for large JSON files, as described on their own websites a
 | Memory (stated) | File memory-mapped; index 4–22 % of file size | About 1 × file size | Close to the file size | 1.5–2 × file size | Files up to 2 GB read into memory; larger files memory-mapped |
 | Tree view | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Raw text view | ✅ | – | ❌ (not yet) | – | ✅ (code view) |
-| Table / grid view | 🔜 | – | – | – | ✅ |
+| Table / grid view | ✅ (next release) | – | – | – | ✅ |
 | Text search (keys and values) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Regex search | ✅ (next release) | ✅ | – | ✅ | – |
 | JSONPath queries | ✅ (next release) | – | ✅ | – | – |

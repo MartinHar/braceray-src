@@ -13,6 +13,8 @@ pub mod search_view;
 pub mod settings;
 pub mod tab;
 mod tab_search;
+pub mod tab_table;
+pub mod table_view;
 pub mod theme;
 pub mod titlebar;
 pub mod tree_view;

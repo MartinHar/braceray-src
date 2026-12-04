@@ -24,6 +24,11 @@ pub mod settings_page;
 pub mod shortcuts;
 pub mod sidebar;
 pub mod status;
+pub mod table;
+mod table_cells;
+pub mod table_header;
+pub mod table_keys;
+pub mod table_strip;
 pub mod toolbar;
 pub mod tree;
 pub mod tree_row;
@@ -116,6 +121,13 @@ pub enum Action {
     CancelCopy,
     /// A bookmark command (step 15).
     Bookmark(bookmarks::BookmarkAction),
+    /// Show the active tab as a table: this array (tree context menu) or the selection's
+    /// nearest enclosing array (step 16b).
+    OpenTable(Option<braceray_core::nav::Child>),
+    /// Copy the table's selected cell, or the selected rectangle as TSV.
+    CopyCells,
+    /// The table's "Only rows with matches" toggle.
+    TableOnlyMatches(bool),
 }
 
 pub use crate::settings::PaneMode;

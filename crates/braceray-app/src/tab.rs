@@ -147,6 +147,8 @@ pub struct OpenDocument {
     pub tree: Option<TreeView>,
     /// The raw view and its link to the tree.
     pub panes: Panes,
+    /// The table view (step 16b), once opened.
+    pub table: Option<crate::table_view::TableView>,
     /// The search over this file.
     pub search: TabSearch,
     /// Value copies and exports.
@@ -187,6 +189,7 @@ impl OpenDocument {
             selection: None,
             tree: None,
             panes: Panes::default(),
+            table: None,
             search: TabSearch::default(),
             copy: CopyState::default(),
             crumbs: BreadcrumbState::default(),
@@ -212,6 +215,7 @@ impl OpenDocument {
         self.browse_invalid = false;
         self.selection = None;
         self.tree = None;
+        self.table = None;
         self.panes = Panes::default();
         self.search.reset();
         self.copy = CopyState::default();
@@ -387,6 +391,7 @@ impl OpenDocument {
             }
             JobEvent::Failed(e) => {
                 self.tree = None;
+                self.table = None;
                 self.panes = Panes::default();
                 self.state = TabState::Failed {
                     message: e.to_string(),
@@ -395,6 +400,7 @@ impl OpenDocument {
             }
             JobEvent::Cancelled => {
                 self.tree = None;
+                self.table = None;
                 self.panes = Panes::default();
                 self.state = TabState::Cancelled;
             }

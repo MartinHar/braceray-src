@@ -25,6 +25,8 @@ pub enum Pane {
     Results,
     /// The sidebar's bookmarks (arrows move, Enter jumps, Delete removes).
     Bookmarks,
+    /// The table view (arrows move the cell cursor, step 16b).
+    Table,
 }
 
 /// Tree ↔ raw state of a tab.

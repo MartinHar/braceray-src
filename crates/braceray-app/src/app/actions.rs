@@ -149,7 +149,37 @@ impl BracerayApp {
             }
             Action::FocusSearch => self.search.focus = true,
             Action::ToggleResults => self.search.results_open = !self.search.results_open,
-            Action::SetPaneMode(mode) => self.set_pane_mode(mode),
+            Action::SetPaneMode(mode) => {
+                if let Some(tab) = self.tabs.get_mut(self.active)
+                    && let Some(table) = tab.table.as_mut()
+                {
+                    table.on = false;
+                    if tab.panes.focus == crate::panes::Pane::Table {
+                        tab.panes.focus = crate::panes::Pane::Tree;
+                    }
+                }
+                self.set_pane_mode(mode);
+            }
+            Action::OpenTable(target) => {
+                let repaint = self.repaint();
+                if let Some(tab) = self.tabs.get_mut(self.active) {
+                    match tab.open_table(target, &repaint) {
+                        Ok(()) => tab.panes.focus = crate::panes::Pane::Table,
+                        Err(reason) => tab.copy.notify(reason.to_owned(), true),
+                    }
+                }
+            }
+            Action::TableOnlyMatches(on) => {
+                let repaint = self.repaint();
+                if let Some(tab) = self.tabs.get_mut(self.active)
+                    && let Some(table) = tab.table.as_mut()
+                {
+                    let results = on
+                        .then(|| tab.search.handle().and_then(|h| h.stored_results()))
+                        .flatten();
+                    table.set_only_matches(results, &repaint);
+                }
+            }
             Action::ToggleSidebar => {
                 self.settings.sidebar_visible = !self.settings.sidebar_visible;
                 self.store.save(&self.settings);
@@ -184,7 +214,8 @@ impl BracerayApp {
             | Action::CopyAnyway
             | Action::ExportValue
             | Action::CancelGuard
-            | Action::CancelCopy => {} // apply_copy
+            | Action::CancelCopy
+            | Action::CopyCells => {} // apply_copy
         }
     }
 

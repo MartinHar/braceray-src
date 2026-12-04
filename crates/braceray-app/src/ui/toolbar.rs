@@ -85,14 +85,23 @@ pub fn show(
                 actions.push(Action::ToggleResults);
             }
             let has_file = cx.tab.is_some();
-            // The title needs ~110 px; the segmented control ~150.
-            let room = ui.available_width() - 150.0 - 110.0 - 20.0;
+            // Narrow windows: a compact view switcher and less room kept for the title
+            // (it truncates), so the search field keeps room for the typed text.
+            let compact = ui.available_width() < COMPACT_BELOW;
+            let title_room = if compact { 80.0 } else { 110.0 };
+            let room = ui.available_width() - segmented_width(ui, &t, compact) - title_room - 20.0;
             let width = room.clamp(SEARCH_MIN, SEARCH_MAX);
             ui.add_enabled_ui(has_file, |ui| {
                 let search = cx.tab.map(|t| &t.search);
                 search::show(ui, bar, search, cx.history, width, actions);
             });
-            ui.add_enabled_ui(has_file, |ui| segmented(ui, &t, cx.mode, actions));
+            let table = TableSegment {
+                on: cx.tab.is_some_and(OpenDocument::table_shown),
+                available: cx.tab.map_or(Err(""), |tab| tab.table_target().map(|_| ())),
+            };
+            ui.add_enabled_ui(has_file, |ui| {
+                segmented(ui, &t, cx.mode, table, compact, actions)
+            });
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 title(ui, &t, cx);
             });
@@ -149,41 +158,94 @@ pub fn subtitle(tab: &OpenDocument) -> String {
     }
 }
 
-/// Tree · Split · Raw.
-fn segmented(ui: &mut egui::Ui, t: &Tokens, mode: PaneMode, actions: &mut Vec<Action>) {
-    let font = egui::FontId::proportional(12.0);
-    let pad = vec2(10.0, 3.0);
-    let widths: Vec<f32> = PaneMode::ALL
+/// The Table segment: shown, and available (or why not).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TableSegment {
+    /// The table is shown.
+    pub on: bool,
+    /// `Err(reason)` when the selection can't be shown as a table.
+    pub available: Result<(), &'static str>,
+}
+
+/// Label of the Table segment.
+pub const TABLE: &str = "Table";
+
+/// Below this toolbar width the view switcher is compact.
+const COMPACT_BELOW: f32 = 700.0;
+
+/// Segment labels.
+fn segment_labels() -> Vec<&'static str> {
+    PaneMode::ALL
         .iter()
-        .map(|m| {
+        .map(|m| m.label())
+        .chain(std::iter::once(TABLE))
+        .collect()
+}
+
+/// Width of each segment.
+fn segment_widths(ui: &egui::Ui, t: &Tokens, compact: bool) -> (Vec<f32>, egui::FontId) {
+    let (size, pad) = if compact { (11.0, 5.0) } else { (12.0, 10.0) };
+    let font = egui::FontId::proportional(size);
+    let widths = segment_labels()
+        .iter()
+        .map(|l| {
             ui.painter()
-                .layout_no_wrap(m.label().to_owned(), font.clone(), t.text)
+                .layout_no_wrap((*l).to_owned(), font.clone(), t.text)
                 .size()
                 .x
-                + 2.0 * pad.x
+                + 2.0 * pad
         })
         .collect();
-    let total = widths.iter().sum::<f32>() + 2.0 * (PaneMode::ALL.len() as f32 + 1.0);
+    (widths, font)
+}
+
+/// Width of the whole view switcher.
+fn segmented_width(ui: &egui::Ui, t: &Tokens, compact: bool) -> f32 {
+    let (widths, _) = segment_widths(ui, t, compact);
+    widths.iter().sum::<f32>() + 2.0 * (widths.len() as f32 + 1.0)
+}
+
+/// Tree · Split · Raw · Table.
+fn segmented(
+    ui: &mut egui::Ui,
+    t: &Tokens,
+    mode: PaneMode,
+    table: TableSegment,
+    compact: bool,
+    actions: &mut Vec<Action>,
+) {
+    let labels = segment_labels();
+    let (widths, font) = segment_widths(ui, t, compact);
+    let total = segmented_width(ui, t, compact);
     let (track, _) = ui.allocate_exact_size(vec2(total, 28.0), Sense::hover());
     ui.painter().rect_filled(track, 8.0, t.field);
     let mut x = track.left() + 2.0;
-    let enabled = ui.is_enabled();
-    for (m, w) in PaneMode::ALL.into_iter().zip(widths) {
+    let file = ui.is_enabled();
+    for (k, (label, w)) in labels.iter().zip(widths).enumerate() {
         let rect = egui::Rect::from_min_size(egui::pos2(x, track.top() + 2.0), vec2(w, 24.0));
         x += w + 2.0;
-        let id = egui::Id::unique(("pane_mode", m.label()));
-        let r = ui.interact(rect, id, Sense::click());
-        let key = match pane_key(m) {
-            egui::Key::Num1 => "1",
-            egui::Key::Num2 => "2",
-            _ => "3",
+        let pane = PaneMode::ALL.get(k).copied();
+        let (on, enabled, key) = match pane {
+            Some(m) => {
+                let key = match pane_key(m) {
+                    egui::Key::Num1 => "1",
+                    egui::Key::Num2 => "2",
+                    _ => "3",
+                };
+                (m == mode && !table.on, file, key)
+            }
+            None => (table.on, file && (table.on || table.available.is_ok()), "4"),
         };
-        let r = r.on_hover_text(format!("{} ({})", m.label(), shortcut(ui, key)));
-        label_icon(&r, Role::RadioButton, &mode_label(m));
-        r.widget_info(|| {
-            egui::WidgetInfo::selected(Role::RadioButton, enabled, m == mode, mode_label(m))
-        });
-        let on = m == mode;
+        let id = egui::Id::unique(("pane_mode", *label));
+        let r = ui.interact(rect, id, Sense::click());
+        let tip = format!("{label} ({})", shortcut(ui, key));
+        let r = match (pane, table.available) {
+            (None, Err(reason)) if !table.on && file => r.on_hover_text(format!("{tip}\n{reason}")),
+            _ => r.on_hover_text(tip),
+        };
+        let name = format!("{label} view");
+        label_icon(&r, Role::RadioButton, &name);
+        r.widget_info(|| egui::WidgetInfo::selected(Role::RadioButton, enabled, on, name.clone()));
         if on {
             ui.painter()
                 .rect_filled(rect.translate(vec2(0.0, 1.0)), 6.0, t.line);
@@ -192,19 +254,24 @@ fn segmented(ui: &mut egui::Ui, t: &Tokens, mode: PaneMode, actions: &mut Vec<Ac
             ui.painter().rect_filled(rect, 6.0, t.hover);
         }
         let (font, color) = if on {
-            (theme::fonts::semibold(12.0), t.text)
-        } else {
+            (theme::fonts::semibold(font.size), t.text)
+        } else if enabled {
             (font.clone(), t.muted)
+        } else {
+            (font.clone(), t.faint)
         };
         ui.painter().text(
             rect.center(),
             egui::Align2::CENTER_CENTER,
-            m.label(),
+            *label,
             font,
             color,
         );
         if r.clicked() && enabled {
-            actions.push(Action::SetPaneMode(m));
+            actions.push(match pane {
+                Some(m) => Action::SetPaneMode(m),
+                None => Action::OpenTable(None),
+            });
         }
     }
 }

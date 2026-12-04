@@ -64,6 +64,25 @@ pub fn show(
                     });
             }
             let focus = tab.panes.focus;
+            if let Some(table) = tab.table.as_mut().filter(|t| t.on) {
+                let keys = !matches!(focus, Pane::Results | Pane::Bookmarks);
+                let cx = super::table::TableContext {
+                    tab_id,
+                    repaint,
+                    rows_drawn: &mut rows_drawn,
+                    keys,
+                    search: &tab.search,
+                };
+                let out = super::table::show(ui, table, cx, actions);
+                if out.focus {
+                    tab.panes.focus = Pane::Table;
+                }
+                if let Some(offset) = out.select {
+                    table.selected_in_table(offset);
+                    tab.panes.locate(view, offset, repaint);
+                }
+                return rows_drawn;
+            }
             let full_width = ui.available_width();
             let mut draw_tree = |ui: &mut egui::Ui, rows_drawn: &mut usize| {
                 super::pane::header(ui, "Tree", |_| {}, |_| {});
