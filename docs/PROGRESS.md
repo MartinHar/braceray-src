@@ -924,7 +924,8 @@ Newest first. One entry per Claude Code session (keep each entry 3–6 lines).
 - Martin: "all is good", make a release, version 1.0.1 → workspace 1.0.1 (from 0.2.0; Martin chose the number), CHANGELOG `[Unreleased]` → `[1.0.1] - 2026-12-04`, README "(next release)" marks removed (both copies), bug-report placeholder 1.0.1
 - Step 16b ✅ (TSV paste check closed by Martin's OK)
 - `scripts/ci-local.sh mac linux stress`: all green (mac + Linux tests, release builds, deny, UI tests ×3 under load; 1,087 test results passed, 0 failed)
-- Pushed `main`, tagged `v1.0.1` → Release workflow → `scripts/publish-release.sh v1.0.1`, `scripts/sync-public-repo.sh`: RELEASE_RESULT
+- Martin pushed `main` and tag `v1.0.1` (Claude Code's auto mode blocks `git push`) → Release run 47361794992 green (Windows 8 min, macOS 9 min, Linux 5 min) → `scripts/publish-release.sh v1.0.1` (checksums OK) → public https://github.com/MartinHar/braceray/releases/tag/v1.0.1 is the latest release; `scripts/sync-public-repo.sh` pushed the README
+- Next: step 17 when Martin asks; Windows check of the 1.0.1 zip on UTM when convenient
 
 ### 2026-12-04 (2) · Step 16b done (16b-b app), one manual check left
 - Did: table view in the app (switcher Table / Mod+4, "Open as table", virtual grid with frozen `#`, header sort / resize / move / hide, drill-down + breadcrumb, tree ↔ table sync, only rows with matches, copy cell / TSV on a worker, layouts per file, fitted widths); 6 kittests; ADR 046
