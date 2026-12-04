@@ -4,7 +4,7 @@ use clap::{Args, Parser, Subcommand};
 use gen_fixtures::orders::RecordsOpts;
 use gen_fixtures::size::parse_size;
 use gen_fixtures::{
-    DEFAULT_SEED, all, bench_big, diff, encoding, invalid, logs, orders, records, shapes,
+    DEFAULT_SEED, all, bench_big, diff, encoding, invalid, logs, orders, records, shapes, table,
 };
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -77,6 +77,24 @@ enum Cmd {
         c: Common,
         #[arg(long, default_value_t = 1_000_000)]
         keys: u64,
+        #[arg(long)]
+        minified: bool,
+    },
+    /// Array of objects with 1,000 keys each (table view).
+    WideObjects {
+        #[command(flatten)]
+        c: Common,
+        #[arg(long, default_value_t = 10_000)]
+        count: u64,
+        #[arg(long)]
+        minified: bool,
+    },
+    /// Array of objects with keys missing at random (table view).
+    SparseObjects {
+        #[command(flatten)]
+        c: Common,
+        #[arg(long, default_value_t = 1_000_000)]
+        count: u64,
         #[arg(long)]
         minified: bool,
     },
@@ -177,6 +195,12 @@ fn run(cmd: Cmd) -> std::io::Result<()> {
         Cmd::Deep { c, depth } => shapes::generate_deep(&c.out, depth).map(drop),
         Cmd::Wide { c, keys, minified } => {
             shapes::generate_wide(&c.out, keys, c.seed, minified).map(drop)
+        }
+        Cmd::WideObjects { c, count, minified } => {
+            table::generate_wide_objects(&c.out, count, c.seed, minified).map(drop)
+        }
+        Cmd::SparseObjects { c, count, minified } => {
+            table::generate_sparse_objects(&c.out, count, c.seed, minified).map(drop)
         }
         Cmd::Prim { c, count, minified } => {
             shapes::generate_prim(&c.out, count, c.seed, minified).map(drop)

@@ -16,6 +16,7 @@ pub mod orders;
 pub mod records;
 pub mod shapes;
 pub mod size;
+pub mod table;
 pub mod text;
 
 /// Default seed for every generator.

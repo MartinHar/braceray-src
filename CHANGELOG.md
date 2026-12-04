@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - JSON Lines in the app: `.ndjson`, `.jsonl` and `.ldjson` files open as records. The tree's root is "Records (N)" with `#line` labels (`#3 : {10}`); an invalid line shows ⚠, its text and the problem in red, and the sidebar lists all invalid lines ("80 invalid lines", line:column and what was expected): click one to show it. Paths read `#3 $.user.id` in the path bar, copy path and the results list. The raw view starts in Original; Pretty formats each record on its own. Other files that look like JSON Lines get a banner "This looks like JSON Lines… View as records?"; the answer is remembered per file. The **JSON Lines** chip in the path bar (also shown for invalid JSON files) switches the mode by hand. In the search field, `$` is each record, so `$.level` lists the level of every line.
 
+- Table engine (the view comes next): an array of objects or JSON Lines records as rows and columns. Columns come from a sample (the first 10,000 elements and 1,000 more spread over the rest) or an exact scan; rows are read only for what's on screen; sorting by a column takes about 0.1–0.6 s for 2–4 million rows and can be cancelled at once.
+
 ### Changed
 - On the narrowest windows the search field hides its × button (Esc still clears) and shrinks the scope chip to its arrow, so the typed text keeps room.
 - License: Braceray is now freeware (free to use, personal and commercial; no modification, reverse engineering or resale), no longer MIT. Versions up to 0.2.0 stay under MIT. See `LICENSE`.

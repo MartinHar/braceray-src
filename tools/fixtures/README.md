@@ -16,6 +16,8 @@ gen-fixtures ndjson   --size 1g --out fixtures-data/logs_1g.ndjson
 gen-fixtures deep     --depth 100000 --out fixtures-data/deep_100k.json
 gen-fixtures wide     --keys 1000000 --out fixtures-data/wide_1m.json [--minified]
 gen-fixtures prim     --count 10000000 --out fixtures-data/prim_array_10m.json [--minified]
+gen-fixtures wide-objects   --count 10000   --out fixtures-data/wide_objects.json [--minified]
+gen-fixtures sparse-objects --count 1000000 --out fixtures-data/sparse_objects.json [--minified]
 gen-fixtures string   --size 200m --out fixtures-data/huge_string.json
 gen-fixtures invalid  --out fixtures-data/invalid/ [--big-size 1g]  # + invalid_manifest.json
 gen-fixtures encoding --out fixtures-data/encoding/                 # + encoding_manifest.json
@@ -56,6 +58,8 @@ Sizes accept `500`, `10k`, `100m`, `2g` (binary units). `-q` hides progress. `fi
 | `deep` | `{"k":"v","d":[1,{"k":"v","d":[1,…"bottom"…]}]}`, depth = number of containers. Always minified. |
 | `wide` | One object with keys `key_0 … key_N-1` and mixed primitive / empty-container values. |
 | `prim` | Array of numbers: ints, negatives, two-decimal values, `X.5e±N`. |
+| `wide-objects` | Array of objects with the same 1,000 keys `c0000` … `c0999` (table view). |
+| `sparse-objects` | Array of objects: `id` + keys `k00` … `k29` each present with p = 0.4, `rare_note` in 1 of 5,000, 1 in 1,000 elements a number (table view). |
 | `string` | `{"data": "<one huge string>"}` with escapes and Unicode. |
 | `invalid` | Truncated, trailing commas, missing `:` / `,`, bad literal, raw control char, unclosed string, mismatched bracket, trailing garbage, a multi-line case, a case after multi-byte UTF-8, and `invalid_end_<size>.json` (a big pretty file whose only error is a trailing comma before the final `]`). |
 | `encoding` | Plain UTF-8, UTF-8 BOM, UTF-16 LE/BE (with BOM), UTF-16 LE without BOM, UTF-32 LE, empty, whitespace-only, binary. |

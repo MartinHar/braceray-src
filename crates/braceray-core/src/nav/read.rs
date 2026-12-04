@@ -132,7 +132,7 @@ impl Navigator<'_> {
         (c.end.saturating_sub(c.start) <= SYNC_SCAN_BYTES).then(|| self.checkpoints(c))
     }
 
-    pub(super) fn checkpoints(&self, c: &Container) -> Arc<Checkpoints> {
+    pub(crate) fn checkpoints(&self, c: &Container) -> Arc<Checkpoints> {
         if let Some(cps) = self.cache().get(c.start) {
             return cps;
         }

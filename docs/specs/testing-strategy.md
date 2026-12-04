@@ -41,6 +41,8 @@ Goal: prove that Braceray is **correct** (never shows wrong structure, wrong cou
 | `orders_min_*.json` | same | minified, single line |
 | `deep_100k.json` | small | nesting depth 100,000 |
 | `wide_1m.json` | ~50 MB | one object with 1,000,000 keys |
+| `wide_objects.json` | ~160 MB | array of 10,000 objects with the same 1,000 keys (table view, step 16b) |
+| `sparse_objects.json` | ~170 MB | array of 1,000,000 objects, 30 keys each present at random, a rare key, 1 in 1,000 elements a number (step 16b) |
 | `prim_array_10m.json` | ~100 MB | array of 10,000,000 numbers |
 | `huge_string.json` | 200 MB | one 200 MB string value |
 | `logs_*.ndjson` | 100 MB / 1 GB | one record per line |

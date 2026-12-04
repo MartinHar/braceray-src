@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 3361f296df9ccf8fb00b7f0ba218742c1bdd7a61cb7606a974ba4b26102ed213 # shrinks to elements = [Obj([("id", Obj([("", Arr([Num("1E310")]))]))])], lay = Minified, adaptive = false

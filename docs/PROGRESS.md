@@ -12,10 +12,10 @@
 | Field | Value |
 |---|---|
 | **Current step** | 16b — Table / grid view |
-| **Status** | ⬜ Not started |
-| **Current sub-task** | — |
-| **Next action** | Start step 16b (Table / grid view); step 16 JSON Lines is done |
-| **Last updated** | 2026-12-03 |
+| **Status** | 🟦 In progress |
+| **Current sub-task** | 16b-b app (table view UI) |
+| **Next action** | 16b-a core committed; start 16b-b: view switcher Table (`Mod+4`), virtualized grid |
+| **Last updated** | 2026-12-04 |
 | **Last session by** | Claude Code |
 | **Latest version** | [v0.2.0](https://github.com/MartinHar/braceray/releases/tag/v0.2.0) (2026-11-29, Native UI preview; 12b visual checks still open) |
 | **CI on `main`** | Run 46250420547 (commit 0d249f4): Windows ✅ macOS ✅ Linux ✅ fixtures + benches ✅ deny ✅ · Release run 46251181812 ✅ |
@@ -54,7 +54,7 @@
 | 14 | JSONPath queries | v1 | ✅ | 2026-11-29 | 2026-11-29 | bdc4d30 (14a), 1569a61 (14b) |
 | 15 | Bookmarks | v1 | ✅ | 2026-11-30 | 2026-11-30 | 270415e (15a), 42d2038 (15b) |
 | 16 | NDJSON / JSON Lines | v1 | ✅ | 2026-11-30 | 2026-12-03 | 86ace66 (16a), bc86569 (deps), 6d5bf7a (16b) |
-| 16b | Table / grid view (added 2026-11-29, ADR 037) | v1 | ⬜ | | | |
+| 16b | Table / grid view (added 2026-11-29, ADR 037) | v1 | 🟦 | 2026-12-04 | | |
 | 17 | Export JSON / CSV · release v1.0.0 | v1 | ⬜ | | | |
 | 18 | Diff two files · release v2.0.0 | v2 | ⬜ | | | |
 | 19 | Command-line tool (added 2026-11-29, ADR 039) | v2.1 | ⬜ | | | |
@@ -107,6 +107,8 @@ Fill in with real measurements (details and machine info in `docs/PERF.md`). Mar
 | App memory excl. mapped file | < 300 MB + index | 476 MB with a 471 MB index (≈ 5 MB besides it), peak 979 MB during the build; 5 MB re-opened from cache (`alloc-stats` build) | M3P | 12 | ✅ |
 | Index memory (% of file) | ≤ 25 % | 21.9 % (pretty) / 4.2 % (minified, adaptive); JSON Lines `logs_1g.ndjson` 12.8 % (adaptive) | M3P | 04/16 | ✅ |
 | JSON Lines full index (1 GB) | same as JSON (< 2.5 s) | 0.28 s (3.87 GB/s), 4.29 M records, warm, best of 3 | M3P | 16 | ✅ |
+| Open as table (2 GB, warm, sampled) | < 200 ms | core: 114 ms (pretty, 110 ms of it the root checkpoint table) / 189 ms (minified); app not measured yet | M3P | 16b | — |
+| Table sort 2.45 M rows | < 3 s numeric / < 5 s string | core: 124 ms (`total`) / 101 ms (`uuid`); cancel 0.3 ms | M3P | 16b | ✅ |
 | Diff 2 × 1 GB, warm | < 30 s | | | 18 | — |
 
 ---
@@ -814,6 +816,50 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 - With duplicate keys, a path finds the first member, so a bookmark on a later duplicate moves to the first one after the file changes.
 - Adding and finding bookmarks needs the full index (like JSONPath).
 
+### Step 16b — Table / grid view
+**Status:** 🟦 In progress · **Started:** 2026-12-04
+
+**Plan**
+- 16b-a core (`braceray-core::table`)
+  - [x] `table_source`: records root, or an array whose first 100 elements are at least half objects (else `NotTable` with a reason)
+  - [x] `discover_columns(nav, array, Sample | Full, cancel, progress) -> Columns`: first-seen key order + counts, `(value)` column for non-object elements, `display_order()` puts columns in < 1 % of the sample last; sample = first 10,000 + up to 1,000 at checkpoints spread over the rest; keys compared as raw bytes (first occurrence of a duplicate key wins); max 65,536 columns
+  - [x] `rows_if_ready(nav, array, columns, indices) -> TableRows { rows, pending }` (runs of consecutive indices read together, key → column hash map, pending containers like the tree) and `rows` for workers; invalid JSON Lines records flagged
+  - [x] `cell_text` (decoded strings, capped, never splits an escape or a character, containers whitespace-folded), `tsv_field` / `write_tsv` (quotes for tab / newline / `"`, size-guard callback)
+  - [x] `sort_rows`: 24-byte keys (class + 11-byte prefix, row, offset), parallel extraction per checkpoint block, `par_sort_unstable_by` with the row tie-break, null / missing last, cancel in the comparator
+  - [x] `rows_with_matches(nav, array, sorted offsets)`: parallel per checkpoint block, only blocks with matches read
+  - [x] Fixtures `wide_objects` (10,000 × 1,000 keys) and `sparse_objects` (1 M, 30 keys p = 0.4, rare key, 1/1000 numbers): `gen-fixtures wide-objects | sparse-objects`, in `all`
+  - [x] Tests (`tests/table.rs`, 10): columns + cells vs serde (proptest, full and adaptive, both row readers, reversed order), sort vs a stable serde sort (proptest, both directions), match filter vs spans (proptest), sample prefix-consistency (40k elements), rare columns last, JSON Lines (invalid record, line columns, sort, filter), `table_source` reasons, cancel, TSV rectangle, 100k-deep cells; unit tests (runs, escape cuts, ordered bits, TSV quoting); bench `table` (`table_100m/viewport_rows` 57 µs, `discover_sampled` 0.94 ms, `sort_numeric` 5.6 ms); `tests/table_big.rs` (ignored, release)
+- 16b-b app
+  - [ ] View switcher Table (`Mod+4`), enabled / disabled with reason; tree context menu "Open as table"
+  - [ ] Virtualized grid (rows and columns), `#` column (NDJSON: line number), cell rendering rules, ⚠ rows
+  - [ ] Drill-down + breadcrumb back; header sort (asc / desc / none) with progress + cancel; "Scan all rows for columns"
+  - [ ] Column resize / reorder / hide (header menu), layout saved per file next to bookmarks
+  - [ ] Selection sync with tree / raw / breadcrumb, F3 through matches, "Only rows with matches"
+  - [ ] Copy cell (`Mod+C`), rectangle → TSV (size guard, worker for big), keyboard navigation
+  - [ ] kittests; egui-mcp check on `orders_2g.json`, `orders_min_2g.json`, `logs_1g.ndjson`, wide fixture
+  - [ ] Docs: ADR, CHANGELOG, README, PERF
+
+**Acceptance criteria** (copied from the step file)
+- [ ] `orders_2g.json`: **Open as table** on the root shows the first rows with correct columns in **< 200 ms** (warm, sampled discovery), also on `orders_min_2g.json` (adaptive index). (core: 114 / 189 ms; check in the app in 16b-b)
+- [ ] Scrolling (wheel and scrollbar drag, top to bottom) through 2.45 M rows, and horizontally through a 1,000-column fixture: CPU frame p99 **< 16 ms** (debug overlay).
+- [x] Sorting 2.45 M rows by a numeric column finishes in **< 3 s** warm, and by a string column in **< 5 s**; Cancel stops it within 50 ms; memory as specified. (core: 124 ms / 101 ms, cancel 0.3 ms, 24 B/row keys → 4 B/row result; the app adds the job wrapper only)
+- [x] Cell values, missing keys and `null` match a serde oracle on small fixtures (proptest: random arrays of objects with missing keys, nested values and non-object elements). (`tests/table.rs`)
+- [x] Column discovery equals the oracle (first-seen key order) for the full scan; the sampled result is a prefix-consistent subset. (`tests/table.rs`)
+- [ ] Clicking a cell selects the same node in the tree and raw view, and the copied path resolves to that value; tree → table sync works.
+- [ ] Nested drill-down and breadcrumb back work at depth ≥ 3; `deep_100k.json` doesn't crash (no recursion).
+- [ ] NDJSON (`logs_1g.ndjson`): records as rows, invalid lines shown as a red ⚠ row with the error, and the `#` column shows line numbers.
+- [ ] TSV copy of a rectangle pastes into LibreOffice with correct Unicode, tabs and newlines inside cells quoted.
+- [ ] Column layout (order, widths, hidden) is restored when the file is opened again.
+
+**Quality gates (last run)** 2026-12-04, after 16b-a
+- [x] fmt · [x] clippy · [x] tests (466 passed, 0 failed, 15 ignored) · [x] cargo deny · [x] bench `table` (new; no other bench's code changed)
+
+**Notes (16b-a)**
+- The spec's criterion bench `table_2g/sort_numeric` is the ignored release test `tests/table_big.rs` (like the other 2 GB checks), ADR 045.
+- Open as table on the 2 GB file is mostly the root's checkpoint table (110 ms); the tree builds the same table when the root array is scrolled, so in the app it may already be cached.
+
+---
+
 ### Step 16 — NDJSON / JSON Lines
 **Status:** ✅ Done · **Started:** 2026-11-30 · **Finished:** 2026-12-03
 
@@ -859,6 +905,12 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 
 ## Session log
 Newest first. One entry per Claude Code session (keep each entry 3–6 lines).
+
+### 2026-12-04 · Step 16b start, 16b-a core done
+- Did: step 16b plan; `braceray-core::table` (source check, sampled / full column discovery, rows for UI and workers, cell text, TSV, parallel 24-byte-key sort, match filter); fixtures `wide_objects` / `sparse_objects`; ADR 045
+- 2 GB (release, all cores, Martin's OK for heavy runs): open as table 114 / 189 ms, sort 2.45 M rows 124 ms numeric / 101 ms string, cancel 0.3 ms; bench viewport 57 µs
+- Tests: 466 passed, 0 failed, 15 ignored; clippy, fmt, deny clean
+- Next: 16b-b app
 
 <!--
 ### YYYY-MM-DD HH:MM · Step NN

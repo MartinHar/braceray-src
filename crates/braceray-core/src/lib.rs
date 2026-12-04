@@ -16,6 +16,7 @@ pub mod nav;
 pub mod path;
 pub mod pretty;
 pub mod search;
+pub mod table;
 pub mod tree;
 
 pub use document::{Document, FileIdentity, Sniff};

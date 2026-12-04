@@ -2,7 +2,7 @@
 
 use crate::orders::{RecordsOpts, generate_orders};
 use crate::size::size_label;
-use crate::{diff, encoding, invalid, logs, shapes};
+use crate::{diff, encoding, invalid, logs, shapes, table};
 use rayon::prelude::*;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -19,6 +19,8 @@ pub enum Job {
     Wide { keys: u64 },
     Prim { count: u64 },
     Str { size: u64 },
+    WideObjects { count: u64 },
+    SparseObjects { count: u64 },
     Invalid { big_size: u64 },
     Encoding,
     Diff { size: u64, changes: u64 },
@@ -59,6 +61,13 @@ pub fn catalogue(max_size: u64) -> Vec<Job> {
     });
     jobs.push(Job::Str {
         size: (200 * MIB).min(max_size),
+    });
+    // Caps: ~16 KB per wide element; ~170 bytes per sparse element.
+    jobs.push(Job::WideObjects {
+        count: 10_000.min(max_size / (16 << 10)),
+    });
+    jobs.push(Job::SparseObjects {
+        count: 1_000_000.min(max_size / 170),
     });
     jobs.push(Job::Invalid {
         big_size: GIB.min(max_size),
@@ -121,6 +130,17 @@ pub fn run_job(job: &Job, out_dir: &Path, seed: u64) -> io::Result<()> {
         }
         Job::Str { size } => {
             shapes::generate_string(&p("huge_string.json".to_owned()), size, seed)?;
+        }
+        Job::WideObjects { count } => {
+            table::generate_wide_objects(&p("wide_objects.json".to_owned()), count, seed, false)?;
+        }
+        Job::SparseObjects { count } => {
+            table::generate_sparse_objects(
+                &p("sparse_objects.json".to_owned()),
+                count,
+                seed,
+                false,
+            )?;
         }
         Job::Invalid { big_size } => {
             invalid::generate_invalid(&out_dir.join("invalid"), big_size, seed)?;
