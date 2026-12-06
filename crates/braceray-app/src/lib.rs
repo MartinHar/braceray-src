@@ -13,6 +13,7 @@ pub mod raw_view;
 pub mod search_view;
 pub mod settings;
 pub mod tab;
+mod tab_banner;
 mod tab_search;
 pub mod tab_table;
 pub mod table_view;

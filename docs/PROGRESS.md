@@ -943,8 +943,8 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 - [x] fmt · [x] clippy (workspace, all targets) · [x] tests: 520 passed, 0 failed, 17 ignored · [x] cargo deny · [x] benches `--quick` (no slowdown > 10 % except `jsonpath_filter_100m/length` +12 %, p = 0.10, unchanged code → noise)
 
 **Known limitations**
-- `tab.rs` (546), `app/mod.rs` (508) and `ui/sidebar.rs` (502) are slightly over the ~500-line guideline after small additions; split when next touched.
-- The comparison has no "Compare with…" in the tree's context menu; the sidebar's compare button takes the visible file as A instead.
+- ~~`tab.rs` (546), `app/mod.rs` (508) and `ui/sidebar.rs` (502) are slightly over the ~500-line guideline~~ Resolved 2026-12-06: banners → `tab_banner.rs`, background jobs → `app/background.rs`, footer → `ui/sidebar_footer.rs`.
+- ~~No "Compare with…" from a file~~ Resolved 2026-12-06: right-click an open file in the sidebar → "Compare with…" (that file becomes A; kittest `compare_with_from_an_open_file`). Not in the tree's node menu: it compares files, not nodes.
 
 ## Session log
 Newest first. One entry per Claude Code session (keep each entry 3–6 lines).

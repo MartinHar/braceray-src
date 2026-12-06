@@ -1,6 +1,7 @@
 //! UI tests of step 18: comparing two files. The setup page (files, swap, array choice),
 //! Compare, the headline and counts, filter chips, F7 / Shift+F7, the detail panel,
-//! Show in A, identical files, closing from the sidebar, and the export writer.
+//! Show in A, identical files, closing from the sidebar, "Compare with…" from an open
+//! file, and the export writer.
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -8,7 +9,7 @@ use std::time::{Duration, Instant};
 use braceray_app::compare::{ArrayChoice, Filter, export_to};
 use braceray_app::tab::TabState;
 use braceray_app::ui::compare::{COMPARE, NEXT, SHOW_IN_A, SWAP, filter_label};
-use braceray_app::ui::sidebar::{COMPARE_FILES, compare_close_label};
+use braceray_app::ui::sidebar::{COMPARE_FILES, COMPARE_WITH, compare_close_label};
 use braceray_app::{AppConfig, BracerayApp};
 use braceray_core::diff::{DiffKind, ExportFormat};
 use braceray_core::{CancelToken, Progress};
@@ -249,6 +250,33 @@ fn sidebar_starts_and_closes_comparisons() {
     h.run_steps(2);
     assert!(h.state().compares.is_empty());
     assert_eq!(h.state().tabs.len(), 1);
+}
+
+#[test]
+fn compare_with_from_an_open_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let a = write(dir.path(), "before.json", BEFORE);
+    let b = write(dir.path(), "after.json", AFTER);
+    let mut h = harness(BracerayApp::new(config(dir.path())));
+    h.state_mut().open_path(&a);
+    h.state_mut().open_path(&b);
+    step_until(&mut h, "both files", |app| {
+        app.tabs.len() == 2
+            && app
+                .tabs
+                .iter()
+                .all(|t| matches!(t.state, TabState::Ready { .. }))
+    });
+    // after.json is visible; the menu of before.json makes before.json file A.
+    h.get_by_role_and_label(Role::Tab, "before.json")
+        .click_secondary();
+    h.run_steps(3);
+    h.get_by_label(COMPARE_WITH).click();
+    h.run_steps(3);
+    assert_eq!(
+        h.state().active_compare().unwrap().title(),
+        "before.json vs File B"
+    );
 }
 
 #[test]

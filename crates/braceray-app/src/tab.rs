@@ -10,7 +10,7 @@ use braceray_core::document::has_json_lines_extension;
 use braceray_core::index::IndexOptions;
 use braceray_core::job::{JobEvent, JobHandle, Repaint};
 use braceray_core::tree::preview::{PREVIEW_BYTES, Preview};
-use braceray_core::{Document, Error, Sniff, Validation};
+use braceray_core::{Document, Sniff};
 
 use crate::bookmarks::TabBookmarks;
 use crate::copy_job::CopyState;
@@ -19,6 +19,9 @@ use crate::panes::Panes;
 use crate::search_view::TabSearch;
 use crate::tree_view::{Source, TreeView};
 use crate::ui::breadcrumb::BreadcrumbState;
+
+use crate::tab_banner::error_details;
+pub use crate::tab_banner::{Banner, BannerKind, invalid_banner};
 
 /// How often the file is checked for changes on disk.
 pub const CHANGE_CHECK_EVERY: Duration = Duration::from_secs(5);
@@ -63,29 +66,6 @@ pub enum TabState {
     },
     /// The user cancelled indexing.
     Cancelled,
-}
-
-/// What a banner is about (decides its colour and actions).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum BannerKind {
-    /// The JSON is invalid; "Open anyway" browses the valid prefix.
-    InvalidJson,
-    /// The file changed on disk; "Reload" re-opens it.
-    FileChanged,
-    /// Read as JSON, but it looks like JSON Lines: "View as records" / "No, treat as
-    /// JSON" (step 16).
-    LooksLikeJsonLines,
-}
-
-/// A message bar above the content.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Banner {
-    /// Kind (colour, actions).
-    pub kind: BannerKind,
-    /// One-line message.
-    pub message: String,
-    /// Copyable details.
-    pub details: String,
 }
 
 /// Progress numbers of a running index job, for the indexing panel.
@@ -513,34 +493,7 @@ impl OpenDocument {
     }
 }
 
-/// The invalid-JSON banner for an index, if the document is invalid.
-pub fn invalid_banner(path: &Path, loaded: &LoadedIndex) -> Option<Banner> {
-    let Validation::Invalid(e) = loaded.index.validation() else {
-        return None;
-    };
-    Some(Banner {
-        kind: BannerKind::InvalidJson,
-        message: e.to_string(),
-        details: format!(
-            "{e}\n\nFile: {}\nThe {} containers before the error can still be browsed.",
-            path.display(),
-            format::group_digits(loaded.index.nodes().len() as u64),
-        ),
-    })
-}
-
 /// Canonical form of `path` for de-duplicating tabs (the path itself if that fails).
 pub fn canonical_key(path: &Path) -> PathBuf {
     std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
-}
-
-fn error_details(path: &Path, e: &Error) -> String {
-    let mut text = format!("{e}\n\nFile: {}", path.display());
-    let mut source = std::error::Error::source(e);
-    while let Some(s) = source {
-        text.push_str(&format!("\nCaused by: {s}"));
-        source = s.source();
-    }
-    text.push_str(&format!("\nDebug: {e:?}"));
-    text
 }

@@ -12,7 +12,7 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use eframe::egui::{
-    self, Align2, Color32, FontId, Rect, Response, Role, Sense, Stroke, TextStyle, pos2, vec2,
+    self, Align2, Color32, FontId, Rect, Response, Role, Sense, TextStyle, pos2, vec2,
 };
 
 use super::icons::{self, Icon};
@@ -24,6 +24,9 @@ use crate::theme::{self, Platform, Tokens};
 #[path = "sidebar_compare.rs"]
 mod compare_items;
 pub use compare_items::{COMPARE_FILES, compare_close_label};
+#[path = "sidebar_footer.rs"]
+mod footer;
+use footer::footer;
 
 /// Height of a sidebar item.
 pub const ITEM_HEIGHT: f32 = 30.0;
@@ -31,7 +34,9 @@ pub const ITEM_HEIGHT: f32 = 30.0;
 pub const OPEN_FILE: &str = "Open a file";
 /// Accessible name of the Clear button of *Recent*.
 pub const CLEAR_RECENT: &str = "Clear recent";
-/// Accessible name of the help menu button.
+/// Context menu item of an open file: a new comparison with this file as A.
+pub const COMPARE_WITH: &str = "Compare with…";
+/// Accessible name of the Help menu button.
 pub const HELP: &str = "Help";
 /// Help menu entry that opens the keyboard shortcuts.
 pub const HELP_SHORTCUTS: &str = "Keyboard shortcuts";
@@ -364,6 +369,12 @@ fn open_item(
     } else if response.clicked() {
         actions.push(Action::Focus(i));
     }
+    response.context_menu(|ui| {
+        if ui.button(COMPARE_WITH).clicked() {
+            actions.push(Action::NewCompare(Some(tab.path.clone()), None));
+            ui.close();
+        }
+    });
 }
 
 fn recent_item(
@@ -434,69 +445,4 @@ fn recent_item(
             actions.push(Action::Open(path.to_path_buf()));
         }
     }
-}
-
-fn footer(ui: &mut egui::Ui, t: &Tokens, settings_open: bool, actions: &mut Vec<Action>) {
-    let rect = Rect::from_min_max(
-        pos2(
-            ui.max_rect().left(),
-            ui.max_rect().bottom() - ITEM_HEIGHT - 10.0,
-        ),
-        pos2(ui.max_rect().right(), ui.max_rect().bottom() - 10.0),
-    );
-    ui.painter()
-        .hline(rect.x_range(), rect.top() - 6.0, Stroke::new(1.0, t.line));
-    let help_rect = Rect::from_min_size(
-        pos2(rect.right() - icons::BUTTON, rect.top() + 1.0),
-        vec2(icons::BUTTON, icons::BUTTON),
-    );
-    let settings_rect = Rect::from_min_max(rect.min, pos2(help_rect.left() - 4.0, rect.bottom()));
-    let r = ui
-        .interact(
-            settings_rect,
-            egui::Id::unique("sidebar_settings"),
-            Sense::click(),
-        )
-        .on_hover_text("Settings");
-    label_icon(&r, Role::Button, "Settings");
-    paint_item(
-        ui,
-        t,
-        settings_rect,
-        Item {
-            icon: Icon::Gear,
-            name: "Settings",
-            trailing: None,
-            look: if settings_open {
-                Look::Selected
-            } else {
-                Look::Normal
-            },
-            reserve: 0.0,
-        },
-    );
-    if r.clicked() {
-        actions.push(Action::ToggleSettings);
-    }
-    let help = ui
-        .scope_builder(egui::UiBuilder::new().max_rect(help_rect), |ui| {
-            icons::button(
-                ui,
-                Icon::Help,
-                HELP,
-                "Help: keyboard shortcuts, about Braceray",
-                false,
-            )
-        })
-        .inner;
-    egui::Popup::menu(&help).show(|ui| {
-        if ui.button(HELP_SHORTCUTS).clicked() {
-            actions.push(Action::ToggleShortcuts);
-            ui.close();
-        }
-        if ui.button(HELP_ABOUT).clicked() {
-            actions.push(Action::ToggleAbout);
-            ui.close();
-        }
-    });
 }
