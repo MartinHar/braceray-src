@@ -13,8 +13,8 @@
 |---|---|
 | **Current step** | 17 — Export JSON / CSV, convert to UTF-8 (after 18, ADR 047; release v2.0.0 with both) |
 | **Status** | 🟦 In progress |
-| **Current sub-task** | 17b, 17c (PERF.md summary) done; only the release v2.0.0 left |
-| **Next action** | Martin: release v2.0.0 now, or build step 22 (compare up to 5 files) first? Every step 17 / 18 criterion except the release is done |
+| **Current sub-task** | Release v2.0.0 prepared (version 2.0.0, CHANGELOG, READMEs, local tag `v2.0.0`); waiting for the push |
+| **Next action** | Martin pushes `main` and tag `v2.0.0` → Release workflow → `scripts/publish-release.sh v2.0.0` and `scripts/sync-public-repo.sh` → mark steps 17 and 18 ✅ |
 | **Last updated** | 2026-12-06 |
 | **Last session by** | Claude Code |
 | **Latest version** | [v1.0.1](https://github.com/MartinHar/braceray/releases/tag/v1.0.1) (2026-12-04: regex / keys-values search, JSONPath, bookmarks, JSON Lines, table view) |
@@ -984,6 +984,11 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 
 ## Session log
 Newest first. One entry per Claude Code session (keep each entry 3–6 lines).
+
+### 2026-12-06 (6) · Release v2.0.0 prepared
+- Martin chose: release v2.0.0 now, step 22 afterwards. Version 1.0.1 → 2.0.0, CHANGELOG `[Unreleased]` → `[2.0.0] - 2026-12-06`, both READMEs (compare, export, convert features; comparison table ✅; F7 and Mod+4 shortcuts; planned list), bug-report placeholder 2.0.0
+- `scripts/ci-local.sh mac linux stress`: all green (698 test results passed, 0 failed, 22 ignored across the stages)
+- Local tag `v2.0.0`; next: Martin pushes `main` + tag, then publish and sync the public repo
 
 ### 2026-12-06 (5) · CSV check, N-file compare decision
 - Martin pushed `main`; local release `.app` built at `target/local-app/Braceray.app`

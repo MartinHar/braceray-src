@@ -599,7 +599,7 @@ dependencies = [
 
 [[package]]
 name = "braceray-app"
-version = "1.0.1"
+version = "2.0.0"
 dependencies = [
  "braceray-core",
  "eframe",
@@ -622,7 +622,7 @@ dependencies = [
 
 [[package]]
 name = "braceray-core"
-version = "1.0.1"
+version = "2.0.0"
 dependencies = [
  "aho-corasick",
  "bytemuck",
@@ -650,7 +650,7 @@ dependencies = [
 
 [[package]]
 name = "braceray-icon"
-version = "1.0.1"
+version = "2.0.0"
 dependencies = [
  "anyhow",
  "icns",
@@ -1662,7 +1662,7 @@ dependencies = [
 
 [[package]]
 name = "gen-fixtures"
-version = "1.0.1"
+version = "2.0.0"
 dependencies = [
  "braceray-core",
  "clap",

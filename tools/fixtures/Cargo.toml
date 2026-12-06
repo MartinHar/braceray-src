@@ -9,7 +9,7 @@ authors.workspace = true
 publish = false
 
 [dependencies]
-braceray-core = { version = "1.0.1", path = "../../crates/braceray-core" }
+braceray-core = { version = "2.0.0", path = "../../crates/braceray-core" }
 clap = { version = "4.6.10", features = ["derive"] }
 fastrand = "2.5.0"
 itoa = "1.0.19"

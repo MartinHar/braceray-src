@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-06
+
 ### Added
 - Compare two files: the compare button next to **+** in the sidebar (or "Compare two files…" on the start page, or `braceray --compare a.json b.json`). Choose files A and B (the visible file starts as A; drop files on the page to fill both), how array elements pair (by position, by a key field such as `id` with suggestions from the file, or best match for inserted and removed elements) and whether key order and number spelling (`1.50` vs `1.5`) count. Whitespace never counts and neither file is loaded into memory: two 1 GB files compare in about a second. The results show the number of differences, chips to filter by Changed / Added / Removed / Type changed / Reordered, a table of path and both values (rows tinted by kind) with a ruler beside the scrollbar showing where the differences are, and the selected difference side by side with the changed part marked. Previous / Next or F7 / Shift+F7 step through them; **Show in A / Show in B** opens the file at that value. **Export…** writes the differences as JSON or as a JSON Patch (RFC 6902) that turns A into B. Comparisons stay in the sidebar until closed (×, Ctrl/Cmd+W). Right-click an open file in the sidebar → **Compare with…** to compare it with another file.
 
@@ -147,7 +149,8 @@ SmartScreen / Gatekeeper step.
 - Up to 5,000,000 search results are stored; Next / Previous work past that, but the results
   list and tree markers stop at the cap.
 
-[Unreleased]: https://github.com/MartinHar/braceray/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/MartinHar/braceray/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/MartinHar/braceray/releases/tag/v2.0.0
 [1.0.1]: https://github.com/MartinHar/braceray/releases/tag/v1.0.1
 [0.2.0]: https://github.com/MartinHar/braceray/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/MartinHar/braceray/releases/tag/v0.1.0
