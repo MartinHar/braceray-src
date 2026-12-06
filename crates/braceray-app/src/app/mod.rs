@@ -450,6 +450,17 @@ impl BracerayApp {
 impl eframe::App for BracerayApp {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         self.set_cpu_usage(frame.info().cpu_usage);
+        // macOS: show the frame drawn after a zoom at once, not the old one scaled (ADR 050).
+        match crate::titlebar::settle_resize(frame) {
+            crate::titlebar::Resize::Idle => {}
+            crate::titlebar::Resize::Settled => {
+                tracing::debug!("metal layer: transaction mode left on after a resize, cleared");
+                ui.ctx().request_repaint();
+            }
+            crate::titlebar::Resize::Live => ui
+                .ctx()
+                .request_repaint_after(std::time::Duration::from_millis(100)),
+        }
         if self.top_inset > 0.0 {
             // macOS: centre the traffic lights in the toolbar strip (ADR 035).
             crate::titlebar::place_traffic_lights(

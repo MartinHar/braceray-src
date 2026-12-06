@@ -1,6 +1,7 @@
 //! macOS: `titlebar::place_traffic_lights` on a real window (it needs the main thread,
 //! so this test runs without the libtest harness). Covers the `unsafe` blocks of
-//! `braceray_app::titlebar` (CLAUDE.md: every `unsafe` has a test).
+//! `braceray_app::titlebar` (CLAUDE.md: every `unsafe` has a test), including
+//! `settle_resize` on a `CAMetalLayer` left in transaction mode.
 
 #[cfg(target_os = "macos")]
 fn main() {
@@ -72,6 +73,37 @@ fn main() {
         .join()
         .unwrap();
     assert!(!ok);
+
+    // A Metal layer left in transaction mode after a resize is released (ADR 050).
+    use braceray_app::titlebar::{Resize, settle_resize};
+    use objc2::msg_send;
+    use objc2::rc::Retained;
+    use objc2::runtime::{AnyClass, AnyObject};
+    assert_eq!(settle_resize(&Handle(raw)), Resize::Idle, "no layer yet");
+    let class = AnyClass::get(c"CAMetalLayer").expect("QuartzCore is loaded with AppKit");
+    // SAFETY: plain CALayer setup on the main thread; the view and layers live until the
+    // window closes.
+    let metal: Retained<AnyObject> = unsafe {
+        let () = msg_send![&*view, setWantsLayer: true];
+        let host: Retained<AnyObject> = msg_send![&*view, layer];
+        let metal: Retained<AnyObject> = msg_send![class, new];
+        let () = msg_send![&*host, addSublayer: &*metal];
+        let () = msg_send![&*metal, setPresentsWithTransaction: true];
+        metal
+    };
+    assert_eq!(settle_resize(&Handle(raw)), Resize::Settled);
+    // SAFETY: a BOOL property getter of the CAMetalLayer made above.
+    let on: bool = unsafe { msg_send![&*metal, presentsWithTransaction] };
+    assert!(!on, "presentsWithTransaction still on");
+    assert_eq!(
+        settle_resize(&Handle(raw)),
+        Resize::Idle,
+        "second call is a no-op"
+    );
+    let off_main = std::thread::spawn(|| settle_resize(&Unavailable))
+        .join()
+        .unwrap();
+    assert_eq!(off_main, Resize::Idle);
     window.close();
     println!("titlebar_macos: ok");
 }

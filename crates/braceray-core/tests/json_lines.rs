@@ -498,7 +498,8 @@ fn progress_reaches_the_end() {
     assert!(progress.total() > 0);
 }
 
-/// `true` if some object of `t` has the same key twice.
+/// `true` if some object of `t` has the same key twice, compared decoded: `"\ud83d\ude00"`
+/// and `"😀"` are one key (serde keeps only one of them).
 fn has_duplicate_keys(t: &J) -> bool {
     let mut stack = vec![t];
     while let Some(t) = stack.pop() {
@@ -506,7 +507,11 @@ fn has_duplicate_keys(t: &J) -> bool {
             J::Arr(items) => stack.extend(items),
             J::Obj(members) => {
                 let mut seen = BTreeSet::new();
-                if !members.iter().all(|(k, _)| seen.insert(k)) {
+                let decoded = |k: &String| {
+                    serde_json::from_str::<String>(&format!("\"{k}\""))
+                        .unwrap_or_else(|_| k.clone())
+                };
+                if !members.iter().all(|(k, _)| seen.insert(decoded(k))) {
                     return true;
                 }
                 stack.extend(members.iter().map(|(_, v)| v));

@@ -9,6 +9,12 @@
 //! the strip, so egui's toolbar widgets stop working.) macOS lays the buttons out again on
 //! resize and full screen, so the app calls this every frame; it only touches AppKit when
 //! something differs. Other platforms keep the system title bar: it does nothing there.
+//!
+//! [`settle_resize`] works around a stale frame after a zoom (ADR 050): egui-wgpu turns
+//! on the Metal layer's `presentsWithTransaction` on every resize event and only turns
+//! it off at the next window event of another kind. After a zoom with the mouse still,
+//! that event doesn't come, and the window keeps showing the old frame scaled up until
+//! some later repaint.
 
 use raw_window_handle::HasWindowHandle;
 
@@ -28,9 +34,39 @@ pub fn place_traffic_lights(window: &impl HasWindowHandle, height: f64, left: f6
     }
 }
 
+/// What [`settle_resize`] found.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Resize {
+    /// Nothing to do (or not macOS).
+    Idle,
+    /// A live resize (the user drags an edge) holds the layer in transaction mode: call
+    /// again soon, so it is released once the drag ends.
+    Live,
+    /// The layer was left in transaction mode after a resize; it presents normally again.
+    Settled,
+}
+
+/// Turns off `presentsWithTransaction` on the window's Metal layers when no live resize is
+/// running, so the frame drawn after a zoom (maximise) shows at once. Call every frame on
+/// the main thread, before painting.
+pub fn settle_resize(window: &impl HasWindowHandle) -> Resize {
+    #[cfg(target_os = "macos")]
+    {
+        macos::settle(window)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = window;
+        Resize::Idle
+    }
+}
+
 #[cfg(target_os = "macos")]
 mod macos {
     use objc2::MainThreadMarker;
+    use objc2::msg_send;
+    use objc2::rc::Retained;
+    use objc2::runtime::{AnyClass, AnyObject};
     use objc2_app_kit::{NSView, NSWindow, NSWindowButton};
     use objc2_foundation::{NSPoint, NSRect};
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
@@ -42,24 +78,87 @@ mod macos {
         (a - b).abs() > 0.25
     }
 
-    pub(super) fn place(window: &impl HasWindowHandle, height: f64, left: f64) -> bool {
-        if MainThreadMarker::new().is_none() {
-            return false;
-        }
-        let Ok(handle) = window.window_handle() else {
-            return false;
-        };
+    /// Runs `f` with the content view behind `window`, on the main thread only.
+    fn with_view<T>(window: &impl HasWindowHandle, f: impl FnOnce(&NSView) -> T) -> Option<T> {
+        MainThreadMarker::new()?;
+        let handle = window.window_handle().ok()?;
         let RawWindowHandle::AppKit(appkit) = handle.as_raw() else {
-            return false;
+            return None;
         };
         // SAFETY: raw-window-handle guarantees that `ns_view` points to a live `NSView`
         // for as long as `handle` borrows the window, and we only use it in this call, on
         // the main thread (checked above), as AppKit requires.
         let view: &NSView = unsafe { appkit.ns_view.cast::<NSView>().as_ref() };
-        match view.window() {
+        Some(f(view))
+    }
+
+    pub(super) fn place(window: &impl HasWindowHandle, height: f64, left: f64) -> bool {
+        with_view(window, |view| match view.window() {
             Some(w) => place_in(&w, height, left),
             None => false,
+        })
+        .unwrap_or(false)
+    }
+
+    pub(super) fn settle(window: &impl HasWindowHandle) -> super::Resize {
+        with_view(window, settle_view).unwrap_or(super::Resize::Idle)
+    }
+
+    /// The Metal layers wgpu draws into: the view's own layer or one of its sublayers
+    /// (raw-window-metal adds a sublayer when the view's layer isn't a `CAMetalLayer`).
+    fn metal_layers(view: &NSView) -> Vec<Retained<AnyObject>> {
+        let Some(class) = AnyClass::get(c"CAMetalLayer") else {
+            return Vec::new();
+        };
+        let is_metal = |l: &AnyObject| -> bool {
+            // SAFETY: `isKindOfClass:` is an `NSObject` method every `CALayer` has.
+            unsafe { msg_send![l, isKindOfClass: class] }
+        };
+        // SAFETY: `-[NSView layer]` returns the backing `CALayer` or nil (main thread).
+        let layer: Option<Retained<AnyObject>> = unsafe { msg_send![view, layer] };
+        let Some(layer) = layer else {
+            return Vec::new();
+        };
+        let mut found = Vec::new();
+        if is_metal(&layer) {
+            found.push(Retained::clone(&layer));
         }
+        // SAFETY: `-[CALayer sublayers]` returns an `NSArray<CALayer *>` or nil.
+        let subs: Option<Retained<AnyObject>> = unsafe { msg_send![&*layer, sublayers] };
+        if let Some(subs) = subs {
+            // SAFETY: `count` and `objectAtIndex:` of an `NSArray`, index in range.
+            let n: usize = unsafe { msg_send![&*subs, count] };
+            for i in 0..n {
+                // SAFETY: as above.
+                let l: Retained<AnyObject> = unsafe { msg_send![&*subs, objectAtIndex: i] };
+                if is_metal(&l) {
+                    found.push(l);
+                }
+            }
+        }
+        found
+    }
+
+    /// [`super::settle_resize`] for a content view (main thread).
+    pub(super) fn settle_view(view: &NSView) -> super::Resize {
+        let live = view.inLiveResize();
+        let mut state = super::Resize::Idle;
+        for layer in metal_layers(view) {
+            // SAFETY: `presentsWithTransaction` is a `BOOL` property of `CAMetalLayer`
+            // (`metal_layers` checked the class); set on the main thread, between frames.
+            let on: bool = unsafe { msg_send![&*layer, presentsWithTransaction] };
+            if !on {
+                continue;
+            }
+            if live {
+                state = super::Resize::Live;
+            } else {
+                // SAFETY: as above.
+                let () = unsafe { msg_send![&*layer, setPresentsWithTransaction: false] };
+                state = super::Resize::Settled;
+            }
+        }
+        state
     }
 
     /// Moves the title-bar container and the buttons of `w` (main thread).

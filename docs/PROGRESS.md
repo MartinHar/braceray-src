@@ -977,6 +977,12 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 ## Session log
 Newest first. One entry per Claude Code session (keep each entry 3–6 lines).
 
+### 2026-12-06 (2) · Step 17a export core; maximise fix
+- Step 18 leftovers (3 files split, "Compare with…") and step 17a core export (JSON / CSV / UTF-8 converter, one safe writer, security fixes): commits 49d2cd0, c80b57b, 588ceb3
+- Martin: maximising showed the old frame scaled up for a few seconds → Metal layer left in `presentsWithTransaction` after a zoom; `titlebar::settle_resize` releases it (ADR 050, I-021). Also fixed a flaky JSON Lines proptest oracle (I-022)
+- Step 17b (app UI) started but not committed: `copy_job.rs` export target / `save_to` test hook in the working tree
+- Next: Martin checks maximise; continue 17b (export dialogs, Convert to UTF-8 on the error screen)
+
 ### 2026-12-06 · Step 18 diff: core + app (rowray-style compare screen)
 - Roadmap: CLI moved to step 21, diff (18) before export (17) (ADR 047). Core `diff/` (canonical xxh3 subtree hashes with a per-run random seed, position / key / best-match arrays, JSON and JSON Patch export), proptests + 1 GB manifest check (0.55–1.17 s)
 - App: sidebar "a.json vs b.json" items + compare button, setup page, results page (headline, chips, proportion bar, F7 navigation, virtualized table with difference ruler, side-by-side detail with changed parts, Show in A / B, Export…), drop files on the setup page, `braceray --compare a b`; ADR 048
@@ -1258,3 +1264,5 @@ Issues found during the build that are not fixed yet.
 | I-018 | 12 | Low | A file with an early error still gets fully scanned before the error shows: 5 GiB sparse file (`[]` + spaces + zeros, error at byte 8,194) takes 6 s and touches 3.8 GB of zero pages | 12 | Resolved (step 12: files > 4 MiB get a sequential look at their first 1 MiB; an error there finishes the index from that parser and only the line table scans the file: 5 GiB sparse 6.0 → 2.1 s; equal to the reference in `early_error_path_equals_reference`) |
 | I-019 | 12 | High | Panic in the raw view: `char_of_byte` sliced a line inside a multi-byte character when a search jump revealed a match horizontally (`at + 1` inside `Е` of "Ереван"); found by a scripted F3 run (crash dialog) | 12 | Resolved (step 12: offsets round down to the character start; test `char_of_byte_inside_a_character`; 33 F3 jumps through "Ереван" matches in the app, no crash) |
 | I-006 | 05 | Medium | Index cache behaviour on Windows (replace/delete of an entry mapped by another instance) is handled in code but untested; run `tests/cache.rs` on Windows once CI runs tests | 12 | Resolved (step 12: `tests/cache.rs` passes on the Windows runner) |
+| I-021 | 18 | Medium | macOS: after maximising (zoom: green button or a double-click on the toolbar), the window showed the old frame scaled up, blurry, for a few seconds (Martin). egui-wgpu turns on the Metal layer's `presentsWithTransaction` on every resize event and eframe turns it off only at the next non-resize window event, which doesn't come while the mouse is still | 17 | Resolved (`titlebar::settle_resize` releases the layer each frame outside a live resize; ADR 050; checked on the real window: each zoom in / out left the layer in transaction mode and it was released on the next frame; `tests/titlebar_macos.rs`) |
+| I-022 | 17 | Low | `json_lines::jsonpath_matches_serde_per_record` failed at random: the generator let `"\ud83d\ude00"` and `"😀"` into one object, the same key once decoded, so serde kept one member and Braceray (correctly) two | 17 | Resolved (test: duplicate keys are compared decoded) |

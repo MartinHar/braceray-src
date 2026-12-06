@@ -8,3 +8,4 @@ cc 6224838e2a79b62491e95ccb566e234def7aaaff9664e4cda21042f82befd862 # shrinks to
 cc 630be2b1bc122891a730ac2170838cf452d95eac0c105c803e002ef004f0a4a0 # shrinks to lines = [Valid(Arr([Obj([("", Num("0.1E310"))])]))], chunk = 64
 cc 29028daaf14f2b125f2a9f24800edd4c166a42f2d733ff4c91fde2e89c802a6c # shrinks to lines = [Valid(Obj([("", Arr([Null])), ("", Null)]))], q = "$.*", chunk = 64
 cc 382b9af8181db8ae207f0b02f882e44ac0d1e7fc548d2e97b4655d1d20bd9101 # shrinks to lines = [Valid(Obj([("", Obj([("\\\\", Str("aa")), ("", Obj([("", Null), ("a", Null)]))]))]))], q = "$..[?length(@) >= 2]", chunk = 64
+cc c743beef8b554dc21390855db9f3c36e8b34b541308f8711049464f587b483cb # shrinks to lines = [Valid(Arr([Obj([("\\ud83d\\ude00", Null), ("😀", Null)])]))], q = "$..*", chunk = 64
