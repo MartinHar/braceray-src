@@ -308,6 +308,6 @@ fn export_writes_a_patch_and_refuses_to_replace_a_compared_file() {
         &Progress::default(),
     )
     .unwrap_err();
-    assert!(err.to_string().contains("can't replace"), "{err}");
+    assert!(err.to_string().contains("Can't write over"), "{err}");
     assert_eq!(std::fs::read_to_string(&a).unwrap(), BEFORE);
 }

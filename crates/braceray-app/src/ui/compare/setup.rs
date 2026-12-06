@@ -150,35 +150,39 @@ fn file_card(
             .inner_margin(egui::Margin::symmetric(12, 10))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                ui.horizontal(|ui| {
-                    icons::show(ui, Icon::Braces, 16.0, t.accent);
-                    let (name, status, bad) = describe(view, side);
-                    ui.vertical(|ui| {
-                        ui.spacing_mut().item_spacing.y = 2.0;
-                        ui.add(
-                            egui::Label::new(
-                                RichText::new(name)
-                                    .font(theme::fonts::semibold(13.0))
-                                    .color(t.text),
-                            )
-                            .truncate(),
-                        );
-                        let color = if bad { t.error } else { t.faint };
-                        ui.add(
-                            egui::Label::new(
-                                RichText::new(status)
-                                    .size(theme::fonts::SMALL_SIZE)
-                                    .color(color),
-                            )
-                            .truncate(),
-                        );
-                    });
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        let r = button(ui, "Choose…");
-                        crate::ui::label_icon(&r, egui::Role::Button, &choose_label(side));
-                        if r.clicked() {
-                            view.choose(side, repaint);
-                        }
+                // The button first (right end), so the text only gets the room left of it.
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    let r = button(ui, "Choose…");
+                    crate::ui::label_icon(&r, egui::Role::Button, &choose_label(side));
+                    if r.clicked() {
+                        view.choose(side, repaint);
+                    }
+                    ui.add_space(4.0);
+                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                        icons::show(ui, Icon::Braces, 16.0, t.accent);
+                        let (name, status, bad) = describe(view, side);
+                        ui.vertical(|ui| {
+                            ui.spacing_mut().item_spacing.y = 2.0;
+                            ui.add(
+                                egui::Label::new(
+                                    RichText::new(name)
+                                        .font(theme::fonts::semibold(13.0))
+                                        .color(t.text),
+                                )
+                                .truncate(),
+                            );
+                            let color = if bad { t.error } else { t.faint };
+                            let text = RichText::new(status)
+                                .size(theme::fonts::SMALL_SIZE)
+                                .color(color);
+                            // A problem wraps so it can be read in full; a status is one line.
+                            let label = if bad {
+                                egui::Label::new(text).wrap()
+                            } else {
+                                egui::Label::new(text).truncate()
+                            };
+                            ui.add(label);
+                        });
                     });
                 });
             });

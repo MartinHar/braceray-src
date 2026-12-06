@@ -164,6 +164,48 @@ pub enum Error {
         source: io::Error,
     },
 
+    /// The disk (or the user's quota) filled up while an output file was written. The
+    /// partial file has been removed.
+    #[error(
+        "The disk is full: {} couldn't be written completely. Free some space and try again.",
+        path.display()
+    )]
+    DiskFull {
+        /// The file being written.
+        path: PathBuf,
+    },
+
+    /// The free space on the target disk is less than the output needs, checked before
+    /// writing.
+    #[error(
+        "Not enough free disk space for {}: it needs at least {} MB, {} MB are free.",
+        path.display(),
+        needed.div_ceil(1 << 20),
+        available / (1 << 20)
+    )]
+    NotEnoughSpace {
+        /// The file that would be written.
+        path: PathBuf,
+        /// Bytes the output needs at least.
+        needed: u64,
+        /// Bytes free on the disk.
+        available: u64,
+    },
+
+    /// "Convert to UTF-8" was asked for a file that isn't UTF-16 or UTF-32.
+    #[error("This file isn't UTF-16 or UTF-32, so there is nothing to convert.")]
+    NothingToConvert,
+
+    /// The output file would replace a file Braceray is reading.
+    #[error(
+        "Can't write over {}: Braceray is reading it. Choose another name.",
+        path.display()
+    )]
+    WouldOverwriteSource {
+        /// The chosen output file.
+        path: PathBuf,
+    },
+
     /// Two files can't be compared (one of them is invalid JSON, for example).
     #[error("Can't compare: {message}")]
     NotComparable {
@@ -178,6 +220,33 @@ pub enum Error {
         #[source]
         source: io::Error,
     },
+}
+
+impl Error {
+    /// The error for a failed write to `path`: [`Error::DiskFull`] when the disk or quota
+    /// is full, [`Error::Write`] otherwise.
+    ///
+    /// # Example
+    /// ```
+    /// use std::io;
+    /// use braceray_core::Error;
+    ///
+    /// let full = io::Error::from(io::ErrorKind::StorageFull);
+    /// assert!(matches!(Error::write("out.json".as_ref(), full), Error::DiskFull { .. }));
+    /// let other = io::Error::from(io::ErrorKind::PermissionDenied);
+    /// assert!(matches!(Error::write("out.json".as_ref(), other), Error::Write { .. }));
+    /// ```
+    pub fn write(path: &std::path::Path, source: io::Error) -> Error {
+        match source.kind() {
+            io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded => Error::DiskFull {
+                path: path.to_path_buf(),
+            },
+            _ => Error::Write {
+                path: path.to_path_buf(),
+                source,
+            },
+        }
+    }
 }
 
 /// Renders a byte for messages: `'x'` for printable ASCII, `0xNN` otherwise.

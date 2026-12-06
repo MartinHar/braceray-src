@@ -14,7 +14,7 @@
 
 mod arrays;
 mod compare;
-mod cursor;
+pub(crate) mod cursor;
 mod export;
 mod hash;
 mod keys;

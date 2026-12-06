@@ -1,6 +1,6 @@
 //! An open, memory-mapped JSON file.
 
-mod detect;
+pub(crate) mod detect;
 
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};

@@ -1,7 +1,6 @@
 //! Copying values (step 11): small ones right away, big ones on a worker with progress,
 //! the size guard ("This value is 1.2 GB…"), and "Export…" of a value's raw bytes.
 
-use std::io::BufWriter;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -297,8 +296,9 @@ impl CopyState {
     }
 }
 
-/// Writes `doc[span]` to a new file at `path`; removes the partial file on failure or
-/// cancel.
+/// Writes `doc[span]` to `path` through a temporary file (see
+/// [`braceray_core::export::write_file`]): nothing is left on failure or cancel, and the
+/// open file itself is never overwritten.
 pub fn export_to(
     doc: &Document,
     span: Span,
@@ -306,25 +306,9 @@ pub fn export_to(
     cancel: &CancelToken,
     progress: &Progress,
 ) -> Result<(), Error> {
-    let file = std::fs::File::create(path).map_err(|source| Error::Write {
-        path: path.to_path_buf(),
-        source,
-    })?;
-    let mut w = BufWriter::new(file);
-    let result = write_to(
-        doc.bytes(),
-        span,
-        CopyStyle::Raw,
-        &mut w,
-        path,
-        cancel,
-        progress,
-    );
-    drop(w);
-    if result.is_err() {
-        let _ = std::fs::remove_file(path);
-    }
-    result
+    braceray_core::export::write_file(path, &[doc.path()], |w| {
+        write_to(doc.bytes(), span, CopyStyle::Raw, w, path, cancel, progress)
+    })
 }
 
 #[cfg(test)]
@@ -438,5 +422,9 @@ mod tests {
         let bad = dir.path().join("missing/dir/x.json");
         let e = export_to(&d, span(0, 14), &bad, &cancel, &progress).unwrap_err();
         assert!(e.to_string().contains("x.json"), "{e}");
+        // Never over the open file.
+        let e = export_to(&d, span(6, 13), d.path(), &cancel, &progress).unwrap_err();
+        assert!(matches!(e, Error::WouldOverwriteSource { .. }), "{e}");
+        assert_eq!(std::fs::read(d.path()).unwrap(), br#"{"a": [1,  2]}"#);
     }
 }

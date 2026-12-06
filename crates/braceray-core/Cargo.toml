@@ -17,6 +17,7 @@ bench = false
 [dependencies]
 aho-corasick = "1.1.5"
 bytemuck = { version = "1.25.2", features = ["derive"] }
+fs4 = "1.1.1"
 memchr = "2.8.3"
 memmap2 = "0.9.12"
 rayon = "1.12.0"
@@ -30,6 +31,7 @@ xxhash-rust = { version = "0.8.21", features = ["xxh3"] }
 
 [dev-dependencies]
 criterion = "0.8.2"
+csv = "1.4.0"
 gen-fixtures = { path = "../../tools/fixtures" }
 json-patch = "5.0.0"
 memory-stats = "1.2.0"
@@ -77,3 +79,7 @@ harness = false
 
 [target."cfg(unix)".dependencies]
 libc = "0.2.191"
+
+[[bench]]
+name = "export"
+harness = false

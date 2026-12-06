@@ -79,7 +79,7 @@ pub fn render(
     let too_large = || Error::CopyTooLarge {
         limit: max_len as u64,
     };
-    format(src, style, &mut out, cancel, progress, &mut |out| {
+    format(src, style, 0, &mut out, cancel, progress, &mut |out| {
         if out.len() > max_len {
             return Err(too_large());
         }
@@ -121,10 +121,7 @@ pub fn write_to(
     progress: &Progress,
 ) -> Result<(), Error> {
     let src = span.slice(bytes);
-    let io = |source| Error::Write {
-        path: path.to_path_buf(),
-        source,
-    };
+    let io = |source| Error::write(path, source);
     if style == CopyStyle::Raw {
         // Straight from the mapping.
         progress.reset(src.len() as u64);
@@ -136,7 +133,7 @@ pub fn write_to(
         return out.flush().map_err(io);
     }
     let mut buf = Vec::with_capacity(CHECK_EVERY.min(src.len()) + 1024);
-    format(src, style, &mut buf, cancel, progress, &mut |buf| {
+    format(src, style, 0, &mut buf, cancel, progress, &mut |buf| {
         out.write_all(buf).map_err(io)?;
         buf.clear();
         Ok(())
@@ -145,11 +142,46 @@ pub fn write_to(
     out.flush().map_err(io)
 }
 
+/// Writes `src` in `style` to `out` through the scratch buffer `buf`, for the exporters:
+/// no progress, a cancel check every [`CHECK_EVERY`] bytes. Pretty output starts at
+/// nesting level `depth` (so a value can sit inside an array the caller writes). Raw
+/// bytes go to `out` directly.
+pub(crate) fn write_styled(
+    src: &[u8],
+    style: CopyStyle,
+    depth: usize,
+    out: &mut impl Write,
+    buf: &mut Vec<u8>,
+    path: &std::path::Path,
+    cancel: &CancelToken,
+) -> Result<(), Error> {
+    let io = |source| Error::write(path, source);
+    if style == CopyStyle::Raw {
+        for chunk in src.chunks(CHECK_EVERY) {
+            cancel.check()?;
+            out.write_all(chunk).map_err(io)?;
+        }
+        return Ok(());
+    }
+    buf.clear();
+    let scratch = Progress::default();
+    format(src, style, depth, buf, cancel, &scratch, &mut |buf| {
+        out.write_all(buf).map_err(io)?;
+        buf.clear();
+        Ok(())
+    })?;
+    out.write_all(buf).map_err(io)?;
+    buf.clear();
+    Ok(())
+}
+
 /// Formats `src` into `out`; every [`CHECK_EVERY`] input or output bytes (pretty and
 /// minified): cancel check, progress, then `flush(out)` (which may drain `out` or fail).
+/// Pretty output starts at nesting level `depth`.
 fn format(
     src: &[u8],
     style: CopyStyle,
+    depth: usize,
     out: &mut Vec<u8>,
     cancel: &CancelToken,
     progress: &Progress,
@@ -168,7 +200,7 @@ fn format(
         CopyStyle::StringContents => {
             let trimmed = src.trim_ascii();
             if !trimmed.starts_with(b"\"") {
-                return format(src, CopyStyle::Raw, out, cancel, progress, flush);
+                return format(src, CopyStyle::Raw, depth, out, cancel, progress, flush);
             }
             let mut last = 0;
             decode_escapes(strip_quotes(trimmed), out, |done| {
@@ -180,22 +212,26 @@ fn format(
             progress.add((src.len() - last) as u64);
             Ok(())
         }
-        CopyStyle::Pretty { indent } => reformat(src, Some(indent), out, cancel, progress, flush),
-        CopyStyle::Minified => reformat(src, None, out, cancel, progress, flush),
+        CopyStyle::Pretty { indent } => {
+            reformat(src, Some(indent), depth, out, cancel, progress, flush)
+        }
+        CopyStyle::Minified => reformat(src, None, 0, out, cancel, progress, flush),
     }
 }
 
-/// The re-formatter: `indent` `None` is minified.
+/// The re-formatter: `indent` `None` is minified. Starts at nesting level `base` (the
+/// closing bracket of the value goes back to it).
 fn reformat(
     src: &[u8],
     indent: Option<u8>,
+    base: usize,
     out: &mut Vec<u8>,
     cancel: &CancelToken,
     progress: &Progress,
     flush: &mut dyn FnMut(&mut Vec<u8>) -> Result<(), Error>,
 ) -> Result<(), Error> {
     let width = indent.map(usize::from);
-    let mut depth = 0usize;
+    let mut depth = base;
     let mut p = 0usize;
     let mut next_check = CHECK_EVERY;
     let mut next_out = out.len() + CHECK_EVERY;
@@ -217,7 +253,13 @@ fn reformat(
         }
         let b = src[p];
         match b {
-            b' ' | b'\t' | b'\n' | b'\r' => p += 1,
+            b' ' | b'\t' | b'\n' | b'\r' => {
+                // Whole runs at once (indentation of pretty input).
+                p += 1;
+                while p < src.len() && matches!(src[p], b' ' | b'\t' | b'\n' | b'\r') {
+                    p += 1;
+                }
+            }
             b'{' | b'[' => {
                 out.push(b);
                 let next = skip_ws(src, p + 1);
@@ -232,7 +274,7 @@ fn reformat(
                 }
             }
             b'}' | b']' => {
-                depth = depth.saturating_sub(1);
+                depth = depth.saturating_sub(1).max(base);
                 newline(out, depth);
                 out.push(b);
                 p += 1;

@@ -8,6 +8,7 @@ pub mod copy;
 pub mod diff;
 pub mod document;
 pub mod error;
+pub mod export;
 pub mod goto;
 pub mod index;
 pub mod job;

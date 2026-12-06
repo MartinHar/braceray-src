@@ -168,10 +168,9 @@ fn render(path: &[Tok], extra: Option<&Tok>, format: PathFormat) -> String {
 
 impl<W: Write> Exporter<'_, '_, W> {
     fn raw(&mut self, s: &[u8]) -> Result<(), Error> {
-        self.out.write_all(s).map_err(|source| Error::Write {
-            path: self.path.to_path_buf(),
-            source,
-        })
+        self.out
+            .write_all(s)
+            .map_err(|source| Error::write(self.path, source))
     }
 
     fn string(&mut self, s: &str) -> Result<(), Error> {

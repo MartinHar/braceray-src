@@ -1,8 +1,7 @@
-//! "Export…" of a diff: the entries as JSON, or a JSON Patch, written on a worker to a
-//! temporary file next to the target and renamed when complete (a stopped or failed
-//! export leaves nothing). Never over one of the compared files: they are mapped.
+//! "Export…" of a diff: the entries as JSON, or a JSON Patch, written on a worker through
+//! [`braceray_core::export::write_file`] (a stopped or failed export leaves nothing).
+//! Never over one of the compared files: they are mapped.
 
-use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -105,51 +104,10 @@ pub fn export_to(
     cancel: &braceray_core::CancelToken,
     progress: &braceray_core::Progress,
 ) -> Result<u64, Error> {
-    let target = crate::tab::canonical_key(path);
-    if outcome
-        .docs
-        .iter()
-        .any(|d| crate::tab::canonical_key(d.path()) == target)
-    {
-        return Err(Error::NotComparable {
-            message: "the export can't replace one of the compared files. Choose another name."
-                .to_owned(),
-        });
-    }
-    let mut tmp_name = path.file_name().unwrap_or_default().to_os_string();
-    tmp_name.push(".braceray-part");
-    let tmp = path.with_file_name(tmp_name);
-    let io = |source| Error::Write {
-        path: path.to_path_buf(),
-        source,
-    };
-    let file = std::fs::File::create(&tmp).map_err(io)?;
-    let mut w = BufWriter::with_capacity(1 << 20, file);
     let na = Navigator::new(outcome.docs[0].bytes(), &outcome.indexes[0]);
     let nb = Navigator::new(outcome.docs[1].bytes(), &outcome.indexes[1]);
-    let result = write_export(
-        &na,
-        &nb,
-        &outcome.diff,
-        format,
-        &mut w,
-        path,
-        cancel,
-        progress,
-    )
-    .and_then(|n| {
-        w.flush().map_err(io)?;
-        Ok(n)
-    });
-    drop(w);
-    match result {
-        Ok(n) => {
-            std::fs::rename(&tmp, path).map_err(io)?;
-            Ok(n)
-        }
-        Err(e) => {
-            let _ = std::fs::remove_file(&tmp);
-            Err(e)
-        }
-    }
+    let sources = [outcome.docs[0].path(), outcome.docs[1].path()];
+    braceray_core::export::write_file(path, &sources, |w| {
+        write_export(&na, &nb, &outcome.diff, format, w, path, cancel, progress)
+    })
 }

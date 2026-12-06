@@ -11,10 +11,10 @@
 ## Current status
 | Field | Value |
 |---|---|
-| **Current step** | 18 — Diff two files (built before 17 at Martin's request, ADR 047) |
+| **Current step** | 17 — Export JSON / CSV, convert to UTF-8 (after 18, ADR 047; release v2.0.0 with both) |
 | **Status** | 🟦 In progress |
-| **Current sub-task** | 18c — waiting for Martin: look at the compare screen; v2.0.0 release decision |
-| **Next action** | Martin tries `Compare two files` (sidebar button next to +); release v2.0.0 only when Martin says so, then step 17 |
+| **Current sub-task** | 17a — core `export/` (results → JSON, arrays → CSV, UTF-16/32 → UTF-8) |
+| **Next action** | 17a core exporters with oracle tests; then 17b app dialogs |
 | **Last updated** | 2026-12-06 |
 | **Last session by** | Claude Code |
 | **Latest version** | [v1.0.1](https://github.com/MartinHar/braceray/releases/tag/v1.0.1) (2026-12-04: regex / keys-values search, JSONPath, bookmarks, JSON Lines, table view) |
@@ -56,7 +56,7 @@
 | 15 | Bookmarks | v1 | ✅ | 2026-11-30 | 2026-11-30 | 270415e (15a), 42d2038 (15b) |
 | 16 | NDJSON / JSON Lines | v1 | ✅ | 2026-11-30 | 2026-12-03 | 86ace66 (16a), bc86569 (deps), 6d5bf7a (16b) |
 | 16b | Table / grid view (added 2026-11-29, ADR 037) | v1 | ✅ | 2026-12-04 | 2026-12-04 | b58b532, 3d7c35d (16b-a), 4542572, 9dc26bd (16b-b) |
-| 17 | Export JSON / CSV · release v1.0.0 | v1 | ⬜ | | | |
+| 17 | Export JSON / CSV (release with 18 as v2.0.0, Martin 2026-12-06) | v1 | 🟦 | 2026-12-06 | | |
 | 18 | Diff two files · release v2.0.0 | v2 | 🟦 | 2026-12-06 | | |
 | 19 | JSON Schema validation (added 2026-11-29, ADR 039; was 20, ADR 047) | v2.1 | ⬜ | | | |
 | 20 | Type generation (added 2026-11-29, ADR 039; was 21, ADR 047) | v2.1 | ⬜ | | | |
@@ -917,6 +917,31 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 
 ---
 
+### Step 17 — Export JSON / CSV, convert to UTF-8
+**Status:** 🟦 In progress · **Started:** 2026-12-06 · **Finished:** —
+
+**Plan** (Martin 2026-12-06: step 17 now, after 18; v2.0.0 released afterwards with diff and export together — this replaces the step file's "1.0.0")
+- [ ] 17a core `export/mod.rs`: write to `<name>.braceray-part` next to the target, rename on success, remove on error / cancel; refuse to write over the open file; disk full → its own clear error (`Error::DiskFull`)
+- [ ] 17a core `export/json.rs`: matches (text search or JSONPath, in file order) → unit per match (matched value · nearest enclosing object · top-level record), duplicates dropped, format JSON array / NDJSON × original / pretty / minified, optional `{"path", "value"}` wrapper; raw byte copy for "original"
+- [ ] 17a core `export/csv.rs`: array of objects (or JSON Lines) → CSV, columns from `table::discover_columns` (sample / full), optional one-level flattening (`customer.email`), RFC 4180 quoting, `,` / `;` / tab, CRLF / LF, BOM, `null` text, formula neutralising (ADR 045), explicit row order (table sort / filter); summary (rows, columns, skipped, time)
+- [ ] 17a core `export/utf8.rs`: UTF-16 LE / BE, UTF-32 LE / BE → UTF-8, streaming in chunks (surrogate pairs across chunks), U+FFFD counted, free-space check first
+- [ ] 17a tests: oracle tests (serde for JSON, `csv` crate for CSV, `String::from_utf16` for UTF-16), proptests (CSV escaping, transcoding with random chunk sizes), dedup, cancel removes the partial file
+- [ ] 17a perf: 1,000,000 records from the 2 GB file in original format ≥ 500 MB/s; 1 GB UTF-16 conversion with flat memory; criterion bench `export`
+- [ ] 17b app: results header "Export…", tree menu "Export node…" / "Export as CSV…", table "Export as CSV…", options dialog(s), job with progress + Stop in the status bar, summary notice (Excel row-limit warning), "Convert to UTF-8…" on the encoding error screen (opens the result in the same tab)
+- [ ] 17b kittests for the dialogs
+- [ ] 17c PERF.md (v1 numbers: regex, JSONPath, export), release v2.0.0 when Martin says so
+
+**Acceptance criteria** (copied from the step file)
+- [ ] Exporting 1,000,000 matched records from the 2 GB file runs at ≥ 500 MB/s of output in original format, and the output parses with serde as a valid array / NDJSON.
+- [ ] Pretty/minified exports re-parse to the same values.
+- [ ] CSV from `orders` (array of objects) opens in LibreOffice/Excel with correct Unicode, quotes and newlines; a CSV parser round-trip test (`csv` crate as oracle) passes.
+- [ ] Cancel removes the partial file; disk-full errors are reported clearly.
+- [ ] "Convert to UTF-8…" turns every UTF-16 / UTF-32 fixture (`tests/fixtures/encoding`) into UTF-8 that equals the oracle (`String::from_utf16` / manual UTF-32 decode) and opens it; a generated 1 GB UTF-16 file converts with flat memory, progress and Cancel (partial file removed).
+- [ ] Version bumped to ~~1.0.0~~ **2.0.0** (Martin 2026-12-06: one release with step 18), CHANGELOG updated, release via the tag workflow, PERF.md updated with v1 numbers (regex, JSONPath, export).
+
+**Quality gates (last run)**
+- [ ] fmt · [ ] clippy · [ ] tests · [ ] cargo deny · [ ] benches
+
 ### Step 18 — Diff two files
 **Status:** 🟦 In progress · **Started:** 2026-12-06 · **Finished:** —
 
@@ -930,7 +955,7 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 - [x] 18b kittest: setup, run, counts, filters, F7 navigation, export (`tests/compare.rs`, 6 tests: setup + swap, counts by key + chips + F7 / Next / Shift+F7, Show in A selects the value, identical files, sidebar compare button + × + Ctrl/Cmd+W, patch export + refusing to overwrite a compared file)
 - [x] 18b 2 × 1 GB in the app (`tests/compare_big.rs`, ignored, release): index 0.67 s, key `id` 1.28 s, LCS 0.68 s from click to results; longest frame 2.7 ms (was 151 ms: row paths built a 1 GB array's checkpoint table on the UI thread → rows now built on a worker); Stop ends the run at once; indexing both 2.4 s
 - [x] 18c perf: 2 × 1 GB warm in the app, PERF.md
-- [ ] release v2.0.0 — only when Martin says so (also: should v2.0.0 wait for step 17 export?)
+- [ ] release v2.0.0 — only when Martin says so (Martin 2026-12-06: after step 17, one release with both)
 
 **Acceptance criteria** (copied from the step file)
 - [x] `diff_a_1g.json` vs `diff_b_1g.json`: every change in `diff_manifest.json` is reported, and nothing else, in all three array modes where applicable. (`tests/diff_big.rs`; LCS mode compares the 1M-element root by index, as specified)
