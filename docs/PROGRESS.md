@@ -111,7 +111,7 @@ Fill in with real measurements (details and machine info in `docs/PERF.md`). Mar
 | Open as table (2 GB, warm, sampled) | < 200 ms | app: key press → first cell 110–112 ms (pretty) / 53 ms (minified), logs_1g 112 ms, 1,000 columns 120 ms; core 114 / 189 ms | M3P | 16b | ✅ |
 | Table scrolling p99 frame time | < 16 ms | 2.45 M rows: drags p99 2.4–2.5 ms, horizontal 0.9 ms; minified 6.9 ms; 1,000 columns horizontal 1.2 ms | M3P | 16b | ✅ |
 | Table sort 2.45 M rows | < 3 s numeric / < 5 s string | core: 124 ms (`total`) / 101 ms (`uuid`); cancel 0.3 ms | M3P | 16b | ✅ |
-| Diff 2 × 1 GB, warm | < 30 s | | | 18 | — |
+| Diff 2 × 1 GB, warm | < 30 s | core: 0.62 s by index, 1.17 s by key `id`, 0.55 s LCS mode; identical files 0.30 s (indexes built) | M3P | 18 | ✅ (core; app check pending) |
 
 ---
 
@@ -924,13 +924,14 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 - [x] 18a core `diff/`: options (ignore key order, numbers by value, arrays by index / key field / LCS); canonical subtree hashes (xxh3, whitespace-free, order-free objects) for every stored container, both files in parallel, parallel over the root's children; top-down compare with an explicit stack, equal hashes skipped; entries Added / Removed / Changed / TypeChanged / Reordered with exact counts, stored up to a cap; key-field suggestion; job with progress and cancel
 - [x] 18a export: diff as JSON (entries with paths and values) and as JSON Patch (RFC 6902), streamed to a file
 - [x] 18a tests: unit (23), hash invariance (whitespace, key order, parallel = sequential), proptest oracles (patch round trip with the `json-patch` crate in every array mode; index mode = a reference diff over `serde_json::Value`), generated pair = its manifest in all three modes
-- [ ] 18a bench `diff` (criterion) + 1 GB pair timing
+- [x] 18a 1 GB pair timing (`tests/diff_big.rs`, ignored, release): index 0.62 s, key `id` 1.17 s, LCS 0.55 s (root over the LCS limit → index), A vs A 0.30 s; all 1,000 manifest changes, nothing else
+- [ ] 18a criterion bench `diff` on the 100 MB pair
 - [ ] 18b app: compare entry in the sidebar ("a.json vs b.json"), setup page (files A / B, Choose…, swap, options, suggested key field, Compare with progress and Stop), results page (headline, counts, proportion bar, filter chips, Previous / Next with F7 / Shift+F7, table: status, path, A, B, difference ruler), side-by-side values of the selected difference with changed characters marked, Show in A / Show in B, Export…, "Compare with…" from a file
 - [ ] 18b kittest: setup, run, counts, filters, F7 navigation, export
 - [ ] 18c perf: 2 × 1 GB warm, PERF.md; release v2.0.0 only when Martin says so
 
 **Acceptance criteria** (copied from the step file)
-- [ ] `diff_a_1g.json` vs `diff_b_1g.json`: every change in `diff_manifest.json` is reported, and nothing else, in all three array modes where applicable.
+- [x] `diff_a_1g.json` vs `diff_b_1g.json`: every change in `diff_manifest.json` is reported, and nothing else, in all three array modes where applicable. (`tests/diff_big.rs`; LCS mode compares the 1M-element root by index, as specified)
 - [ ] Identical files (same content, different whitespace) → "No differences" quickly (root hashes equal).
 - [ ] 2 × 1 GB warm: **< 30 s**, UI responsive, cancellable.
 - [x] Applying the exported JSON Patch to A with a reference implementation (`json-patch` crate on small fixtures) yields B. (proptest, 192 random pairs × 3 array modes, `tests/diff.rs`)
