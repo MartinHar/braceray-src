@@ -30,6 +30,7 @@ pub use columns::{
 pub use filter::rows_with_matches;
 pub use rows::{TableRow, TableRows, rows, rows_if_ready};
 pub use sort::{SortOrder, sort_rows};
+pub(crate) use tsv::{is_formula_start, is_plain_scalar};
 pub use tsv::{tsv_field, write_tsv};
 
 use crate::error::Error;

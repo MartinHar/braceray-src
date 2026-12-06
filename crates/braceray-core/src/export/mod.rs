@@ -19,28 +19,58 @@ pub mod utf8;
 /// Buffer between the exporters and the file (16 MiB: few, large writes).
 pub const WRITE_BUFFER: usize = 16 << 20;
 
-/// Suffix of the temporary file an export writes before it is renamed.
+/// Suffix of the temporary files exports write before renaming them.
 pub const PART_SUFFIX: &str = ".braceray-part";
 
-/// The temporary file [`write_file`] writes for `target`: `<name>.braceray-part` in the
-/// same folder (same volume, so the final rename is atomic).
+/// `true` for a temporary file [`write_file`] creates (`<name>.<random><n>.braceray-part`
+/// next to the target): such files are left behind only by a crash.
 ///
 /// # Example
 /// ```
 /// use std::path::Path;
-/// use braceray_core::export::part_path;
+/// use braceray_core::export::is_part_file;
 ///
-/// assert_eq!(part_path(Path::new("out/data.csv")), Path::new("out/data.csv.braceray-part"));
+/// assert!(is_part_file(Path::new("out/data.csv.1a2b3c4d0.braceray-part")));
+/// assert!(!is_part_file(Path::new("out/data.csv")));
 /// ```
-pub fn part_path(target: &Path) -> PathBuf {
-    let mut name = target.file_name().unwrap_or_default().to_os_string();
-    name.push(PART_SUFFIX);
-    target.with_file_name(name)
+pub fn is_part_file(path: &Path) -> bool {
+    path.file_name()
+        .is_some_and(|n| n.to_string_lossy().ends_with(PART_SUFFIX))
+}
+
+/// Creates a new temporary file next to `target`. `create_new` (O_EXCL) never opens an
+/// existing path, so a file or symlink planted under the name can't redirect the write;
+/// the name has a random part and is retried on a clash.
+fn create_part(target: &Path) -> Result<(PathBuf, File), Error> {
+    use std::hash::{BuildHasher, Hasher};
+    let seed = std::collections::hash_map::RandomState::new()
+        .build_hasher()
+        .finish();
+    let name = target.file_name().unwrap_or_default();
+    let mut last = None;
+    for n in 0..100u32 {
+        let mut tmp_name = name.to_os_string();
+        tmp_name.push(format!(".{:08x}{n}{PART_SUFFIX}", seed as u32));
+        let tmp = target.with_file_name(tmp_name);
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&tmp)
+        {
+            Ok(f) => return Ok((tmp, f)),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => last = Some(e),
+            Err(e) => return Err(Error::write(target, e)),
+        }
+    }
+    Err(Error::write(
+        target,
+        last.unwrap_or_else(|| std::io::ErrorKind::AlreadyExists.into()),
+    ))
 }
 
 /// Writes a file safely: refuses a `target` that is one of `sources` (files being read:
-/// they are memory-mapped), runs `write` on a buffered temporary file next to `target`
-/// ([`part_path`]), flushes it and renames it to `target`. On any error (including
+/// they are memory-mapped), runs `write` on a buffered new temporary file next to
+/// `target` (see [`is_part_file`]), flushes it and renames it to `target`. On any error (including
 /// [`Error::Cancelled`] from `write`) the temporary file is removed and `target` is left
 /// as it was.
 ///
@@ -80,8 +110,7 @@ pub fn write_file<T>(
             path: target.to_path_buf(),
         });
     }
-    let tmp = part_path(target);
-    let file = File::create(&tmp).map_err(|e| Error::write(target, e))?;
+    let (tmp, file) = create_part(target)?;
     let mut w = BufWriter::with_capacity(WRITE_BUFFER, file);
     let result = write(&mut w).and_then(|value| {
         w.flush().map_err(|e| Error::write(target, e))?;
@@ -155,7 +184,34 @@ mod tests {
         let r = write_file(&alias, &[&src], |_| Ok(()));
         assert!(matches!(r, Err(Error::WouldOverwriteSource { .. })));
         assert_eq!(std::fs::read(&src).unwrap(), b"[1]");
-        assert!(!part_path(&src).exists());
+        assert_eq!(leftovers(dir.path()), 0);
+    }
+
+    /// Temporary files left in `dir`.
+    fn leftovers(dir: &Path) -> usize {
+        std::fs::read_dir(dir)
+            .unwrap()
+            .filter(|e| is_part_file(&e.as_ref().unwrap().path()))
+            .count()
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_planted_symlink_is_never_written_through() {
+        let dir = tempfile::tempdir().unwrap();
+        let victim = dir.path().join("victim.txt");
+        std::fs::write(&victim, b"keep").unwrap();
+        let target = dir.path().join("out.json");
+        // Old fixed names and a guess at a new one all point at the victim.
+        for name in ["out.json.braceray-part", "out.json.000000000.braceray-part"] {
+            std::os::unix::fs::symlink(&victim, dir.path().join(name)).unwrap();
+        }
+        write_file(&target, &[], |w| {
+            w.write_all(b"new").map_err(|e| Error::write(&target, e))
+        })
+        .unwrap();
+        assert_eq!(std::fs::read(&victim).unwrap(), b"keep");
+        assert_eq!(std::fs::read(&target).unwrap(), b"new");
     }
 
     #[test]
@@ -169,7 +225,7 @@ mod tests {
         });
         assert!(matches!(r, Err(Error::Cancelled)));
         assert_eq!(std::fs::read(&target).unwrap(), b"old");
-        assert!(!part_path(&target).exists());
+        assert_eq!(leftovers(dir.path()), 0);
         // A successful write replaces it.
         write_file(&target, &[], |w| {
             w.write_all(b"new").map_err(|e| Error::write(&target, e))

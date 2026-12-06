@@ -299,7 +299,11 @@ fn export_writes_a_patch_and_refuses_to_replace_a_compared_file() {
     assert!(n > 0);
     let patch: serde_json::Value = serde_json::from_slice(&std::fs::read(&out).unwrap()).unwrap();
     assert_eq!(patch.as_array().map(Vec::len), Some(n as usize));
-    assert!(!dir.path().join("patch.json.braceray-part").exists());
+    let left = std::fs::read_dir(dir.path())
+        .unwrap()
+        .filter(|e| braceray_core::export::is_part_file(&e.as_ref().unwrap().path()))
+        .count();
+    assert_eq!(left, 0);
     let err = export_to(
         &outcome,
         ExportFormat::Json,

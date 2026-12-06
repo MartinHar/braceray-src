@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 use braceray_core::copy::CopyStyle;
 use braceray_core::export::json::{Found, JsonOptions, Layout, Unit, write_results};
 use braceray_core::export::utf8::convert_file;
-use braceray_core::export::{part_path, write_file};
+use braceray_core::export::{is_part_file, write_file};
 use braceray_core::index::{IndexOptions, build_index};
 use braceray_core::job::no_repaint;
 use braceray_core::nav::Navigator;
@@ -193,7 +193,12 @@ fn convert_1g_utf16_with_flat_memory_and_cancel() {
     let r = convert_file(&utf16, &out, &c, &p);
     stopper.join().unwrap();
     assert!(matches!(r, Err(Error::Cancelled)), "{r:?}");
-    assert!(!out.exists() && !part_path(&out).exists());
+    assert!(!out.exists());
+    let left = std::fs::read_dir(&dir)
+        .unwrap()
+        .filter(|e| is_part_file(&e.as_ref().unwrap().path()))
+        .count();
+    assert_eq!(left, 0, "temporary file left");
     eprintln!("cancelled at {:.0} %", p.fraction() * 100.0);
 
     // The whole file, sampling memory while it runs.

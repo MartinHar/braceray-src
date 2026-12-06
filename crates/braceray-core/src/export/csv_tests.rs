@@ -232,6 +232,44 @@ fn json_lines_skip_invalid_records() {
 }
 
 #[test]
+fn tokens_that_only_look_like_numbers_are_guarded_text() {
+    // An invalid file (opened anyway): a container ends at the first error, so the
+    // scalar is cut there; what is left and isn't a valid literal is guarded text.
+    for (token, want) in [
+        ("-2+cmd|A0", "-2"),
+        ("tru=1", "tru"),
+        ("nul@x", "nul"),
+        ("-", "'-"),
+        ("-1.5e3", "-1.5e3"),
+    ] {
+        let doc = format!("[{{\"k\": {token}}}]");
+        let bytes = doc.as_bytes();
+        let index = index_with(bytes, 0, false);
+        let nav = Navigator::new(bytes, &index);
+        let array = nav.root_container().unwrap();
+        let cols = vec![CsvColumn {
+            key: CsvKey::Member(b"k"[..].into()),
+            name: "k".to_owned(),
+        }];
+        let mut out = Vec::new();
+        write_csv(
+            &nav,
+            &array,
+            &cols,
+            Rows::All,
+            &CsvOptions::default(),
+            &mut out,
+            "o.csv".as_ref(),
+            &CancelToken::new(),
+            &Progress::default(),
+        )
+        .unwrap();
+        let (_, rows) = parse(&out, b',');
+        assert_eq!(rows, [vec![want]], "{token}");
+    }
+}
+
+#[test]
 fn excel_limit_and_cancel() {
     let big = CsvSummary {
         rows: EXCEL_MAX_ROWS,

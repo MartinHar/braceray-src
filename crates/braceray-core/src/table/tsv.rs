@@ -34,14 +34,19 @@ pub fn tsv_field(bytes: &[u8], cell: Option<&Child>, out: &mut Vec<u8>) {
     if cell.kind == ValueKind::String {
         // The no-op check never fails.
         let _ = decode_escapes(strip_quotes(raw), out, |_| Ok(()));
-        if out
-            .get(start)
-            .is_some_and(|b| matches!(b, b'=' | b'+' | b'-' | b'@' | b'\t' | b'\r'))
-        {
+        if out.get(start).is_some_and(|b| is_formula_start(*b)) {
             out.insert(start, b'\'');
         }
-    } else {
+    } else if is_plain_scalar(raw, cell.kind)
+        || matches!(cell.kind, ValueKind::Object | ValueKind::Array)
+    {
         out.extend_from_slice(raw);
+    } else {
+        // Not a valid number / literal (a file opened with "Open anyway"): text.
+        out.extend_from_slice(raw);
+        if out.get(start).is_some_and(|b| is_formula_start(*b)) {
+            out.insert(start, b'\'');
+        }
     }
     let field = &out[start..];
     if field
@@ -60,6 +65,54 @@ pub fn tsv_field(bytes: &[u8], cell: Option<&Child>, out: &mut Vec<u8>) {
         out.truncate(start);
         out.extend_from_slice(&quoted);
     }
+}
+
+/// `true` for a first byte that makes a spreadsheet read a cell as a formula.
+pub(crate) fn is_formula_start(b: u8) -> bool {
+    matches!(b, b'=' | b'+' | b'-' | b'@' | b'\t' | b'\r')
+}
+
+/// `true` when `raw` is exactly a valid JSON number (`kind` Number), `true` / `false`
+/// (Bool) or `null` (Null). Cells are read from the bytes as they are, and a file opened
+/// despite errors can hold a token such as `-2+cmd|…` where a number should be: that one
+/// is written as text, with the formula guard.
+pub(crate) fn is_plain_scalar(raw: &[u8], kind: ValueKind) -> bool {
+    match kind {
+        ValueKind::Bool => raw == b"true" || raw == b"false",
+        ValueKind::Null => raw == b"null",
+        ValueKind::Number => is_json_number(raw),
+        _ => false,
+    }
+}
+
+/// The JSON number grammar: `-? (0 | [1-9][0-9]*) (. [0-9]+)? ([eE] [+-]? [0-9]+)?`.
+fn is_json_number(raw: &[u8]) -> bool {
+    let digits = |s: &[u8], i: usize| s[i..].iter().take_while(|b| b.is_ascii_digit()).count();
+    let mut i = usize::from(raw.first() == Some(&b'-'));
+    match raw.get(i) {
+        Some(b'0') => i += 1,
+        Some(b'1'..=b'9') => i += digits(raw, i),
+        _ => return false,
+    }
+    if raw.get(i) == Some(&b'.') {
+        let n = digits(raw, i + 1);
+        if n == 0 {
+            return false;
+        }
+        i += 1 + n;
+    }
+    if matches!(raw.get(i), Some(b'e' | b'E')) {
+        i += 1;
+        if matches!(raw.get(i), Some(b'+' | b'-')) {
+            i += 1;
+        }
+        let n = digits(raw, i);
+        if n == 0 {
+            return false;
+        }
+        i += n;
+    }
+    i == raw.len()
 }
 
 /// Appends `rows` × `columns` (column ids, in the order to write) as TSV to `out`: one
@@ -140,5 +193,24 @@ mod tests {
             b"\"{\"\"a\"\": 1}\""
         );
         assert_eq!(field(b"[1,\n 2]", ValueKind::Array), b"\"[1,\n 2]\"");
+        // Tokens that only look like numbers or literals (an invalid file) are text.
+        assert_eq!(field(b"-2+3", ValueKind::Number), b"'-2+3");
+        assert_eq!(field(b"tru=1", ValueKind::Bool), b"tru=1");
+        assert_eq!(field(b"true", ValueKind::Bool), b"true");
+        assert_eq!(field(b"null", ValueKind::Null), b"null");
+    }
+
+    #[test]
+    fn the_json_number_grammar() {
+        for ok in [
+            "0", "-0", "12", "-12.5", "1e9", "1E+9", "2.5e-3", "40134E-2",
+        ] {
+            assert!(is_json_number(ok.as_bytes()), "{ok}");
+        }
+        for bad in [
+            "", "-", "01", "1.", ".5", "1e", "1e+", "+1", "1x", "-2+cmd", "1.2.3",
+        ] {
+            assert!(!is_json_number(bad.as_bytes()), "{bad}");
+        }
     }
 }

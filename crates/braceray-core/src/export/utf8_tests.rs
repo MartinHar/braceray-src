@@ -104,7 +104,11 @@ fn cancel_removes_the_partial_file() {
     let r = convert_file(&src, &dst, &cancel, &Progress::default());
     assert!(matches!(r, Err(Error::Cancelled)));
     assert!(!dst.exists());
-    assert!(!crate::export::part_path(&dst).exists());
+    let left = std::fs::read_dir(dir.path())
+        .unwrap()
+        .filter(|e| crate::export::is_part_file(&e.as_ref().unwrap().path()))
+        .count();
+    assert_eq!(left, 0);
 }
 
 #[test]

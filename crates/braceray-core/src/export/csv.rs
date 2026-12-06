@@ -20,7 +20,7 @@ use crate::nav::{CHECKPOINT_EVERY, Child, Container, Navigator, Span, ValueKind}
 use crate::path::{decode_escapes, decode_key, strip_quotes};
 use crate::table::{
     ColumnKey, Columns, Discovery, SAMPLE_HEAD, element_count, for_each_element, for_each_member,
-    is_invalid_record, key_bytes,
+    is_formula_start, is_invalid_record, is_plain_scalar, key_bytes,
 };
 
 /// Rows Excel shows at most (the header included); a bigger CSV is still written fully.
@@ -504,6 +504,13 @@ impl<'n> RowWriter<'_, 'n> {
                 let _ = decode_escapes(strip_quotes(raw), &mut self.line, |_| Ok(()));
                 self.finish_field(start, true);
             }
+            ValueKind::Null | ValueKind::Number | ValueKind::Bool
+                if !is_plain_scalar(raw, cell.kind) =>
+            {
+                // Not a valid literal (a file opened despite errors): text, guarded.
+                self.line.extend_from_slice(raw);
+                self.finish_field(start, true);
+            }
             ValueKind::Null => {
                 self.line
                     .extend_from_slice(self.options.null_text.as_bytes());
@@ -523,6 +530,7 @@ impl<'n> RowWriter<'_, 'n> {
             }
             ValueKind::Number | ValueKind::Bool => {
                 self.line.extend_from_slice(raw);
+                self.finish_field(start, false);
             }
         }
         Ok(())
@@ -532,10 +540,7 @@ impl<'n> RowWriter<'_, 'n> {
     fn finish_field(&mut self, start: usize, text: bool) {
         if text
             && self.options.protect_formulas
-            && self
-                .line
-                .get(start)
-                .is_some_and(|b| matches!(b, b'=' | b'+' | b'-' | b'@' | b'\t' | b'\r'))
+            && self.line.get(start).is_some_and(|b| is_formula_start(*b))
         {
             self.line.insert(start, b'\'');
         }
