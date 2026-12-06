@@ -370,3 +370,8 @@ Short ADR-style entries for technical choices made inside a step. Newest last.
 - **Keys:** arrows move the cell cursor (Shift extends), Page Up / Down by a screen, Home / End to the first / last row (not column: rows are the long axis). `Mod+C`: one cell copies its value (a string's decoded text, like "Copy string contents"); a rectangle copies TSV built on a worker within the copy limit, cancellable (ADR 045 for quoting and formula neutralisation).
 - **Selection echo:** the table remembers the offsets it selected itself (last 32) so that a late tree update from an earlier arrow press doesn't pull the cursor back.
 **Consequences:** The table has no editing, filtering by value, or column statistics (out of scope). The saved pane mode never is "Table"; a reopened file starts in Tree / Split / Raw, and Table is one key away.
+
+## 047 · 2026-12-06 · Roadmap · Command-line tool moved to the end; diff (18) before export (17)
+**Context:** Martin: "move command-line tool at the end … now I want to see diff two files functionality with screen similar to what we have on rowray".
+**Decision:** The command-line tool becomes the last step (21, with release v2.1.0); JSON Schema validation becomes 19 and type generation 20. The CLI then also gets `diff`, `validate` and `types` subcommands, so those steps no longer depend on it (their CLI criteria moved to step 21). Step 18 (diff) is built now, before step 17 (export), at Martin's request; step 17 stays next after it.
+**Consequences:** Step files renamed (`19-json-schema-validation.md`, `20-type-generation.md`, `21-command-line-tool.md`); older session-log entries keep the old numbers. The release points of steps 17 (v1.x) and 18 (v2.0.0) are decided with Martin when they come up, since 18 lands first.

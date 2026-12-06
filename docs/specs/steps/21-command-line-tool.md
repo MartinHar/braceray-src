@@ -1,6 +1,6 @@
-# Step 19 — Command-line tool (`braceray-cli`)
+# Step 21 — Command-line tool (`braceray-cli`) · release v2.1.0
 
-**Phase:** v2.1 · **Depends on:** 04, 05, 09, 13, 14, 16, 17 · **Added:** 2026-11-29 (Martin; ADR 039)
+**Phase:** v2.1 · **Depends on:** 04, 05, 09, 13, 14, 16, 17, 18, 19, 20 · **Added:** 2026-11-29 (Martin; ADR 039; moved to the end on 2026-12-06, ADR 047)
 
 ## Goal
 Use the Braceray engine from a terminal and from scripts, without opening a window: count and find matches, run JSONPath, get a value by path, and check a file, all at the same speed as the app. Output that pipes well into other tools, plus exit codes that scripts can rely on.
@@ -21,6 +21,9 @@ Use the Braceray engine from a terminal and from scripts, without opening a wind
 | `braceray-cli check <file>` | Validates the file. Prints `OK (2,147,484,144 bytes, 19,603,166 nodes, 1.2 s)` or the error with line, column and offset, like the app |
 | `braceray-cli info <file>` | Size, encoding, JSON or NDJSON, root type and child count, max depth, node count, whether the index cache has the file |
 | `braceray-cli export …` | The step 17 exporters (`--json` / `--ndjson` / `--csv`) with the same options as the dialog |
+| `braceray-cli diff <a> <b> [--arrays index\|key=<field>\|lcs] [--format json\|patch]` | The step 18 diff: summary, or the entries as JSON / a JSON Patch |
+| `braceray-cli validate <file> --schema <schema.json>` | Step 19 validation (see that step) |
+| `braceray-cli types <file> [--path …] --lang …` | Step 20 type generation (see that step) |
 
 Global flags: `--no-cache` (don't read or write the index cache), `--threads N` (default: all cores), `--quiet`, `--progress` (progress on stderr when stderr is a terminal), `--help`, `--version`.
 
@@ -38,6 +41,7 @@ Global flags: `--no-cache` (don't read or write the index cache), `--threads N` 
 - [ ] `check` on every invalid fixture prints the same line / column / offset as the app and exits 2. Empty, binary and UTF-16 files give clear messages, never a panic.
 - [ ] Ctrl+C during `search` on the 2 GB file stops within 100 ms, with exit code 130.
 - [ ] The binary is in the Windows zip, the macOS `.app` and the Linux tarball. `braceray-cli --version` works from a fresh unzip on Windows (console output visible).
+- [ ] `braceray-cli validate` (step 19) prints the same violations as the app (text and `--format json`) with exit codes 0 / 5 / 2; `types` (step 20) prints the same text as the dialog's Copy; `diff` (step 18) gives the same entries and JSON Patch as the app's export.
 - [ ] `cargo deny check` passes (no new dependencies expected).
 
 ## Tests

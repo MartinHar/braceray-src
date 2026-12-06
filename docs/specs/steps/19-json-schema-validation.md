@@ -1,6 +1,6 @@
-# Step 20 — JSON Schema validation
+# Step 19 — JSON Schema validation
 
-**Phase:** v2.1 · **Depends on:** 04, 09, 10, 14, 16, 19 · **Added:** 2026-11-29 (Martin; ADR 039)
+**Phase:** v2.1 · **Depends on:** 04, 09, 10, 14, 16 · **Added:** 2026-11-29 (Martin; ADR 039; renumbered from 20 on 2026-12-06, ADR 047)
 
 ## Goal
 Check a huge file against a JSON Schema (draft 2020-12, also 07 and 2019-09) and list every violation with its path, line and the rule it breaks, click to jump. Works on a 2 GB file without a DOM: memory stays flat, and it runs in the background with progress and Cancel.
@@ -16,7 +16,7 @@ Check a huge file against a JSON Schema (draft 2020-12, also 07 and 2019-09) and
   - `$ref` to local files is resolved next to the schema file. Remote `$ref` (http) is not fetched (no network, by design). It's reported as unresolved.
 
 ## UI
-- Entry points: Tools menu → **Validate against schema…** (pick a `.json` schema file; recent schemas remembered per file), and the CLI `braceray-cli validate <file> --schema <schema.json>` (step 19), exit code 0 / 5 (violations) / 2 (invalid JSON).
+- Entry points: Tools menu → **Validate against schema…** (pick a `.json` schema file; recent schemas remembered per file), and later the CLI `braceray-cli validate <file> --schema <schema.json>` (added with the command-line tool, step 21), exit code 0 / 5 (violations) / 2 (invalid JSON).
 - **Results** reuse the search results panel: one row per violation, with path, the rule (`required: "email"`, `type: expected integer, got string`, `pattern ^[A-Z]{3}-\d{5}$`), line and preview. Click to jump; F3 / Shift+F3 move through them. The header shows **"12,345 violations in 2,450,341 records · 3 not checked"**, with a filter by rule.
 - The result list is capped like search (5 M stored, exact count beyond). The Table view (step 16b) can show "only rows with violations".
 - Status bar while running: progress, elements per second, Cancel.
@@ -27,7 +27,6 @@ Check a huge file against a JSON Schema (draft 2020-12, also 07 and 2019-09) and
 - [ ] Container keywords (`minItems`, `required`, …) on a 2 GB container are checked from the index without parsing it.
 - [ ] A keyword that can't be split on a huge container is reported as "not checked: too large", and the rest of the file is still validated.
 - [ ] Cancel stops within 100 ms. Invalid schema files give a clear error with the schema's line and column.
-- [ ] `braceray-cli validate` prints the same violations (text and `--format json`) with the documented exit codes.
 - [ ] `cargo deny check` passes with the new dependency, and `THIRD_PARTY_LICENSES.md` is updated.
 
 ## Tests

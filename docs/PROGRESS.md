@@ -28,7 +28,7 @@
 - [x] 2026-11-28 · Step 12 · I-007 macOS "Open With" needs `unsafe` (objc2 app delegate) in the app crate · Resolved: Martin OK'd the `unsafe` for this; built with the `.app` packaging in 12d (add the module to the CLAUDE.md exception list then). Windows needs no code: Explorer passes the file as a command-line argument, which already works
 - [x] 2026-11-29 · Step 17 · Martin (Windows check): can v1 convert UTF-16 files? · Resolved: yes, "Convert to UTF-8…" on the encoding error screen, planned in step 17 (spec + ADR 031)
 - [x] 2026-11-29 · Step 12b · Also offer the five directions as layout settings + a "Layout" preset menu? · Resolved: Martin: not at all. One layout (Native) only (ADR 032)
-- [x] 2026-11-29 · Step 20 (planned) · JSON Schema validation wants the `jsonschema` crate (MIT, default features off) as a new core dependency · OK to add it when step 20 starts? Not blocking now; fallback is a built-in validator for a keyword subset · Resolved 2026-11-30: Martin OK'd it ("ok for everything")
+- [x] 2026-11-29 · Step 20 (planned; now step 19, ADR 047) · JSON Schema validation wants the `jsonschema` crate (MIT, default features off) as a new core dependency · OK to add it when step 20 starts? Not blocking now; fallback is a built-in validator for a keyword subset · Resolved 2026-11-30: Martin OK'd it ("ok for everything")
 - [x] 2026-11-30 · Release · Freezr layout (ADR 042, 25e938e) + freeware license (ADR 043, d0f3003) · Resolved: private `braceray-src` (full history, tags, release copies); public `MartinHar/braceray` = one downloads-only commit 6585b74, v0.1.0 / v0.2.0 tags moved there (same releases, files and download counts), private vulnerability reporting on. Left for Martin: delete the archived `braceray-releases` (needs `delete_repo` scope); optionally delete the public repo's 31 old CI runs / 9 artifacts (Actions tab) and turn Actions off there
 - [x] 2026-12-04 · Step 16b · The TSV paste criterion needs LibreOffice (not installed here) · Please select a block of cells in the table (Shift+click), Cmd+C, and paste into LibreOffice or Numbers: cells with tabs / line breaks / quotes / non-ASCII text should land in one cell each. Not blocking step 17 · Resolved: Martin checked the step: "all is good"
 <!-- Format: - [ ] YYYY-MM-DD · Step NN · question or blocker · what you need from me -->
@@ -58,9 +58,9 @@
 | 16b | Table / grid view (added 2026-11-29, ADR 037) | v1 | ✅ | 2026-12-04 | 2026-12-04 | b58b532, 3d7c35d (16b-a), 4542572, 9dc26bd (16b-b) |
 | 17 | Export JSON / CSV · release v1.0.0 | v1 | ⬜ | | | |
 | 18 | Diff two files · release v2.0.0 | v2 | ⬜ | | | |
-| 19 | Command-line tool (added 2026-11-29, ADR 039) | v2.1 | ⬜ | | | |
-| 20 | JSON Schema validation (added 2026-11-29, ADR 039) | v2.1 | ⬜ | | | |
-| 21 | Type generation · release v2.1.0 (added 2026-11-29, ADR 039) | v2.1 | ⬜ | | | |
+| 19 | JSON Schema validation (added 2026-11-29, ADR 039; was 20, ADR 047) | v2.1 | ⬜ | | | |
+| 20 | Type generation (added 2026-11-29, ADR 039; was 21, ADR 047) | v2.1 | ⬜ | | | |
+| 21 | Command-line tool · release v2.1.0 (added 2026-11-29, ADR 039; moved to the end 2026-12-06, ADR 047) | v2.1 | ⬜ | | | |
 
 **MVP:** 12 / 12 · **v1:** 6 / 7 · **v2:** 0 / 1 · **v2.1:** 0 / 3
 

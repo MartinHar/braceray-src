@@ -1,6 +1,6 @@
-# Step 21 — Type generation
+# Step 20 — Type generation
 
-**Phase:** v2.1 · **Depends on:** 04, 07, 11, 16b, 19 · **Added:** 2026-11-29 (Martin; ADR 039)
+**Phase:** v2.1 · **Depends on:** 04, 07, 11, 16b, 19 · **Added:** 2026-11-29 (Martin; ADR 039; renumbered from 21 on 2026-12-06, ADR 047)
 
 ## Goal
 Turn the shape of a node (usually an array of objects, or NDJSON records) into ready-to-paste types: **TypeScript**, **Rust (serde)**, **Python** (dataclasses or `TypedDict`), **Go** structs, and a **JSON Schema** (draft 2020-12). The shape is inferred from a sample in well under a second, and from the whole node with a full scan (background, progress, Cancel).
@@ -25,12 +25,12 @@ Turn the shape of a node (usually an array of objects, or NDJSON records) into r
 ## UI and CLI
 - Tree / Table context menu: **Generate types…** → a dialog with the language picker, Sample / Full toggle (Full shows progress), options (optional vs nullable style, enums, root name), and a read-only preview with syntax colours. **Copy** and **Save as…** buttons (`.ts`, `.rs`, `.py`, `.go`, `.schema.json`).
 - The note "Inferred from 11,000 of 2,450,341 elements" is shown in the dialog and as a comment at the top of the output.
-- CLI: `braceray-cli types <file> [--path '$.orders'] --lang ts|rust|python|go|schema [--full]` (step 19).
+- CLI: `braceray-cli types <file> [--path '$.orders'] --lang ts|rust|python|go|schema [--full]` (added with the command-line tool, step 21).
 
 ## Acceptance criteria
 - [ ] Sample-mode types for `orders_2g.json` appear in **< 300 ms** warm, and full mode finishes in **< 10 s** with progress and Cancel.
 - [ ] Generated code **compiles and round-trips** for the golden fixtures: `tsc --noEmit` against the data, `serde_json::from_str::<Root>` on every element (Rust output built in a test crate), `mypy` / `go vet` in a CI job that has those tools (skipped locally if missing, with a note).
-- [ ] The generated JSON Schema validates its own source data with step 20's validator (0 violations in full mode).
+- [ ] The generated JSON Schema validates its own source data with step 19's validator (0 violations in full mode).
 - [ ] Optional / nullable / union detection matches a serde-based oracle on proptest-generated arrays of objects.
 - [ ] `deep_100k.json` and `wide_1m.json` don't crash and give the capped output with the documented comments.
 
