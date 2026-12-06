@@ -140,9 +140,8 @@ pub fn show(
                 .collect();
             if !recent.is_empty() {
                 section(ui, &t, "Recent", |ui| {
-                    let r = ui
-                        .add(egui::Button::new(small(ui, "Clear", t.faint)).frame(false))
-                        .on_hover_text("Forget the recent files");
+                    let r =
+                        super::buttons::small(ui, "Clear").on_hover_text("Forget the recent files");
                     label_icon(&r, Role::Button, CLEAR_RECENT);
                     if r.clicked() {
                         actions.push(Action::ClearRecent);
@@ -155,13 +154,6 @@ pub fn show(
         });
     super::bookmarks::show(ui, &marks, panel, marks_h, actions);
     footer(ui, &t, cx.settings_open, actions);
-}
-
-fn small(ui: &egui::Ui, text: &str, color: Color32) -> egui::RichText {
-    let _ = ui;
-    egui::RichText::new(text)
-        .size(theme::fonts::SMALL_SIZE)
-        .color(color)
 }
 
 /// A section title (`Open`, `Recent`, …) with optional controls on the right.
@@ -291,15 +283,15 @@ fn trailing_button(
     label_icon(&r, Role::Button, label);
     if visible || r.has_focus() {
         let t = theme::tokens(ui);
-        if r.hovered() {
-            let fill = if on_accent.is_some() {
-                Color32::from_white_alpha(40)
-            } else {
-                t.line
-            };
-            ui.painter().rect_filled(rect, 5.0, fill);
-        }
-        let color = on_accent.unwrap_or(if r.hovered() { t.text } else { t.muted });
+        let (hover, press) = super::buttons::motion(ui, &r, true);
+        let full = if on_accent.is_some() {
+            Color32::from_white_alpha(40)
+        } else {
+            t.line
+        };
+        let fill = super::buttons::mix(Color32::TRANSPARENT, full, hover.max(press));
+        ui.painter().rect_filled(rect, 5.0, fill);
+        let color = on_accent.unwrap_or_else(|| super::buttons::mix(t.muted, t.text, hover));
         icons::paint(ui.painter(), rect.shrink(4.0), Icon::Close, color);
     }
     r

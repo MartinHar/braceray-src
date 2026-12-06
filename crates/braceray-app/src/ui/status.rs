@@ -101,7 +101,8 @@ pub fn show(ui: &mut egui::Ui, line: Option<&StatusLine>, memory: Option<u64>) -
             ("JSON", "JSON Lines (one record per line)")
         };
         let chip = ui
-            .add(egui::Button::new(text(name)).frame(false))
+            .scope(|ui| super::buttons::small(ui, name))
+            .inner
             .on_hover_text(format!("Read as {name}. Click to read it as {other}."));
         chip.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, MODE_CHIP));
         switch = chip.clicked();

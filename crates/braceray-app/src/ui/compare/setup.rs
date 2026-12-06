@@ -41,20 +41,27 @@ pub(super) fn show(ui: &mut egui::Ui, view: &mut CompareView, repaint: &Repaint)
         .id_salt(("compare_setup", view.id))
         .auto_shrink([false, false])
         .show(ui, |ui| {
-            let width = ui.available_width().min(MAX_WIDTH);
-            let pad = ((ui.available_width() - width) / 2.0).max(24.0);
+            // At least 24 px on both sides, centred beyond MAX_WIDTH. (A margin is an
+            // `i8`, so the centring pad is added as space instead.)
+            let (content, pad) = centred(ui.available_width());
             egui::Frame::new()
-                .inner_margin(egui::Margin {
-                    left: pad as i8,
-                    right: 24,
-                    top: 28,
-                    bottom: 28,
-                })
+                .inner_margin(egui::Margin::symmetric(0, 28))
                 .show(ui, |ui| {
-                    ui.set_max_width(width - 24.0);
-                    page(ui, view, repaint);
+                    ui.horizontal_top(|ui| {
+                        ui.add_space(pad);
+                        ui.vertical(|ui| {
+                            ui.set_width(content);
+                            page(ui, view, repaint);
+                        });
+                    });
                 });
         });
+}
+
+/// Width of the page's content and the space left of it for a pane `avail` wide.
+fn centred(avail: f32) -> (f32, f32) {
+    let content = (avail - 48.0).clamp(0.0, MAX_WIDTH);
+    (content, ((avail - content) / 2.0).floor())
 }
 
 fn page(ui: &mut egui::Ui, view: &mut CompareView, repaint: &Repaint) {
@@ -91,10 +98,13 @@ fn page(ui: &mut egui::Ui, view: &mut CompareView, repaint: &Repaint) {
 
     ui.horizontal_top(|ui| {
         ui.spacing_mut().item_spacing.x = 40.0;
+        // Full column width, so "Options" lines up with file B above.
         ui.allocate_ui_with_layout(vec2(col, 0.0), Layout::top_down(Align::Min), |ui| {
+            ui.set_width(col);
             arrays(ui, view);
         });
         ui.allocate_ui_with_layout(vec2(col, 0.0), Layout::top_down(Align::Min), |ui| {
+            ui.set_width(col);
             options(ui, view);
         });
     });
@@ -343,4 +353,22 @@ fn bottom_bar(ui: &mut egui::Ui, view: &mut CompareView, repaint: &Repaint) {
             view.show_results = true;
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn page_is_centred_with_equal_margins() {
+        // Narrow: 24 px each side.
+        assert_eq!(centred(800.0), (752.0, 24.0));
+        // Wide: MAX_WIDTH, centred (more than an i8 margin could hold).
+        let (content, pad) = centred(1800.0);
+        assert_eq!(content, MAX_WIDTH);
+        assert_eq!(pad, ((1800.0 - MAX_WIDTH) / 2.0).floor());
+        assert!(pad > 127.0);
+        // Never negative.
+        assert_eq!(centred(10.0), (0.0, 5.0));
+    }
 }

@@ -6,10 +6,12 @@ pub mod banner;
 pub mod body;
 pub mod bookmarks;
 pub mod breadcrumb;
+pub mod buttons;
 pub mod compare;
 pub mod copy_guard;
 pub mod debug_overlay;
 pub mod empty;
+pub mod export_dialog;
 pub mod goto;
 pub mod icons;
 pub mod pane;
@@ -18,7 +20,7 @@ mod raw_gutter;
 mod raw_input;
 pub mod record_errors;
 pub mod results;
-mod results_header;
+pub mod results_header;
 pub mod search;
 mod search_widgets;
 pub mod settings_page;
@@ -137,6 +139,12 @@ pub enum Action {
     CloseCompare(usize),
     /// Open (or focus) a file and show this value in it.
     ShowInFile(PathBuf, braceray_core::nav::Span),
+    /// Open an export dialog for the active tab (step 17).
+    Export(crate::export_dialog::ExportWhat),
+    /// "Convert to UTF-8…" on tab `n`'s encoding error.
+    ConvertUtf8(usize),
+    /// Stop tab `n`'s conversion.
+    CancelConvert(usize),
 }
 
 pub use crate::settings::PaneMode;

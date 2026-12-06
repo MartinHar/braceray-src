@@ -13,8 +13,8 @@
 |---|---|
 | **Current step** | 17 — Export JSON / CSV, convert to UTF-8 (after 18, ADR 047; release v2.0.0 with both) |
 | **Status** | 🟦 In progress |
-| **Current sub-task** | 17b — app: export dialogs, entry points, Convert to UTF-8… |
-| **Next action** | 17b: results header "Export…", tree / table "Export as CSV…", options dialogs, status-bar job, Convert to UTF-8… on the encoding error |
+| **Current sub-task** | 17b done (app UI, kittests); 17c left: PERF.md v1 numbers, release v2.0.0 |
+| **Next action** | Martin: open an exported CSV in Excel / Numbers / LibreOffice (last open criterion), answer the N-file compare question; then 17c (PERF.md) and v2.0.0 when Martin says so |
 | **Last updated** | 2026-12-06 |
 | **Last session by** | Claude Code |
 | **Latest version** | [v1.0.1](https://github.com/MartinHar/braceray/releases/tag/v1.0.1) (2026-12-04: regex / keys-values search, JSONPath, bookmarks, JSON Lines, table view) |
@@ -930,20 +930,25 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 - [x] 17a tests: oracle tests (serde for JSON, `csv` crate for CSV, `String::from_utf16` for UTF-16), proptests (CSV escaping, transcoding with random chunk sizes), dedup, cancel removes the partial file
 - [x] 17a perf: 1,000,000 records from the 2 GB file in original format ≥ 500 MB/s (2,362 MB/s warm, `tests/export_big.rs`); 1 GB UTF-16 conversion with flat memory (+0 MB, 0.67 s); criterion bench `export`
 - [x] 17a app side: "Export value…" (step 11) and the diff export now write through `export::write_file` too (the value export wrote straight to the target before, and could have truncated the open file)
-- [ ] 17b app: results header "Export…", tree menu "Export node…" / "Export as CSV…", table "Export as CSV…", options dialog(s), job with progress + Stop in the status bar, summary notice (Excel row-limit warning), "Convert to UTF-8…" on the encoding error screen (opens the result in the same tab)
-- [ ] 17b kittests for the dialogs
+- [x] 17b app: results header "Export…", tree menu "Export value…" / "Export as CSV…", table strip "Export as CSV…", one options dialog (results / value / CSV: columns ticked + ordered, scan all, nested, separator, line endings, BOM, null text, formulas), job with progress + Stop in the breadcrumb bar (the tab's copy job), summary notice with the Excel row-limit warning, "Convert to UTF-8…" on the encoding error screen (progress + Stop in place, opens the result in the same tab); ADR 051
+- [x] 17b kittests for the dialogs (`tests/export.rs`, 5: results → JSON Lines minified with paths, value pretty, array → CSV with an unticked + moved column and `;` / LF / no BOM, table CSV in the table's sort, UTF-16 → convert → opens)
+- [x] 17b buttons (Martin 2026-12-06: "each button correct alignment and animation"): `ui::buttons` (fixed heights, pixel-aligned text, hover / press fades, focus ring, `row` placement), used by every non-menu button; icon buttons share the motion. Checked in the debug app with egui-mcp: export dialog, results header, table strip, UTF-16 screen, compare page at 1200 / 1800 px. Fixed on the way: primary button text turned dark (`strong()` colour), compare page ran 24 px past the right edge and wasn't centred beyond 127 px of margin, "Options" column 7 px off file B
 - [ ] 17c PERF.md (v1 numbers: regex, JSONPath, export), release v2.0.0 when Martin says so
 
 **Acceptance criteria** (copied from the step file)
 - [x] Exporting 1,000,000 matched records from the 2 GB file runs at ≥ 500 MB/s of output in original format, and the output parses with serde as a valid array / NDJSON. (1,225,761 records, 2,362 MB/s warm; array, JSON Lines and minified outputs read back by serde)
 - [x] Pretty/minified exports re-parse to the same values. (`export::json` tests: every layout × style × path wrapper, full and adaptive index)
 - [ ] CSV from `orders` (array of objects) opens in LibreOffice/Excel with correct Unicode, quotes and newlines; a CSV parser round-trip test (`csv` crate as oracle) passes.
-- [ ] Cancel removes the partial file; disk-full errors are reported clearly.
-- [ ] "Convert to UTF-8…" turns every UTF-16 / UTF-32 fixture (`tests/fixtures/encoding`) into UTF-8 that equals the oracle (`String::from_utf16` / manual UTF-32 decode) and opens it; a generated 1 GB UTF-16 file converts with flat memory, progress and Cancel (partial file removed).
+- [x] Cancel removes the partial file; disk-full errors are reported clearly. (17a core tests; in the app Stop drops the job → `write_file` removes the part file, notice "Export stopped. No file was written.")
+- [x] "Convert to UTF-8…" turns every UTF-16 / UTF-32 fixture (`tests/fixtures/encoding`) into UTF-8 that equals the oracle (`String::from_utf16` / manual UTF-32 decode) and opens it; a generated 1 GB UTF-16 file converts with flat memory, progress and Cancel (partial file removed). (fixtures + 1 GB in 17a core; opening in the app: kittest `utf16_file_converts_and_opens`)
 - [ ] Version bumped to ~~1.0.0~~ **2.0.0** (Martin 2026-12-06: one release with step 18), CHANGELOG updated, release via the tag workflow, PERF.md updated with v1 numbers (regex, JSONPath, export).
 
-**Quality gates (last run)**
-- [ ] fmt · [ ] clippy · [ ] tests · [ ] cargo deny · [ ] benches
+**Quality gates (last run)** 2026-12-06
+- [x] fmt · [x] clippy (workspace, all targets) · [x] tests: 571 passed, 0 failed, 19 ignored · [x] cargo deny · [ ] benches (17b changed only the app; core unchanged since the 17a run)
+
+**Known limitations**
+- `tab.rs` is 509 lines (two fields for export / convert), slightly over the ~500 guideline.
+- The CSV in LibreOffice / Excel check needs Martin (no LibreOffice here).
 
 ### Step 18 — Diff two files
 **Status:** 🟦 In progress · **Started:** 2026-12-06 · **Finished:** —
@@ -976,6 +981,12 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 
 ## Session log
 Newest first. One entry per Claude Code session (keep each entry 3–6 lines).
+
+### 2026-12-06 (3) · Step 17b export UI; buttons
+- Export dialogs (results → JSON, value → JSON, array / table → CSV), "Convert to UTF-8…" on the encoding error, 5 kittests (ADR 051)
+- Martin: "each button correct alignment and animation" → `ui::buttons` (fixed heights, pixel-aligned text, hover / press fades), used app-wide; egui-mcp screenshots found and fixed dark primary text, the compare page overflowing / off-centre, a 7 px column offset
+- Tests 571 passed / 0 failed / 19 ignored; fmt, clippy, deny OK
+- Next: Martin checks a CSV in a spreadsheet and decides on N-file compare; 17c PERF.md, v2.0.0 when asked
 
 ### 2026-12-06 (2) · Step 17a export core; maximise fix
 - Step 18 leftovers (3 files split, "Compare with…") and step 17a core export (JSON / CSV / UTF-8 converter, one safe writer, security fixes): commits 49d2cd0, c80b57b, 588ceb3

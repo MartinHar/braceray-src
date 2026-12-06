@@ -149,7 +149,11 @@ fn page(
         };
         g.row("Cached indexes", Some(hint), |ui| {
             let enabled = matches!(cache, CacheInfo::Size(_));
-            if ui.add_enabled(enabled, egui::Button::new(text)).clicked() {
+            if ui
+                .add_enabled_ui(enabled, |ui| super::buttons::secondary(ui, &text))
+                .inner
+                .clicked()
+            {
                 actions.push(Action::ClearCache);
             }
             None

@@ -13,6 +13,10 @@ use crate::theme;
 
 /// Label of the cancel button while indexing.
 pub const CANCEL: &str = "Cancel";
+/// The encoding error's "Convert to UTF-8…" button.
+pub const CONVERT: &str = "Convert to UTF-8…";
+/// Stops a running conversion.
+pub const STOP_CONVERT: &str = "Stop converting";
 
 /// How long a raw view notice (e.g. the copy limit) stays.
 const NOTICE: std::time::Duration = std::time::Duration::from_secs(4);
@@ -213,22 +217,62 @@ pub fn show(
                 ui.label(RichText::new(hint).weak());
             });
         }
-        TabState::Failed { message, details } => {
+        TabState::Failed {
+            message,
+            details,
+            convertible,
+        } => {
             let color = theme::error_color(ui);
+            let t = theme::tokens(ui);
             centered(ui, |ui| {
                 ui.label(RichText::new(message).color(color).size(15.0));
                 ui.add_space(12.0);
-                buttons_row(ui, |ui| {
-                    if primary_button(ui, "Retry").clicked() {
-                        actions.push(Action::Reload(i));
+                if let Some(fraction) = tab.convert.progress() {
+                    ui.label(
+                        RichText::new(format!("Converting to UTF-8… {:.0} %", fraction * 100.0))
+                            .color(t.text),
+                    );
+                    ui.add_space(4.0);
+                    progress_bar(ui, fraction, &t);
+                    ui.add_space(8.0);
+                    if text_button(ui, STOP_CONVERT).clicked() {
+                        actions.push(Action::CancelConvert(i));
                     }
-                    if text_button(ui, "Copy details").clicked() {
-                        actions.push(Action::Copy(details.clone()));
-                    }
-                    if text_button(ui, "Close tab").clicked() {
-                        actions.push(Action::Close(i));
-                    }
-                });
+                } else {
+                    buttons_row(ui, |ui| {
+                        if *convertible {
+                            if primary_button(ui, CONVERT).clicked() {
+                                actions.push(Action::ConvertUtf8(i));
+                            }
+                            if text_button(ui, "Retry").clicked() {
+                                actions.push(Action::Reload(i));
+                            }
+                        } else if primary_button(ui, "Retry").clicked() {
+                            actions.push(Action::Reload(i));
+                        }
+                        if text_button(ui, "Copy details").clicked() {
+                            actions.push(Action::Copy(details.clone()));
+                        }
+                        if text_button(ui, "Close tab").clicked() {
+                            actions.push(Action::Close(i));
+                        }
+                    });
+                }
+                if let Some((text, error)) = &tab.convert.message {
+                    ui.add_space(8.0);
+                    ui.label(RichText::new(text).color(if *error { color } else { t.muted }));
+                }
+                if *convertible {
+                    ui.add_space(4.0);
+                    ui.label(
+                        RichText::new(
+                            "Convert writes a UTF-8 copy next to the file and opens it. \
+                             The original isn't changed.",
+                        )
+                        .size(theme::fonts::SMALL_SIZE)
+                        .color(t.faint),
+                    );
+                }
                 banner::details(ui, ("failed_details", tab.id), details);
             });
         }
@@ -255,19 +299,7 @@ fn progress_bar(ui: &mut egui::Ui, fraction: f32, t: &theme::Tokens) {
 
 /// Buttons side by side, centred as a group.
 fn buttons_row(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
-    // Measure in a sizing pass so the row can be centred.
-    let id = ui.make_persistent_id("buttons_row_width");
-    let width: f32 = ui.data(|d| d.get_temp(id)).unwrap_or(0.0);
-    let pad = ((ui.available_width() - width) / 2.0).max(0.0);
-    let r = ui.horizontal(|ui| {
-        ui.add_space(pad);
-        add(ui);
-    });
-    let used = r.response.rect.width() - pad;
-    if (used - width).abs() > 0.5 {
-        ui.data_mut(|d| d.insert_temp(id, used));
-        ui.ctx().request_repaint();
-    }
+    super::buttons::row(ui, egui::Align::Center, add);
 }
 
 fn centered(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {

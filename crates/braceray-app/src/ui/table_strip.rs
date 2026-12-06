@@ -4,7 +4,7 @@
 use eframe::egui::{self, Rect, Role, Sense, pos2, vec2};
 
 use super::Action;
-use super::table::{ONLY_MATCHES, SCAN_ALL, STRIP_HEIGHT, TableContext};
+use super::table::{EXPORT_CSV, ONLY_MATCHES, SCAN_ALL, STRIP_HEIGHT, TableContext};
 use super::vlist::SCROLLBAR;
 use crate::format;
 use crate::table_view::TableView;
@@ -132,7 +132,7 @@ pub(super) fn strip(
             actions.push(Action::TableOnlyMatches(on));
         }
         if let Some((busy, fraction)) = table.busy() {
-            if super::empty::text_button(ui, "Cancel").clicked() {
+            if super::buttons::small(ui, "Cancel").clicked() {
                 table.cancel_busy();
             }
             ui.label(
@@ -142,12 +142,17 @@ pub(super) fn strip(
             );
             ui.add(egui::Spinner::new().size(12.0).color(t.accent));
         } else if let Some(cols) = table.level().columns.clone() {
-            if !cols.is_exact() && cols.scanned_rows() < cols.total_rows() {
-                let b = ui
-                    .add(egui::Button::new(egui::RichText::new(SCAN_ALL).size(12.0)).frame(false));
-                if b.clicked() {
-                    table.discover(true, cx.repaint);
-                }
+            let b = super::buttons::small(ui, EXPORT_CSV).on_hover_text(
+                "Saves this table as CSV: its visible columns, in its order and sort",
+            );
+            if b.clicked() {
+                actions.push(Action::Export(crate::export_dialog::ExportWhat::TableCsv));
+            }
+            if !cols.is_exact()
+                && cols.scanned_rows() < cols.total_rows()
+                && super::buttons::small(ui, SCAN_ALL).clicked()
+            {
+                table.discover(true, cx.repaint);
             }
             let rows = table.row_count().unwrap_or(0);
             let shown = if table.level().view.is_some() && table.level().only_matches {

@@ -270,22 +270,25 @@ pub fn sized_button(
     if ui.is_rect_visible(rect) {
         let t = theme::tokens(ui);
         let enabled = ui.is_enabled();
-        let fill = if on {
+        let (hover, press) = super::buttons::motion(ui, &response, enabled);
+        let base = if on {
             t.accent_soft
-        } else if enabled && (response.hovered() || response.has_focus()) {
-            t.hover
         } else {
             Color32::TRANSPARENT
         };
+        let hovered = if on { t.accent_soft } else { t.hover };
+        let fill = super::buttons::mix(
+            super::buttons::mix(base, hovered, hover),
+            t.line,
+            0.5 * press,
+        );
         ui.painter().rect_filled(rect, theme::ROUNDING, fill);
         let color = if on {
             t.accent
         } else if !enabled {
             t.faint.gamma_multiply(0.6)
-        } else if response.hovered() {
-            t.text
         } else {
-            t.muted
+            super::buttons::mix(t.muted, t.text, hover)
         };
         let icon_rect = Rect::from_center_size(rect.center(), vec2(icon_size, icon_size));
         paint(ui.painter(), icon_rect, icon, color);

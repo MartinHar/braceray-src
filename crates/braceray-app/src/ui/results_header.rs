@@ -11,6 +11,9 @@ use crate::search_view::{COPY_TO_FILE_ABOVE, CopyOutcome, TabSearch};
 use crate::theme;
 use crate::tree_view::TreeView;
 
+/// The results header's export button.
+pub const EXPORT: &str = "Export…";
+
 /// Draws the header row (34 px) at the top of `ui`.
 pub(super) fn show(
     ui: &mut egui::Ui,
@@ -70,7 +73,7 @@ pub(super) fn show(
                     .desired_width(120.0)
                     .text("Copying paths…"),
             );
-            if ui.small_button("Cancel").clicked() {
+            if super::buttons::small(ui, "Cancel").clicked() {
                 search.copy.cancel();
             }
         } else {
@@ -83,11 +86,10 @@ pub(super) fn show(
             } else {
                 "Copies the path of every result to the clipboard".to_owned()
             };
+            let ready = rows > 0 && search.is_done() && !preview;
             let b = ui
-                .add_enabled(
-                    rows > 0 && search.is_done() && !preview,
-                    egui::Button::new(COPY_ALL).small(),
-                )
+                .add_enabled_ui(ready, |ui| super::buttons::small(ui, COPY_ALL))
+                .inner
                 .on_hover_text(hint)
                 .on_disabled_hover_text(if preview {
                     "Available when indexing finishes"
@@ -98,6 +100,18 @@ pub(super) fn show(
                 && let (Some(nav), Some(tree)) = (search.nav(), tree)
             {
                 search.copy.start(nav, rows, tree, repaint);
+            }
+            let e = ui
+                .add_enabled_ui(ready, |ui| super::buttons::small(ui, EXPORT))
+                .inner
+                .on_hover_text("Saves the matching values or records as a JSON file")
+                .on_disabled_hover_text(if preview {
+                    "Available when indexing finishes"
+                } else {
+                    "Available when the search finishes"
+                });
+            if e.clicked() {
+                actions.push(Action::Export(crate::export_dialog::ExportWhat::Results));
             }
         }
         match search.copy.outcome.clone() {
@@ -115,19 +129,19 @@ pub(super) fn show(
                     format::group_digits(rows as u64),
                     path.display()
                 ));
-                if ui.small_button("Open").clicked() {
+                if super::buttons::small(ui, "Open").clicked() {
                     actions.push(Action::OpenExternal(path.clone()));
                 }
-                if ui.small_button("Copy file path").clicked() {
+                if super::buttons::small(ui, "Copy file path").clicked() {
                     actions.push(Action::Copy(path.display().to_string()));
                 }
-                if ui.small_button("×").clicked() {
+                if super::buttons::small(ui, "×").clicked() {
                     search.copy.outcome = None;
                 }
             }
             Some(CopyOutcome::Failed(e)) => {
                 ui.label(RichText::new(e).color(theme::error_color(ui)));
-                if ui.small_button("×").clicked() {
+                if super::buttons::small(ui, "×").clicked() {
                     search.copy.outcome = None;
                 }
             }

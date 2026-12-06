@@ -45,24 +45,17 @@ pub fn show(ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     });
 }
 
-/// The one accent-filled button of a screen.
+/// The one accent-filled button of a screen (32 px, see [`super::buttons`]).
 pub fn primary_button(ui: &mut egui::Ui, text: &str) -> egui::Response {
-    let t = theme::tokens(ui);
-    ui.add(
-        egui::Button::new(RichText::new(text).color(t.on_accent).strong())
-            .fill(t.accent)
-            .stroke(egui::Stroke::NONE)
-            .corner_radius(theme::ROUNDING)
-            .min_size(egui::vec2(0.0, 32.0)),
+    super::buttons::button(
+        ui,
+        text,
+        super::buttons::Kind::Primary,
+        super::buttons::Size::Large,
     )
 }
 
 /// A secondary action drawn as accent-coloured text (no frame until hovered).
 pub fn text_button(ui: &mut egui::Ui, text: &str) -> egui::Response {
-    let t = theme::tokens(ui);
-    ui.add(
-        egui::Button::new(RichText::new(text).color(t.accent_text))
-            .frame_when_inactive(false)
-            .min_size(egui::vec2(0.0, 28.0)),
-    )
+    super::buttons::quiet(ui, text)
 }

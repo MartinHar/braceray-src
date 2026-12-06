@@ -129,14 +129,7 @@ fn chip(
 
 /// A framed secondary button.
 fn button(ui: &mut egui::Ui, text: &str) -> egui::Response {
-    let t = theme::tokens(ui);
-    ui.add(
-        egui::Button::new(RichText::new(text).color(t.text))
-            .fill(t.bg)
-            .stroke(Stroke::new(1.0, t.line))
-            .corner_radius(theme::ROUNDING)
-            .min_size(vec2(0.0, 28.0)),
-    )
+    super::buttons::secondary(ui, text)
 }
 
 /// A section title (semibold, faint).

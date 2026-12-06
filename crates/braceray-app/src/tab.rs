@@ -10,7 +10,7 @@ use braceray_core::document::has_json_lines_extension;
 use braceray_core::index::IndexOptions;
 use braceray_core::job::{JobEvent, JobHandle, Repaint};
 use braceray_core::tree::preview::{PREVIEW_BYTES, Preview};
-use braceray_core::{Document, Sniff};
+use braceray_core::{Document, Encoding, Error, Sniff};
 
 use crate::bookmarks::TabBookmarks;
 use crate::copy_job::CopyState;
@@ -63,6 +63,8 @@ pub enum TabState {
         message: String,
         /// Copyable technical details.
         details: String,
+        /// A UTF-16 / UTF-32 file: "Convert to UTF-8…" can help.
+        convertible: bool,
     },
     /// The user cancelled indexing.
     Cancelled,
@@ -133,6 +135,10 @@ pub struct OpenDocument {
     pub search: TabSearch,
     /// Value copies and exports.
     pub copy: CopyState,
+    /// The open export dialog (step 17).
+    pub export: Option<crate::export_dialog::ExportDialog>,
+    /// "Convert to UTF-8…" (step 17).
+    pub convert: crate::convert_job::ConvertState,
     /// The breadcrumb bar.
     pub crumbs: BreadcrumbState,
     /// Bookmarks of this file.
@@ -174,6 +180,8 @@ impl OpenDocument {
             table: None,
             search: TabSearch::default(),
             copy: CopyState::default(),
+            export: None,
+            convert: Default::default(),
             crumbs: BreadcrumbState::default(),
             bookmarks: TabBookmarks::default(),
             json_lines: false,
@@ -202,6 +210,7 @@ impl OpenDocument {
         self.panes = Panes::default();
         self.search.reset();
         self.copy = CopyState::default();
+        self.export = None;
         self.crumbs = BreadcrumbState::default();
         self.bookmarks = TabBookmarks::default();
         self.opened = Instant::now();
@@ -388,6 +397,7 @@ impl OpenDocument {
                 self.state = TabState::Failed {
                     message: e.to_string(),
                     details: error_details(&self.path, &e),
+                    convertible: matches!(&e, Error::Encoding(enc) if *enc != Encoding::Binary),
                 };
             }
             JobEvent::Cancelled => {

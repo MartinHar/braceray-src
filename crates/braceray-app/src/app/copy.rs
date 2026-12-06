@@ -32,7 +32,7 @@ impl BracerayApp {
                 if let Some(tab) = self.tabs.get_mut(self.active)
                     && let Some(doc) = tab.document().cloned()
                 {
-                    tab.copy.export(&doc, &repaint);
+                    tab.copy.export(&doc, self.save_to.as_deref(), &repaint);
                 }
             }
             Action::CancelGuard => {

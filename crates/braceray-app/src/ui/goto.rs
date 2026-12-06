@@ -179,7 +179,7 @@ pub fn show(ctx: &egui::Context, dialog: &mut GoToDialog) -> DialogOutput {
             }
             let enter = edit.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
             ui.horizontal(|ui| {
-                if ui.button(GO).clicked() || enter {
+                if super::buttons::primary(ui, GO).clicked() || enter {
                     out.submit = true;
                 }
                 if dialog.is_busy() {

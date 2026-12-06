@@ -61,7 +61,51 @@ pub struct Guard {
 
 enum Running {
     Copy(JobHandle<(), String>, What),
-    Export(JobHandle<(), Option<PathBuf>>),
+    /// Writes a file; its result is the notice ("Exported … to …").
+    Export(JobHandle<(), Option<String>>),
+}
+
+/// How long an export's summary stays in the breadcrumb bar.
+pub const EXPORT_NOTICE: Duration = Duration::from_secs(12);
+
+/// Where an export goes: the native save dialog (created on the UI thread, awaited on the
+/// worker), or a fixed path (UI tests, see `BracerayApp::save_files_to`).
+pub enum SaveTarget {
+    /// Ask the user.
+    Ask(std::pin::Pin<Box<dyn std::future::Future<Output = Option<rfd::FileHandle>> + Send>>),
+    /// This file.
+    Fixed(PathBuf),
+}
+
+impl SaveTarget {
+    /// The save dialog (`dir`: the folder it starts in), or `fixed` when given.
+    pub fn new(
+        fixed: Option<&Path>,
+        title: &str,
+        file_name: &str,
+        filter: (&str, &[&str]),
+        dir: Option<&Path>,
+    ) -> Self {
+        if let Some(p) = fixed {
+            return SaveTarget::Fixed(p.to_path_buf());
+        }
+        let mut d = rfd::AsyncFileDialog::new()
+            .set_title(title)
+            .set_file_name(file_name)
+            .add_filter(filter.0, filter.1);
+        if let Some(dir) = dir {
+            d = d.set_directory(dir);
+        }
+        SaveTarget::Ask(Box::pin(d.save_file()))
+    }
+
+    /// Waits for the user's choice (`None`: cancelled). Call on a worker.
+    pub fn resolve(self) -> Option<PathBuf> {
+        match self {
+            SaveTarget::Ask(f) => pollster::block_on(f).map(|h| h.path().to_path_buf()),
+            SaveTarget::Fixed(p) => Some(p),
+        }
+    }
 }
 
 /// A notice in the breadcrumb bar.
@@ -184,37 +228,69 @@ impl CopyState {
         self.running = Some(Running::Copy(job, what));
     }
 
-    /// "Export…" in the guard: asks for a file (the dialog is created here, on the UI
-    /// thread, as macOS needs) and writes the value's raw bytes on a worker.
-    pub fn export(&mut self, doc: &Arc<Document>, repaint: &Repaint) {
+    /// "Export…" in the guard: asks for a file and writes the value's raw bytes on a
+    /// worker.
+    pub fn export(&mut self, doc: &Arc<Document>, target: Option<&Path>, repaint: &Repaint) {
         let Some(guard) = self.guard.take() else {
             return;
         };
         if guard.doc_len != doc.len() {
             return;
         }
-        let dialog = rfd::AsyncFileDialog::new()
-            .set_title("Export value")
-            .set_file_name("value.json")
-            .add_filter("JSON", &["json"])
-            .save_file();
+        let save = SaveTarget::new(
+            target,
+            "Export value",
+            "value.json",
+            ("JSON", &["json"]),
+            doc.path().parent(),
+        );
+        self.export_value(doc, guard.request.span, CopyStyle::Raw, save, repaint);
+    }
+
+    /// Writes `doc[span]` in `style` to a file the user picks, on a worker.
+    pub fn export_value(
+        &mut self,
+        doc: &Arc<Document>,
+        span: Span,
+        style: CopyStyle,
+        target: SaveTarget,
+        repaint: &Repaint,
+    ) {
         let doc = Arc::clone(doc);
-        let span = guard.request.span;
-        let job = JobHandle::spawn("copy-export", 0, repaint.clone(), move |ctx| {
-            let Some(file) = pollster::block_on(dialog) else {
+        self.export_file(target, repaint, move |path, cancel, progress| {
+            export_to(&doc, span, style, path, cancel, progress)?;
+            Ok(format!("Exported to {}", file_name(path)))
+        });
+    }
+
+    /// Runs an export on a worker: resolves `target`, then `work(path, cancel, progress)`
+    /// writes the file and returns the notice shown when it is done. Does nothing while
+    /// another copy or export runs (and says so).
+    pub fn export_file<F>(&mut self, target: SaveTarget, repaint: &Repaint, work: F)
+    where
+        F: FnOnce(&Path, &CancelToken, &Progress) -> Result<String, Error> + Send + 'static,
+    {
+        if self.is_busy() {
+            self.notify("Another copy or export is still running.".to_owned(), true);
+            return;
+        }
+        let job = JobHandle::spawn("export", 0, repaint.clone(), move |ctx| {
+            let Some(path) = target.resolve() else {
                 return Ok(None);
             };
-            let path = file.path().to_path_buf();
-            export_to(&doc, span, &path, ctx.cancel(), ctx.progress())?;
-            Ok(Some(path))
+            work(&path, ctx.cancel(), ctx.progress()).map(Some)
         });
         self.running = Some(Running::Export(job));
     }
 
     /// Cancels a running copy or export.
     pub fn cancel(&mut self) {
-        self.running = None; // dropping a handle cancels its job
-        self.notify("Copy cancelled.".to_owned(), false);
+        // Dropping a handle cancels its job (an export removes its partial file).
+        let text = match self.running.take() {
+            Some(Running::Export(_)) => "Export stopped. No file was written.",
+            _ => "Copy cancelled.",
+        };
+        self.notify(text.to_owned(), false);
     }
 
     /// `true` while a copy or export runs.
@@ -254,14 +330,10 @@ impl CopyState {
                 }
             }
             Running::Export(job) => match job.try_recv()? {
-                JobEvent::Done(path) => {
+                JobEvent::Done(text) => {
                     self.running = None;
-                    if let Some(path) = path {
-                        let name = path.file_name().map_or_else(
-                            || path.display().to_string(),
-                            |n| n.to_string_lossy().into_owned(),
-                        );
-                        self.notify(format!("Exported to {name}"), false);
+                    if let Some(text) = text {
+                        self.notify_for(text, false, EXPORT_NOTICE);
                     }
                     return None;
                 }
@@ -272,7 +344,7 @@ impl CopyState {
         };
         self.running = None;
         if let Some(e) = failed {
-            self.notify(e.to_string(), true);
+            self.notify_for(e.to_string(), true, EXPORT_NOTICE);
         }
         None
     }
@@ -288,26 +360,40 @@ impl CopyState {
 
     /// Shows `text` in the breadcrumb bar for a moment.
     pub fn notify(&mut self, text: String, error: bool) {
+        self.notify_for(text, error, NOTICE);
+    }
+
+    /// Shows `text` in the breadcrumb bar for `how_long`.
+    pub fn notify_for(&mut self, text: String, error: bool, how_long: Duration) {
         self.notice = Some(Notice {
             text,
             error,
-            until: Instant::now() + NOTICE,
+            until: Instant::now() + how_long,
         });
     }
 }
 
-/// Writes `doc[span]` to `path` through a temporary file (see
+/// The file name of `path` for messages.
+pub fn file_name(path: &Path) -> String {
+    path.file_name().map_or_else(
+        || path.display().to_string(),
+        |n| n.to_string_lossy().into_owned(),
+    )
+}
+
+/// Writes `doc[span]` in `style` to `path` through a temporary file (see
 /// [`braceray_core::export::write_file`]): nothing is left on failure or cancel, and the
 /// open file itself is never overwritten.
 pub fn export_to(
     doc: &Document,
     span: Span,
+    style: CopyStyle,
     path: &Path,
     cancel: &CancelToken,
     progress: &Progress,
 ) -> Result<(), Error> {
     braceray_core::export::write_file(path, &[doc.path()], |w| {
-        write_to(doc.bytes(), span, CopyStyle::Raw, w, path, cancel, progress)
+        write_to(doc.bytes(), span, style, w, path, cancel, progress)
     })
 }
 
@@ -409,21 +495,36 @@ mod tests {
         let (dir, d) = doc(br#"{"a": [1,  2]}"#);
         let out = dir.path().join("out.json");
         let (cancel, progress) = (CancelToken::new(), Progress::default());
-        export_to(&d, span(6, 13), &out, &cancel, &progress).unwrap();
+        export_to(&d, span(6, 13), CopyStyle::Raw, &out, &cancel, &progress).unwrap();
         assert_eq!(std::fs::read(&out).unwrap(), b"[1,  2]");
         // Cancelled: no partial file left.
         let cancelled = CancelToken::new();
         cancelled.cancel();
         let out2 = dir.path().join("out2.json");
-        let r = export_to(&d, span(0, 14), &out2, &cancelled, &progress);
+        let r = export_to(
+            &d,
+            span(0, 14),
+            CopyStyle::Raw,
+            &out2,
+            &cancelled,
+            &progress,
+        );
         assert!(matches!(r, Err(Error::Cancelled)));
         assert!(!out2.exists());
         // A path that can't be created names the file.
         let bad = dir.path().join("missing/dir/x.json");
-        let e = export_to(&d, span(0, 14), &bad, &cancel, &progress).unwrap_err();
+        let e = export_to(&d, span(0, 14), CopyStyle::Raw, &bad, &cancel, &progress).unwrap_err();
         assert!(e.to_string().contains("x.json"), "{e}");
         // Never over the open file.
-        let e = export_to(&d, span(6, 13), d.path(), &cancel, &progress).unwrap_err();
+        let e = export_to(
+            &d,
+            span(6, 13),
+            CopyStyle::Raw,
+            d.path(),
+            &cancel,
+            &progress,
+        )
+        .unwrap_err();
         assert!(matches!(e, Error::WouldOverwriteSource { .. }), "{e}");
         assert_eq!(std::fs::read(d.path()).unwrap(), br#"{"a": [1,  2]}"#);
     }

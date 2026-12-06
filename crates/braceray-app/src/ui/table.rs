@@ -26,6 +26,8 @@ pub const SCROLLBAR_LABEL: &str = "Table scrollbar";
 pub const SCAN_ALL: &str = "Scan all rows for columns";
 /// The strip's filter toggle.
 pub const ONLY_MATCHES: &str = "Only rows with matches";
+/// The strip's CSV export button (step 17).
+pub const EXPORT_CSV: &str = "Export as CSV…";
 /// Cell padding left and right.
 const PAD: f32 = 8.0;
 

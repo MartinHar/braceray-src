@@ -3,7 +3,7 @@
 
 use eframe::egui;
 
-use super::Action;
+use super::{Action, buttons};
 use crate::copy_job::Guard;
 use crate::format;
 
@@ -30,15 +30,15 @@ pub fn show(ctx: &egui::Context, tab_id: u64, guard: &Guard, actions: &mut Vec<A
         ui.add_space(4.0);
         ui.label(message(guard.request.size()));
         ui.add_space(10.0);
-        ui.horizontal(|ui| {
-            if ui.button(EXPORT).clicked() {
-                actions.push(Action::ExportValue);
+        buttons::row(ui, egui::Align::Max, |ui| {
+            if buttons::quiet(ui, CANCEL).clicked() {
+                actions.push(Action::CancelGuard);
             }
-            if ui.button(COPY_ANYWAY).clicked() {
+            if buttons::secondary(ui, COPY_ANYWAY).clicked() {
                 actions.push(Action::CopyAnyway);
             }
-            if ui.button(CANCEL).clicked() {
-                actions.push(Action::CancelGuard);
+            if buttons::primary(ui, EXPORT).clicked() {
+                actions.push(Action::ExportValue);
             }
         });
     });

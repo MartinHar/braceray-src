@@ -18,6 +18,7 @@ mod background;
 mod bookmarks;
 mod compare;
 mod copy;
+mod export;
 mod input;
 mod layout;
 mod stats;
@@ -116,6 +117,8 @@ pub struct BracerayApp {
     next_compare_id: u64,
     /// Repaints for a moment after the window size changes (I-024).
     resize_repaint: crate::titlebar::ResizeRepaint,
+    /// Test hook ("mock save dialog"): exports write here instead of asking.
+    save_to: Option<PathBuf>,
 }
 
 impl Default for BracerayApp {
@@ -186,6 +189,7 @@ impl BracerayApp {
             compare_active: None,
             next_compare_id: 0,
             resize_repaint: crate::titlebar::ResizeRepaint::default(),
+            save_to: None,
         }
     }
 
@@ -209,6 +213,13 @@ impl BracerayApp {
         if cfg!(target_os = "macos") {
             self.top_inset = layout::TITLEBAR_HEIGHT;
         }
+    }
+
+    /// Test hook ("mock save dialog"): exports and conversions write to `path` instead of
+    /// asking where.
+    #[doc(hidden)]
+    pub fn save_files_to(&mut self, path: impl Into<PathBuf>) {
+        self.save_to = Some(path.into());
     }
 
     /// Test hook: from now on, keep every text put on the clipboard (see
@@ -281,6 +292,7 @@ impl BracerayApp {
         self.about.show(&ctx);
         self.goto_frame(&ctx);
         self.copy_guard(&ctx, &mut actions);
+        self.export_frame(&ctx);
 
         self.keyboard(&ctx, &mut actions);
         self.drag_and_drop(&ctx, &mut actions);

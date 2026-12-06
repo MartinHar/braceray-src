@@ -182,7 +182,7 @@ fn right_controls(
         actions.push(Action::CopyPath(None));
     }
     if let Some((fraction, what)) = copy.progress() {
-        let cancel = ui.small_button("×");
+        let cancel = super::buttons::small(ui, "×");
         label_icon(&cancel, Role::Button, CANCEL_COPY);
         if cancel.clicked() {
             actions.push(Action::CancelCopy);

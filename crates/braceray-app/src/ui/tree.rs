@@ -13,6 +13,7 @@ use super::Action;
 use super::icons::{self, Icon};
 use super::tree_row::{self, Palette};
 use crate::copy_job::PRETTY;
+use crate::export_dialog::ExportWhat;
 use crate::format;
 use crate::theme;
 use crate::tree_view::{TreeKey, TreeView};
@@ -40,6 +41,10 @@ pub const SCROLLBAR_LABEL: &str = "Tree scrollbar";
 pub const SHOW_IN_RAW: &str = "Show in raw view";
 /// Context menu: show an array as a table (step 16b).
 pub const OPEN_AS_TABLE: &str = "Open as table";
+/// Context menu item: write the value to a JSON file (step 17).
+pub const EXPORT_VALUE: &str = "Export value…";
+/// Context menu item: write an array of objects to a CSV file (step 17).
+pub const EXPORT_CSV: &str = "Export as CSV…";
 /// Context menu: bookmark the row.
 pub const ADD_BOOKMARK: &str = "Add bookmark";
 /// Context menu: remove the row's bookmark.
@@ -76,10 +81,10 @@ pub fn show(
                 "Expanded {} rows. Expand more?",
                 format::group_digits(ask.added)
             ));
-            if ui.button("Continue").clicked() {
+            if super::buttons::secondary(ui, "Continue").clicked() {
                 tree.expand_all(ask.row, ask.levels, cx.repaint);
             }
-            if ui.button("Stop").clicked() {
+            if super::buttons::quiet(ui, "Stop").clicked() {
                 tree.ask_continue = None;
             }
         });
@@ -367,6 +372,14 @@ fn context_menu(
             Action::CopyValue(CopyStyle::StringContents),
         );
     }
+    let ready = tree.full_index().is_some();
+    let export = ui
+        .add_enabled(ready, egui::Button::new(EXPORT_VALUE))
+        .on_disabled_hover_text(crate::tab_table::NOT_READY);
+    if export.clicked() {
+        actions.push(Action::Export(ExportWhat::Value));
+        ui.close();
+    }
     ui.separator();
     if ui.button(SHOW_IN_RAW).clicked() {
         actions.push(Action::ShowInRaw);
@@ -388,6 +401,16 @@ fn context_menu(
         };
         if b.clicked() {
             actions.push(Action::OpenTable(Some(v.child)));
+            ui.close();
+        }
+        let csv = ui.add_enabled(ready && check.is_ok(), egui::Button::new(EXPORT_CSV));
+        let csv = match check {
+            Err(e) => csv.on_disabled_hover_text(e.reason()),
+            Ok(_) if !ready => csv.on_disabled_hover_text(crate::tab_table::NOT_READY),
+            Ok(_) => csv,
+        };
+        if csv.clicked() {
+            actions.push(Action::Export(ExportWhat::Csv));
             ui.close();
         }
     }

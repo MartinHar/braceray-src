@@ -34,7 +34,10 @@ impl BracerayApp {
     }
 
     pub(super) fn apply(&mut self, ctx: &egui::Context, action: Action) {
-        if self.apply_copy(ctx, &action) || self.apply_compare(&action) {
+        if self.apply_copy(ctx, &action)
+            || self.apply_compare(&action)
+            || self.apply_export(&action)
+        {
             return;
         }
         match action {
@@ -223,6 +226,7 @@ impl BracerayApp {
             | Action::CancelGuard
             | Action::CancelCopy
             | Action::CopyCells => {} // apply_copy
+            Action::Export(_) | Action::ConvertUtf8(_) | Action::CancelConvert(_) => {} // apply_export
         }
     }
 
