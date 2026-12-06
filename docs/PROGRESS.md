@@ -13,8 +13,8 @@
 |---|---|
 | **Current step** | 17 — Export JSON / CSV, convert to UTF-8 (after 18, ADR 047; release v2.0.0 with both) |
 | **Status** | 🟦 In progress |
-| **Current sub-task** | 17a — core `export/` (results → JSON, arrays → CSV, UTF-16/32 → UTF-8) |
-| **Next action** | 17a core exporters with oracle tests; then 17b app dialogs |
+| **Current sub-task** | 17b — app: export dialogs, entry points, Convert to UTF-8… |
+| **Next action** | 17b: results header "Export…", tree / table "Export as CSV…", options dialogs, status-bar job, Convert to UTF-8… on the encoding error |
 | **Last updated** | 2026-12-06 |
 | **Last session by** | Claude Code |
 | **Latest version** | [v1.0.1](https://github.com/MartinHar/braceray/releases/tag/v1.0.1) (2026-12-04: regex / keys-values search, JSONPath, bookmarks, JSON Lines, table view) |
@@ -111,6 +111,8 @@ Fill in with real measurements (details and machine info in `docs/PERF.md`). Mar
 | Open as table (2 GB, warm, sampled) | < 200 ms | app: key press → first cell 110–112 ms (pretty) / 53 ms (minified), logs_1g 112 ms, 1,000 columns 120 ms; core 114 / 189 ms | M3P | 16b | ✅ |
 | Table scrolling p99 frame time | < 16 ms | 2.45 M rows: drags p99 2.4–2.5 ms, horizontal 0.9 ms; minified 6.9 ms; 1,000 columns horizontal 1.2 ms | M3P | 16b | ✅ |
 | Table sort 2.45 M rows | < 3 s numeric / < 5 s string | core: 124 ms (`total`) / 101 ms (`uuid`); cancel 0.3 ms | M3P | 16b | ✅ |
+| Export 1 M matched records (2 GB), original format | ≥ 500 MB/s of output | 2,362 MB/s warm (1,225,761 records, 1,021 MB in 0.43 s; first run 637 MB/s); JSON Lines / minified 303–340 MB/s | M3P | 17 | ✅ |
+| Convert 1 GB UTF-16 → UTF-8 | flat memory, cancellable | 0.67 s, RSS +0 MB, Stop leaves no file | M3P | 17 | ✅ |
 | Diff 2 × 1 GB, warm | < 30 s | core: 0.62 s by index, 1.17 s by key `id`, 0.55 s LCS mode; identical files 0.30 s (indexes built) · app: 0.67 / 1.28 / 0.68 s click → results, longest frame 2.7 ms | M3P | 18 | ✅ |
 
 ---
@@ -921,19 +923,20 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 **Status:** 🟦 In progress · **Started:** 2026-12-06 · **Finished:** —
 
 **Plan** (Martin 2026-12-06: step 17 now, after 18; v2.0.0 released afterwards with diff and export together — this replaces the step file's "1.0.0")
-- [ ] 17a core `export/mod.rs`: write to `<name>.braceray-part` next to the target, rename on success, remove on error / cancel; refuse to write over the open file; disk full → its own clear error (`Error::DiskFull`)
-- [ ] 17a core `export/json.rs`: matches (text search or JSONPath, in file order) → unit per match (matched value · nearest enclosing object · top-level record), duplicates dropped, format JSON array / NDJSON × original / pretty / minified, optional `{"path", "value"}` wrapper; raw byte copy for "original"
-- [ ] 17a core `export/csv.rs`: array of objects (or JSON Lines) → CSV, columns from `table::discover_columns` (sample / full), optional one-level flattening (`customer.email`), RFC 4180 quoting, `,` / `;` / tab, CRLF / LF, BOM, `null` text, formula neutralising (ADR 045), explicit row order (table sort / filter); summary (rows, columns, skipped, time)
-- [ ] 17a core `export/utf8.rs`: UTF-16 LE / BE, UTF-32 LE / BE → UTF-8, streaming in chunks (surrogate pairs across chunks), U+FFFD counted, free-space check first
-- [ ] 17a tests: oracle tests (serde for JSON, `csv` crate for CSV, `String::from_utf16` for UTF-16), proptests (CSV escaping, transcoding with random chunk sizes), dedup, cancel removes the partial file
-- [ ] 17a perf: 1,000,000 records from the 2 GB file in original format ≥ 500 MB/s; 1 GB UTF-16 conversion with flat memory; criterion bench `export`
+- [x] 17a core `export/mod.rs`: write to `<name>.braceray-part` next to the target, rename on success, remove on error / cancel; refuse to write over the open file; disk full → its own clear error (`Error::DiskFull`)
+- [x] 17a core `export/json.rs`: matches (text search or JSONPath, in file order) → unit per match (matched value · nearest enclosing object · top-level record), duplicates dropped, format JSON array / NDJSON × original / pretty / minified, optional `{"path", "value"}` wrapper; raw byte copy for "original"
+- [x] 17a core `export/csv.rs`: array of objects (or JSON Lines) → CSV, columns from `table::discover_columns` (sample / full), optional one-level flattening (`customer.email`), RFC 4180 quoting, `,` / `;` / tab, CRLF / LF, BOM, `null` text, formula neutralising (ADR 045), explicit row order (table sort / filter); summary (rows, columns, skipped, time)
+- [x] 17a core `export/utf8.rs`: UTF-16 LE / BE, UTF-32 LE / BE → UTF-8, streaming in chunks (surrogate pairs across chunks), U+FFFD counted, free-space check first (`fs4`). Reads the file with plain 4 MiB reads instead of a mapping (flat memory, ADR 049)
+- [x] 17a tests: oracle tests (serde for JSON, `csv` crate for CSV, `String::from_utf16` for UTF-16), proptests (CSV escaping, transcoding with random chunk sizes), dedup, cancel removes the partial file
+- [x] 17a perf: 1,000,000 records from the 2 GB file in original format ≥ 500 MB/s (2,362 MB/s warm, `tests/export_big.rs`); 1 GB UTF-16 conversion with flat memory (+0 MB, 0.67 s); criterion bench `export`
+- [x] 17a app side: "Export value…" (step 11) and the diff export now write through `export::write_file` too (the value export wrote straight to the target before, and could have truncated the open file)
 - [ ] 17b app: results header "Export…", tree menu "Export node…" / "Export as CSV…", table "Export as CSV…", options dialog(s), job with progress + Stop in the status bar, summary notice (Excel row-limit warning), "Convert to UTF-8…" on the encoding error screen (opens the result in the same tab)
 - [ ] 17b kittests for the dialogs
 - [ ] 17c PERF.md (v1 numbers: regex, JSONPath, export), release v2.0.0 when Martin says so
 
 **Acceptance criteria** (copied from the step file)
-- [ ] Exporting 1,000,000 matched records from the 2 GB file runs at ≥ 500 MB/s of output in original format, and the output parses with serde as a valid array / NDJSON.
-- [ ] Pretty/minified exports re-parse to the same values.
+- [x] Exporting 1,000,000 matched records from the 2 GB file runs at ≥ 500 MB/s of output in original format, and the output parses with serde as a valid array / NDJSON. (1,225,761 records, 2,362 MB/s warm; array, JSON Lines and minified outputs read back by serde)
+- [x] Pretty/minified exports re-parse to the same values. (`export::json` tests: every layout × style × path wrapper, full and adaptive index)
 - [ ] CSV from `orders` (array of objects) opens in LibreOffice/Excel with correct Unicode, quotes and newlines; a CSV parser round-trip test (`csv` crate as oracle) passes.
 - [ ] Cancel removes the partial file; disk-full errors are reported clearly.
 - [ ] "Convert to UTF-8…" turns every UTF-16 / UTF-32 fixture (`tests/fixtures/encoding`) into UTF-8 that equals the oracle (`String::from_utf16` / manual UTF-32 decode) and opens it; a generated 1 GB UTF-16 file converts with flat memory, progress and Cancel (partial file removed).
