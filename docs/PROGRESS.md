@@ -13,8 +13,8 @@
 |---|---|
 | **Current step** | 17 — Export JSON / CSV, convert to UTF-8 (after 18, ADR 047; release v2.0.0 with both) |
 | **Status** | 🟦 In progress |
-| **Current sub-task** | 17b done (app UI, kittests); 17c left: PERF.md v1 numbers, release v2.0.0 |
-| **Next action** | Martin: open an exported CSV in Excel / Numbers / LibreOffice (last open criterion), answer the N-file compare question; then 17c (PERF.md) and v2.0.0 when Martin says so |
+| **Current sub-task** | 17b, 17c (PERF.md summary) done; only the release v2.0.0 left |
+| **Next action** | Martin: open an exported CSV in Excel / Numbers / LibreOffice (last open criterion), answer the N-file compare question; then v2.0.0 when Martin says so |
 | **Last updated** | 2026-12-06 |
 | **Last session by** | Claude Code |
 | **Latest version** | [v1.0.1](https://github.com/MartinHar/braceray/releases/tag/v1.0.1) (2026-12-04: regex / keys-values search, JSONPath, bookmarks, JSON Lines, table view) |
@@ -934,7 +934,8 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 - [x] 17b app: results header "Export…", tree menu "Export value…" / "Export as CSV…", table strip "Export as CSV…", one options dialog (results / value / CSV: columns ticked + ordered, scan all, nested, separator, line endings, BOM, null text, formulas), job with progress + Stop in the breadcrumb bar (the tab's copy job), summary notice with the Excel row-limit warning, "Convert to UTF-8…" on the encoding error screen (progress + Stop in place, opens the result in the same tab); ADR 051
 - [x] 17b kittests for the dialogs (`tests/export.rs`, 5: results → JSON Lines minified with paths, value pretty, array → CSV with an unticked + moved column and `;` / LF / no BOM, table CSV in the table's sort, UTF-16 → convert → opens)
 - [x] 17b buttons (Martin 2026-12-06: "each button correct alignment and animation"): `ui::buttons` (fixed heights, pixel-aligned text, hover / press fades, focus ring, `row` placement), used by every non-menu button; icon buttons share the motion. Checked in the debug app with egui-mcp: export dialog, results header, table strip, UTF-16 screen, compare page at 1200 / 1800 px. Fixed on the way: primary button text turned dark (`strong()` colour), compare page ran 24 px past the right edge and wasn't centred beyond 127 px of margin, "Options" column 7 px off file B
-- [ ] 17c PERF.md (v1 numbers: regex, JSONPath, export), release v2.0.0 when Martin says so
+- [x] 17c PERF.md: v1 numbers (regex, JSONPath, export) were already recorded in steps 13 / 14 / 17a; added a *Release summary* table for v2.0.0 and real commit hashes in the step 17 / 18 rows
+- [ ] release v2.0.0 when Martin says so
 
 **Acceptance criteria** (copied from the step file)
 - [x] Exporting 1,000,000 matched records from the 2 GB file runs at ≥ 500 MB/s of output in original format, and the output parses with serde as a valid array / NDJSON. (1,225,761 records, 2,362 MB/s warm; array, JSON Lines and minified outputs read back by serde)
@@ -982,6 +983,10 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 
 ## Session log
 Newest first. One entry per Claude Code session (keep each entry 3–6 lines).
+
+### 2026-12-06 (4) · Step 17c PERF.md
+- PERF.md: *Release summary* table of the v1 numbers (regex, keys / values, JSONPath, JSON Lines, table, export, UTF-8 conversion, diff) for v2.0.0; commit hashes filled in for the step 17 / 18 rows. No code changed
+- Next: Martin checks a CSV in a spreadsheet, answers the N-file compare question, says when to release v2.0.0
 
 ### 2026-12-06 (3) · Step 17b export UI; buttons
 - Export dialogs (results → JSON, value → JSON, array / table → CSV), "Convert to UTF-8…" on the encoding error, 5 kittests (ADR 051)
