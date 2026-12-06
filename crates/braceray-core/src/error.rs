@@ -164,6 +164,13 @@ pub enum Error {
         source: io::Error,
     },
 
+    /// Two files can't be compared (one of them is invalid JSON, for example).
+    #[error("Can't compare: {message}")]
+    NotComparable {
+        /// Why, for the user ("File B is not valid JSON: …").
+        message: String,
+    },
+
     /// The OS refused to memory-map the file.
     #[error("Can't map this file (network drive?). Copy it locally. ({source})")]
     Mmap {

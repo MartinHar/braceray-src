@@ -11,11 +11,11 @@
 ## Current status
 | Field | Value |
 |---|---|
-| **Current step** | 16b — Table / grid view |
-| **Status** | ✅ Done |
-| **Current sub-task** | — |
-| **Next action** | Start step 17 (export JSON / CSV) when Martin asks |
-| **Last updated** | 2026-12-04 |
+| **Current step** | 18 — Diff two files (built before 17 at Martin's request, ADR 047) |
+| **Status** | 🟦 In progress |
+| **Current sub-task** | 18b — diff view in the app |
+| **Next action** | App: compare entry, setup page, results page (rowray-like), then perf on the 1 GB pair |
+| **Last updated** | 2026-12-06 |
 | **Last session by** | Claude Code |
 | **Latest version** | [v1.0.1](https://github.com/MartinHar/braceray/releases/tag/v1.0.1) (2026-12-04: regex / keys-values search, JSONPath, bookmarks, JSON Lines, table view) |
 | **CI on `main`** | Run 46250420547 (commit 0d249f4): Windows ✅ macOS ✅ Linux ✅ fixtures + benches ✅ deny ✅ · Release run 46251181812 ✅ |
@@ -57,7 +57,7 @@
 | 16 | NDJSON / JSON Lines | v1 | ✅ | 2026-11-30 | 2026-12-03 | 86ace66 (16a), bc86569 (deps), 6d5bf7a (16b) |
 | 16b | Table / grid view (added 2026-11-29, ADR 037) | v1 | ✅ | 2026-12-04 | 2026-12-04 | b58b532, 3d7c35d (16b-a), 4542572, 9dc26bd (16b-b) |
 | 17 | Export JSON / CSV · release v1.0.0 | v1 | ⬜ | | | |
-| 18 | Diff two files · release v2.0.0 | v2 | ⬜ | | | |
+| 18 | Diff two files · release v2.0.0 | v2 | 🟦 | 2026-12-06 | | |
 | 19 | JSON Schema validation (added 2026-11-29, ADR 039; was 20, ADR 047) | v2.1 | ⬜ | | | |
 | 20 | Type generation (added 2026-11-29, ADR 039; was 21, ADR 047) | v2.1 | ⬜ | | | |
 | 21 | Command-line tool · release v2.1.0 (added 2026-11-29, ADR 039; moved to the end 2026-12-06, ADR 047) | v2.1 | ⬜ | | | |
@@ -916,6 +916,28 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 - Switching a file between JSON and JSON Lines mode discards its cache entry (the mode is in the stamp) and rebuilds.
 
 ---
+
+### Step 18 — Diff two files
+**Status:** 🟦 In progress · **Started:** 2026-12-06 · **Finished:** —
+
+**Plan** (Martin 2026-12-06: "diff two files functionality with screen similar to what we have on rowray"; the results screen follows rowray's compare results in its Native calm layout instead of the step file's two synced tree panes, ADR 048)
+- [x] 18a core `diff/`: options (ignore key order, numbers by value, arrays by index / key field / LCS); canonical subtree hashes (xxh3, whitespace-free, order-free objects) for every stored container, both files in parallel, parallel over the root's children; top-down compare with an explicit stack, equal hashes skipped; entries Added / Removed / Changed / TypeChanged / Reordered with exact counts, stored up to a cap; key-field suggestion; job with progress and cancel
+- [x] 18a export: diff as JSON (entries with paths and values) and as JSON Patch (RFC 6902), streamed to a file
+- [x] 18a tests: unit (23), hash invariance (whitespace, key order, parallel = sequential), proptest oracles (patch round trip with the `json-patch` crate in every array mode; index mode = a reference diff over `serde_json::Value`), generated pair = its manifest in all three modes
+- [ ] 18a bench `diff` (criterion) + 1 GB pair timing
+- [ ] 18b app: compare entry in the sidebar ("a.json vs b.json"), setup page (files A / B, Choose…, swap, options, suggested key field, Compare with progress and Stop), results page (headline, counts, proportion bar, filter chips, Previous / Next with F7 / Shift+F7, table: status, path, A, B, difference ruler), side-by-side values of the selected difference with changed characters marked, Show in A / Show in B, Export…, "Compare with…" from a file
+- [ ] 18b kittest: setup, run, counts, filters, F7 navigation, export
+- [ ] 18c perf: 2 × 1 GB warm, PERF.md; release v2.0.0 only when Martin says so
+
+**Acceptance criteria** (copied from the step file)
+- [ ] `diff_a_1g.json` vs `diff_b_1g.json`: every change in `diff_manifest.json` is reported, and nothing else, in all three array modes where applicable.
+- [ ] Identical files (same content, different whitespace) → "No differences" quickly (root hashes equal).
+- [ ] 2 × 1 GB warm: **< 30 s**, UI responsive, cancellable.
+- [x] Applying the exported JSON Patch to A with a reference implementation (`json-patch` crate on small fixtures) yields B. (proptest, 192 random pairs × 3 array modes, `tests/diff.rs`)
+- [ ] Version **2.0.0** released via the tag workflow; PERF.md updated.
+
+**Quality gates (last run)**
+- [ ] fmt · [ ] clippy · [ ] tests · [ ] cargo deny · [ ] benches
 
 ## Session log
 Newest first. One entry per Claude Code session (keep each entry 3–6 lines).

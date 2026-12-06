@@ -174,7 +174,7 @@ pub fn jsonpath(bytes: &[u8], path: &[PathSegment]) -> String {
 }
 
 /// Appends one decoded key in `format`.
-fn push_key(out: &mut String, name: &str, format: PathFormat) {
+pub(crate) fn push_key(out: &mut String, name: &str, format: PathFormat) {
     match format {
         PathFormat::JsonPath => {
             if is_identifier(name, false) {
