@@ -15,6 +15,11 @@ static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 #[global_allocator]
 static GLOBAL: braceray_app::alloc_stats::Counting = braceray_app::alloc_stats::Counting;
 
+// The inspection server only runs in debug builds (`attach_inspection`); this keeps
+// release builds from warning about an unused dependency.
+#[cfg(not(debug_assertions))]
+use egui_inspection as _;
+
 /// Default address of the debug inspection server (egui_mcp connects here).
 #[cfg(debug_assertions)]
 const INSPECTION_ADDR: &str = "127.0.0.1:5719";

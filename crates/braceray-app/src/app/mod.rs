@@ -114,6 +114,8 @@ pub struct BracerayApp {
     /// The comparison shown instead of the active file.
     pub compare_active: Option<usize>,
     next_compare_id: u64,
+    /// Repaints for a moment after the window size changes (I-024).
+    resize_repaint: crate::titlebar::ResizeRepaint,
 }
 
 impl Default for BracerayApp {
@@ -183,6 +185,7 @@ impl BracerayApp {
             compares: Vec::new(),
             compare_active: None,
             next_compare_id: 0,
+            resize_repaint: crate::titlebar::ResizeRepaint::default(),
         }
     }
 
@@ -450,7 +453,9 @@ impl BracerayApp {
 impl eframe::App for BracerayApp {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         self.set_cpu_usage(frame.info().cpu_usage);
-        // macOS: show the frame drawn after a zoom at once, not the old one scaled (ADR 050).
+        // Show the frame drawn after a zoom or full screen at once, not the old one scaled
+        // (ADR 050).
+        self.resize_repaint.frame(ui.ctx());
         match crate::titlebar::settle_resize(frame) {
             crate::titlebar::Resize::Idle => {}
             crate::titlebar::Resize::Settled => {

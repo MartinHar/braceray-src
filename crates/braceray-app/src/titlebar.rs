@@ -16,6 +16,7 @@
 //! that event doesn't come, and the window keeps showing the old frame scaled up until
 //! some later repaint.
 
+use eframe::egui;
 use raw_window_handle::HasWindowHandle;
 
 /// Centres the traffic lights in a strip `height` points tall at the top of the window,
@@ -31,6 +32,45 @@ pub fn place_traffic_lights(window: &impl HasWindowHandle, height: f64, left: f6
     {
         let _ = (window, height, left);
         false
+    }
+}
+
+/// Keeps painting for a moment after the window changes size or enters / leaves full
+/// screen. macOS animates those with a snapshot, and a frame painted while it runs can
+/// be the last one until the next input: the window then shows the scaled snapshot.
+#[derive(Debug, Default)]
+pub struct ResizeRepaint {
+    last: Option<(egui::Rect, bool)>,
+    until: Option<std::time::Instant>,
+}
+
+impl ResizeRepaint {
+    /// How long to keep painting after the last change (longer than macOS's animations).
+    pub const SETTLE: std::time::Duration = std::time::Duration::from_millis(1500);
+
+    /// Call every frame. Returns `true` while it keeps the app repainting.
+    pub fn frame(&mut self, ctx: &egui::Context) -> bool {
+        let now = ctx.input(|i| {
+            let v = i.viewport();
+            (
+                v.outer_rect.unwrap_or_else(|| i.content_rect()),
+                v.fullscreen.unwrap_or(false),
+            )
+        });
+        if self.last.is_some_and(|l| l != now) {
+            self.until = Some(std::time::Instant::now() + Self::SETTLE);
+        }
+        self.last = Some(now);
+        match self.until {
+            Some(t) if std::time::Instant::now() < t => {
+                ctx.request_repaint_after(std::time::Duration::from_millis(16));
+                true
+            }
+            _ => {
+                self.until = None;
+                false
+            }
+        }
     }
 }
 
@@ -67,7 +107,7 @@ mod macos {
     use objc2::msg_send;
     use objc2::rc::Retained;
     use objc2::runtime::{AnyClass, AnyObject};
-    use objc2_app_kit::{NSView, NSWindow, NSWindowButton};
+    use objc2_app_kit::{NSView, NSWindow, NSWindowButton, NSWindowStyleMask};
     use objc2_foundation::{NSPoint, NSRect};
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
@@ -161,8 +201,13 @@ mod macos {
         state
     }
 
-    /// Moves the title-bar container and the buttons of `w` (main thread).
+    /// Moves the title-bar container and the buttons of `w` (main thread). Not in full
+    /// screen: there the title bar lives in a separate window macOS slides down on hover,
+    /// and moving it would push the buttons out of sight.
     pub(super) fn place_in(w: &NSWindow, height: f64, left: f64) -> bool {
+        if w.styleMask().contains(NSWindowStyleMask::FullScreen) {
+            return false;
+        }
         let Some(close) = w.standardWindowButton(NSWindowButton::CloseButton) else {
             return false;
         };
@@ -203,5 +248,39 @@ mod macos {
             x += STEP;
         }
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn frame(ctx: &egui::Context, watch: &mut ResizeRepaint, w: f32) -> bool {
+        let raw = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(w, 600.0),
+            )),
+            ..Default::default()
+        };
+        ctx.begin_pass(raw);
+        let busy = watch.frame(ctx);
+        ctx.end_pass().textures_delta.clear();
+        busy
+    }
+
+    #[test]
+    fn repaints_only_after_a_size_change() {
+        let ctx = egui::Context::default();
+        let mut watch = ResizeRepaint::default();
+        assert!(!frame(&ctx, &mut watch, 800.0), "first frame is no change");
+        assert!(!frame(&ctx, &mut watch, 800.0));
+        assert!(frame(&ctx, &mut watch, 1400.0), "the window grew");
+        assert!(
+            frame(&ctx, &mut watch, 1400.0),
+            "keeps painting while it settles"
+        );
+        watch.until = Some(std::time::Instant::now());
+        assert!(!frame(&ctx, &mut watch, 1400.0), "stops after SETTLE");
     }
 }

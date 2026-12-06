@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - macOS: after maximising the window (green button or a double-click on the toolbar), the content showed blurry at the old size for a few seconds before it redrew.
+- macOS: in full screen the window buttons no longer stay hidden at the top edge, so the window can leave full screen again.
 
 ## [1.0.1] - 2026-12-04
 
