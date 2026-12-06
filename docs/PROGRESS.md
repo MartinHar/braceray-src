@@ -14,7 +14,7 @@
 | **Current step** | 17 — Export JSON / CSV, convert to UTF-8 (after 18, ADR 047; release v2.0.0 with both) |
 | **Status** | 🟦 In progress |
 | **Current sub-task** | 17b, 17c (PERF.md summary) done; only the release v2.0.0 left |
-| **Next action** | Martin: open an exported CSV in Excel / Numbers / LibreOffice (last open criterion), answer the N-file compare question; then v2.0.0 when Martin says so |
+| **Next action** | Martin: release v2.0.0 now, or build step 22 (compare up to 5 files) first? Every step 17 / 18 criterion except the release is done |
 | **Last updated** | 2026-12-06 |
 | **Last session by** | Claude Code |
 | **Latest version** | [v1.0.1](https://github.com/MartinHar/braceray/releases/tag/v1.0.1) (2026-12-04: regex / keys-values search, JSONPath, bookmarks, JSON Lines, table view) |
@@ -31,7 +31,7 @@
 - [x] 2026-11-29 · Step 20 (planned; now step 19, ADR 047) · JSON Schema validation wants the `jsonschema` crate (MIT, default features off) as a new core dependency · OK to add it when step 20 starts? Not blocking now; fallback is a built-in validator for a keyword subset · Resolved 2026-11-30: Martin OK'd it ("ok for everything")
 - [x] 2026-11-30 · Release · Freezr layout (ADR 042, 25e938e) + freeware license (ADR 043, d0f3003) · Resolved: private `braceray-src` (full history, tags, release copies); public `MartinHar/braceray` = one downloads-only commit 6585b74, v0.1.0 / v0.2.0 tags moved there (same releases, files and download counts), private vulnerability reporting on. Left for Martin: delete the archived `braceray-releases` (needs `delete_repo` scope); optionally delete the public repo's 31 old CI runs / 9 artifacts (Actions tab) and turn Actions off there
 - [x] 2026-12-04 · Step 16b · The TSV paste criterion needs LibreOffice (not installed here) · Please select a block of cells in the table (Shift+click), Cmd+C, and paste into LibreOffice or Numbers: cells with tabs / line breaks / quotes / non-ASCII text should land in one cell each. Not blocking step 17 · Resolved: Martin checked the step: "all is good"
-- [ ] 2026-12-06 · Step 18 follow-up · Martin asked about comparing up to 5 files · Proposal in the session reply: keep pairwise diff, add a "baseline vs others" mode (A against B…E, 5 files max) with a per-file column of change counts; N-way merge-style diff not recommended · Which option, and should it go before or after v2.0.0?
+- [x] 2026-12-06 · Step 18 follow-up · Martin asked about comparing up to 5 files · Proposal in the session reply: keep pairwise diff, add a "baseline vs others" mode (A against B…E, 5 files max) with a per-file column of change counts; N-way merge-style diff not recommended · Which option, and should it go before or after v2.0.0? · Resolved: Martin OK'd "baseline vs others" (ADR 052, step 22). Timing still open: before or after v2.0.0
 <!-- Format: - [ ] YYYY-MM-DD · Step NN · question or blocker · what you need from me -->
 
 ---
@@ -62,8 +62,9 @@
 | 19 | JSON Schema validation (added 2026-11-29, ADR 039; was 20, ADR 047) | v2.1 | ⬜ | | | |
 | 20 | Type generation (added 2026-11-29, ADR 039; was 21, ADR 047) | v2.1 | ⬜ | | | |
 | 21 | Command-line tool · release v2.1.0 (added 2026-11-29, ADR 039; moved to the end 2026-12-06, ADR 047) | v2.1 | ⬜ | | | |
+| 22 | Compare up to 5 files: baseline vs others (added 2026-12-06, ADR 052; timing open) | v2.1 | ⬜ | | | |
 
-**MVP:** 12 / 12 · **v1:** 6 / 7 · **v2:** 0 / 1 · **v2.1:** 0 / 3
+**MVP:** 12 / 12 · **v1:** 6 / 7 · **v2:** 0 / 1 · **v2.1:** 0 / 4
 
 ### MVP time estimate (made 2026-11-25, after step 01)
 About **15–20 working sessions** for steps 02–12, or **2–4 calendar weeks**. At 1–2 sessions a day it's about 2–3 weeks; at a few sessions a week, about 5–6. Step 01 took one session. Update this when real numbers differ.
@@ -940,7 +941,7 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 **Acceptance criteria** (copied from the step file)
 - [x] Exporting 1,000,000 matched records from the 2 GB file runs at ≥ 500 MB/s of output in original format, and the output parses with serde as a valid array / NDJSON. (1,225,761 records, 2,362 MB/s warm; array, JSON Lines and minified outputs read back by serde)
 - [x] Pretty/minified exports re-parse to the same values. (`export::json` tests: every layout × style × path wrapper, full and adaptive index)
-- [ ] CSV from `orders` (array of objects) opens in LibreOffice/Excel with correct Unicode, quotes and newlines; a CSV parser round-trip test (`csv` crate as oracle) passes.
+- [x] CSV from `orders` (array of objects) opens in LibreOffice/Excel with correct Unicode, quotes and newlines; a CSV parser round-trip test (`csv` crate as oracle) passes. (oracle tests in 17a; Martin opened an `orders_100m` CSV in a spreadsheet 2026-12-06: "ok")
 - [x] Cancel removes the partial file; disk-full errors are reported clearly. (17a core tests; in the app Stop drops the job → `write_file` removes the part file, notice "Export stopped. No file was written.")
 - [x] "Convert to UTF-8…" turns every UTF-16 / UTF-32 fixture (`tests/fixtures/encoding`) into UTF-8 that equals the oracle (`String::from_utf16` / manual UTF-32 decode) and opens it; a generated 1 GB UTF-16 file converts with flat memory, progress and Cancel (partial file removed). (fixtures + 1 GB in 17a core; opening in the app: kittest `utf16_file_converts_and_opens`)
 - [ ] Version bumped to ~~1.0.0~~ **2.0.0** (Martin 2026-12-06: one release with step 18), CHANGELOG updated, release via the tag workflow, PERF.md updated with v1 numbers (regex, JSONPath, export).
@@ -950,7 +951,7 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 
 **Known limitations**
 - `tab.rs` is 509 lines (two fields for export / convert), slightly over the ~500 guideline.
-- The CSV in LibreOffice / Excel check needs Martin (no LibreOffice here).
+- ~~The CSV in LibreOffice / Excel check needs Martin (no LibreOffice here).~~ Resolved 2026-12-06: Martin checked it, ok.
 
 ### Step 18 — Diff two files
 **Status:** 🟦 In progress · **Started:** 2026-12-06 · **Finished:** —
@@ -983,6 +984,11 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 
 ## Session log
 Newest first. One entry per Claude Code session (keep each entry 3–6 lines).
+
+### 2026-12-06 (5) · CSV check, N-file compare decision
+- Martin pushed `main`; local release `.app` built at `target/local-app/Braceray.app`
+- Martin: CSV in a spreadsheet ok → step 17 criterion ticked; "baseline vs others" compare of up to 5 files OK'd → step 22, ADR 052
+- Next: Martin decides v2.0.0 now or after step 22
 
 ### 2026-12-06 (4) · Step 17c PERF.md
 - PERF.md: *Release summary* table of the v1 numbers (regex, keys / values, JSONPath, JSON Lines, table, export, UTF-8 conversion, diff) for v2.0.0; commit hashes filled in for the step 17 / 18 rows. No code changed
