@@ -44,11 +44,17 @@ fn main() -> eframe::Result {
         }
     });
 
+    // `braceray --compare a.json b.json`: a comparison of the two files (step 18).
+    let compare: Option<(PathBuf, PathBuf)> = args
+        .iter()
+        .position(|a| a == "--compare")
+        .and_then(|i| Some((args.get(i + 1)?.into(), args.get(i + 2)?.into())));
     // `braceray [file]`: the first argument that isn't a flag is opened.
     let file: Option<PathBuf> = args
         .into_iter()
         .find(|a| !a.to_string_lossy().starts_with("--"))
-        .map(PathBuf::from);
+        .map(PathBuf::from)
+        .filter(|_| compare.is_none());
 
     // macOS Finder "Open With" / double-click arrives as an Apple Event, not as an argument.
     braceray_app::open_requests::install();
@@ -84,6 +90,9 @@ fn main() -> eframe::Result {
             app.use_native_titlebar();
             if let Some(file) = file {
                 app.open_path(file);
+            }
+            if let Some((a, b)) = compare {
+                app.new_compare(Some(a), Some(b));
             }
             Ok(Box::new(app))
         }),

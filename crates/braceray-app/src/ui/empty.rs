@@ -11,6 +11,8 @@ use crate::theme;
 pub const DROP_HINT: &str = "Drop a JSON file here";
 /// Label of the primary button.
 pub const OPEN: &str = "Open file…";
+/// Label of the compare link.
+pub const COMPARE: &str = "Compare two files…";
 
 /// Draws the empty state.
 pub fn show(ui: &mut egui::Ui, actions: &mut Vec<Action>) {
@@ -36,6 +38,10 @@ pub fn show(ui: &mut egui::Ui, actions: &mut Vec<Action>) {
                 .size(theme::fonts::SMALL_SIZE)
                 .color(t.faint),
         );
+        ui.add_space(14.0);
+        if text_button(ui, COMPARE).clicked() {
+            actions.push(Action::NewCompare(None, None));
+        }
     });
 }
 

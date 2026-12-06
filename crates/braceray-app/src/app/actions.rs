@@ -34,7 +34,7 @@ impl BracerayApp {
     }
 
     pub(super) fn apply(&mut self, ctx: &egui::Context, action: Action) {
-        if self.apply_copy(ctx, &action) {
+        if self.apply_copy(ctx, &action) || self.apply_compare(&action) {
             return;
         }
         match action {
@@ -43,6 +43,7 @@ impl BracerayApp {
             Action::Focus(i) if i < self.tabs.len() => {
                 self.active = i;
                 self.show_settings = false;
+                self.compare_active = None;
             }
             Action::Close(i) if i < self.tabs.len() => {
                 // Dropping the tab drops its job handle, which cancels the job.
@@ -135,7 +136,9 @@ impl BracerayApp {
             Action::ToggleShortcuts => self.show_shortcuts = !self.show_shortcuts,
             Action::ToggleAbout => self.about.open = !self.about.open,
             Action::GoTo => {
-                if self.active_tab().is_some_and(|t| t.tree.is_some()) {
+                if self.compare_active.is_none()
+                    && self.active_tab().is_some_and(|t| t.tree.is_some())
+                {
                     self.goto.get_or_insert_with(GoToDialog::default);
                 }
             }
@@ -208,6 +211,10 @@ impl BracerayApp {
             Action::OpenExternal(path) => open_external(&path),
             Action::Bookmark(b) => self.apply_bookmark(ctx, b),
             Action::Focus(_) | Action::Close(_) => {}
+            Action::NewCompare(..)
+            | Action::FocusCompare(_)
+            | Action::CloseCompare(_)
+            | Action::ShowInFile(..) => {} // apply_compare
             Action::CopyPath(_)
             | Action::CopyValue(_)
             | Action::CopyKey

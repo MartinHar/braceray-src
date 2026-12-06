@@ -163,6 +163,8 @@ pub struct OpenDocument {
     pub opened: Instant,
     /// Time from opening to the first frame with tree rows.
     pub first_rows: Option<Duration>,
+    /// A value to show once the tree is ready (the compare page's "Show in A").
+    pub pending_reveal: Option<braceray_core::nav::Span>,
     group_size: u64,
     preview_job: Option<JobHandle<(), Arc<Preview>>>,
     preview_started: bool,
@@ -197,6 +199,7 @@ impl OpenDocument {
             json_lines: false,
             opened: Instant::now(),
             first_rows: None,
+            pending_reveal: None,
             group_size: env.group_size,
             preview_job: None,
             preview_started: false,
@@ -277,6 +280,15 @@ impl OpenDocument {
             tree.poll(repaint);
             self.panes.update(tree, repaint);
             self.selection = tree.selected_spans().map(|(_, value)| value.start);
+        }
+        if let Some(tree) = &self.tree
+            && matches!(self.state, TabState::Ready { .. })
+            && let Some(span) = self.pending_reveal.take()
+        {
+            if let Some(raw) = self.panes.raw.as_mut() {
+                raw.reveal(tree, span, repaint);
+            }
+            self.panes.locate(tree, span.start, repaint);
         }
         self.search_poll(repaint);
         self.bookmarks.poll();

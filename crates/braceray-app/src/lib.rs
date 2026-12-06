@@ -3,6 +3,7 @@
 pub mod alloc_stats;
 mod app;
 pub mod bookmarks;
+pub mod compare;
 pub mod copy_job;
 pub mod crash;
 pub mod format;

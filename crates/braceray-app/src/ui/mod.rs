@@ -6,6 +6,7 @@ pub mod banner;
 pub mod body;
 pub mod bookmarks;
 pub mod breadcrumb;
+pub mod compare;
 pub mod copy_guard;
 pub mod debug_overlay;
 pub mod empty;
@@ -128,6 +129,14 @@ pub enum Action {
     CopyCells,
     /// The table's "Only rows with matches" toggle.
     TableOnlyMatches(bool),
+    /// Start a comparison of two files (either may be chosen on the setup page).
+    NewCompare(Option<PathBuf>, Option<PathBuf>),
+    /// Show comparison `n`.
+    FocusCompare(usize),
+    /// Close comparison `n`.
+    CloseCompare(usize),
+    /// Open (or focus) a file and show this value in it.
+    ShowInFile(PathBuf, braceray_core::nav::Span),
 }
 
 pub use crate::settings::PaneMode;

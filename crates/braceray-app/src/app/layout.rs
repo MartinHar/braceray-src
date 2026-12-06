@@ -48,6 +48,22 @@ fn hline(ui: &egui::Ui, y: f32, x: egui::Rangef, color: egui::Color32) {
         .hline(x, y, egui::Stroke::new(1.0, color));
 }
 
+/// Toolbar title and subtitle of a comparison.
+fn compare_heading(view: &crate::compare::CompareView) -> (String, String) {
+    let sub = if let Some(p) = view.progress() {
+        format!("Comparing… {:.0} %", p * 100.0)
+    } else if let (true, Some(o)) = (view.show_results, &view.outcome) {
+        match o.diff.counts.total() {
+            0 => "No differences".to_owned(),
+            1 => "1 difference".to_owned(),
+            n => format!("{} differences", crate::format::group_digits(n)),
+        }
+    } else {
+        "Compare two files".to_owned()
+    };
+    (view.title(), sub)
+}
+
 fn remember(ui: &egui::Ui, slot: &mut f32, size: f32) -> bool {
     if (size - *slot).abs() < 0.5 || ui.input(|i| i.pointer.any_down()) {
         return false;
@@ -91,6 +107,7 @@ impl BracerayApp {
                         0.0
                     },
                     history: &self.settings.search_history,
+                    compare: self.active_compare().map(compare_heading),
                 };
                 ui::toolbar::show(ui, &cx, &mut self.search, actions);
             })
@@ -98,10 +115,9 @@ impl BracerayApp {
             .rect;
         hline(ui, toolbar.bottom() - 0.5, toolbar.x_range(), t.line);
         self.run_search(ui.ctx(), repaint);
-        if !self.show_settings {
+        let compare = self.compare_active.filter(|&c| c < self.compares.len());
+        if !self.show_settings && compare.is_none() {
             self.path_bar(ui, &t, actions);
-        }
-        if !self.show_settings {
             self.results_panel(ui, &t, repaint, actions);
         }
         let active = self.active;
@@ -112,6 +128,13 @@ impl BracerayApp {
                     ui::settings_page::show(ui, &mut self.settings, self.cache_info, actions);
                 });
             return 0;
+        }
+        if let Some(c) = compare {
+            let view = &mut self.compares[c];
+            return egui::CentralPanel::default()
+                .frame(egui::Frame::new().fill(t.bg))
+                .show(ui, |ui| ui::compare::show(ui, view, repaint, actions))
+                .inner;
         }
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(t.bg))
@@ -156,6 +179,8 @@ impl BracerayApp {
                         .tabs
                         .get(self.active)
                         .is_some_and(|t| t.panes.focus == crate::panes::Pane::Bookmarks),
+                    compares: &self.compares,
+                    compare_active: self.compare_active,
                 };
                 ui::sidebar::show(ui, &cx, &mut self.bookmark_panel, actions);
             });

@@ -15,6 +15,7 @@ use crate::theme;
 
 mod actions;
 mod bookmarks;
+mod compare;
 mod copy;
 mod input;
 mod layout;
@@ -107,6 +108,11 @@ pub struct BracerayApp {
     bookmark_file: Option<crate::bookmarks::file::BookmarkFile>,
     /// Rename / drag state of the bookmark list.
     pub bookmark_panel: ui::bookmarks::PanelState,
+    /// Comparisons (step 18), listed under the open files.
+    pub compares: Vec<crate::compare::CompareView>,
+    /// The comparison shown instead of the active file.
+    pub compare_active: Option<usize>,
+    next_compare_id: u64,
 }
 
 impl Default for BracerayApp {
@@ -173,6 +179,9 @@ impl BracerayApp {
             bookmark_path,
             bookmark_file: None,
             bookmark_panel: ui::bookmarks::PanelState::default(),
+            compares: Vec::new(),
+            compare_active: None,
+            next_compare_id: 0,
         }
     }
 
@@ -359,6 +368,7 @@ impl BracerayApp {
             ctx.request_repaint_after(crate::tab::CHANGE_CHECK_EVERY);
         }
         self.update_tables();
+        self.poll_compares(ctx);
         self.poll_copies(ctx);
         self.poll_background();
         self.bookmarks_frame(&repaint);
@@ -405,6 +415,7 @@ impl BracerayApp {
 
     fn open_now(&mut self, path: &Path) {
         self.show_settings = false;
+        self.compare_active = None;
         let key = canonical_key(path);
         if let Some(i) = self.tabs.iter().position(|t| t.key == key) {
             self.active = i;

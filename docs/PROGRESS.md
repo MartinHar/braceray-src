@@ -13,8 +13,8 @@
 |---|---|
 | **Current step** | 18 — Diff two files (built before 17 at Martin's request, ADR 047) |
 | **Status** | 🟦 In progress |
-| **Current sub-task** | 18b — diff view in the app |
-| **Next action** | App: compare entry, setup page, results page (rowray-like), then perf on the 1 GB pair |
+| **Current sub-task** | 18c — waiting for Martin: look at the compare screen; v2.0.0 release decision |
+| **Next action** | Martin tries `Compare two files` (sidebar button next to +); release v2.0.0 only when Martin says so, then step 17 |
 | **Last updated** | 2026-12-06 |
 | **Last session by** | Claude Code |
 | **Latest version** | [v1.0.1](https://github.com/MartinHar/braceray/releases/tag/v1.0.1) (2026-12-04: regex / keys-values search, JSONPath, bookmarks, JSON Lines, table view) |
@@ -111,7 +111,7 @@ Fill in with real measurements (details and machine info in `docs/PERF.md`). Mar
 | Open as table (2 GB, warm, sampled) | < 200 ms | app: key press → first cell 110–112 ms (pretty) / 53 ms (minified), logs_1g 112 ms, 1,000 columns 120 ms; core 114 / 189 ms | M3P | 16b | ✅ |
 | Table scrolling p99 frame time | < 16 ms | 2.45 M rows: drags p99 2.4–2.5 ms, horizontal 0.9 ms; minified 6.9 ms; 1,000 columns horizontal 1.2 ms | M3P | 16b | ✅ |
 | Table sort 2.45 M rows | < 3 s numeric / < 5 s string | core: 124 ms (`total`) / 101 ms (`uuid`); cancel 0.3 ms | M3P | 16b | ✅ |
-| Diff 2 × 1 GB, warm | < 30 s | core: 0.62 s by index, 1.17 s by key `id`, 0.55 s LCS mode; identical files 0.30 s (indexes built) | M3P | 18 | ✅ (core; app check pending) |
+| Diff 2 × 1 GB, warm | < 30 s | core: 0.62 s by index, 1.17 s by key `id`, 0.55 s LCS mode; identical files 0.30 s (indexes built) · app: 0.67 / 1.28 / 0.68 s click → results, longest frame 2.7 ms | M3P | 18 | ✅ |
 
 ---
 
@@ -925,23 +925,36 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 - [x] 18a export: diff as JSON (entries with paths and values) and as JSON Patch (RFC 6902), streamed to a file
 - [x] 18a tests: unit (23), hash invariance (whitespace, key order, parallel = sequential), proptest oracles (patch round trip with the `json-patch` crate in every array mode; index mode = a reference diff over `serde_json::Value`), generated pair = its manifest in all three modes
 - [x] 18a 1 GB pair timing (`tests/diff_big.rs`, ignored, release): index 0.62 s, key `id` 1.17 s, LCS 0.55 s (root over the LCS limit → index), A vs A 0.30 s; all 1,000 manifest changes, nothing else
-- [ ] 18a criterion bench `diff` on the 100 MB pair
-- [ ] 18b app: compare entry in the sidebar ("a.json vs b.json"), setup page (files A / B, Choose…, swap, options, suggested key field, Compare with progress and Stop), results page (headline, counts, proportion bar, filter chips, Previous / Next with F7 / Shift+F7, table: status, path, A, B, difference ruler), side-by-side values of the selected difference with changed characters marked, Show in A / Show in B, Export…, "Compare with…" from a file
-- [ ] 18b kittest: setup, run, counts, filters, F7 navigation, export
-- [ ] 18c perf: 2 × 1 GB warm, PERF.md; release v2.0.0 only when Martin says so
+- [x] 18a criterion bench `diff` on the 100 MB pair (`benches/diff.rs`: position 51 ms, key 101 ms, best match 51 ms, identical 28 ms)
+- [x] 18b app: compare entry in the sidebar ("a.json vs b.json"), setup page (files A / B, Choose…, swap, options, suggested key field, Compare with progress and Stop), results page (headline, counts, proportion bar, filter chips, Previous / Next with F7 / Shift+F7, table: status, path, A, B, difference ruler), side-by-side values of the selected difference with changed characters marked, Show in A / Show in B, Export…, "Compare with…" from a file
+- [x] 18b kittest: setup, run, counts, filters, F7 navigation, export (`tests/compare.rs`, 6 tests: setup + swap, counts by key + chips + F7 / Next / Shift+F7, Show in A selects the value, identical files, sidebar compare button + × + Ctrl/Cmd+W, patch export + refusing to overwrite a compared file)
+- [x] 18b 2 × 1 GB in the app (`tests/compare_big.rs`, ignored, release): index 0.67 s, key `id` 1.28 s, LCS 0.68 s from click to results; longest frame 2.7 ms (was 151 ms: row paths built a 1 GB array's checkpoint table on the UI thread → rows now built on a worker); Stop ends the run at once; indexing both 2.4 s
+- [x] 18c perf: 2 × 1 GB warm in the app, PERF.md
+- [ ] release v2.0.0 — only when Martin says so (also: should v2.0.0 wait for step 17 export?)
 
 **Acceptance criteria** (copied from the step file)
 - [x] `diff_a_1g.json` vs `diff_b_1g.json`: every change in `diff_manifest.json` is reported, and nothing else, in all three array modes where applicable. (`tests/diff_big.rs`; LCS mode compares the 1M-element root by index, as specified)
-- [ ] Identical files (same content, different whitespace) → "No differences" quickly (root hashes equal).
-- [ ] 2 × 1 GB warm: **< 30 s**, UI responsive, cancellable.
+- [x] Identical files (same content, different whitespace) → "No differences" quickly (root hashes equal). (kittest `identical_files_say_so`: reformatted + keys reordered → "The files are the same"; 1 GB A vs A 0.30 s in core)
+- [x] 2 × 1 GB warm: **< 30 s**, UI responsive, cancellable. (app, release: ≤ 1.3 s in all three modes, longest frame 2.7 ms, Stop checked; `tests/compare_big.rs`)
 - [x] Applying the exported JSON Patch to A with a reference implementation (`json-patch` crate on small fixtures) yields B. (proptest, 192 random pairs × 3 array modes, `tests/diff.rs`)
 - [ ] Version **2.0.0** released via the tag workflow; PERF.md updated.
 
-**Quality gates (last run)**
-- [ ] fmt · [ ] clippy · [ ] tests · [ ] cargo deny · [ ] benches
+**Quality gates (last run)** 2026-12-06
+- [x] fmt · [x] clippy (workspace, all targets) · [x] tests: 520 passed, 0 failed, 17 ignored · [x] cargo deny · [x] benches `--quick` (no slowdown > 10 % except `jsonpath_filter_100m/length` +12 %, p = 0.10, unchanged code → noise)
+
+**Known limitations**
+- `tab.rs` (546), `app/mod.rs` (508) and `ui/sidebar.rs` (502) are slightly over the ~500-line guideline after small additions; split when next touched.
+- The comparison has no "Compare with…" in the tree's context menu; the sidebar's compare button takes the visible file as A instead.
 
 ## Session log
 Newest first. One entry per Claude Code session (keep each entry 3–6 lines).
+
+### 2026-12-06 · Step 18 diff: core + app (rowray-style compare screen)
+- Roadmap: CLI moved to step 21, diff (18) before export (17) (ADR 047). Core `diff/` (canonical xxh3 subtree hashes with a per-run random seed, position / key / best-match arrays, JSON and JSON Patch export), proptests + 1 GB manifest check (0.55–1.17 s)
+- App: sidebar "a.json vs b.json" items + compare button, setup page, results page (headline, chips, proportion bar, F7 navigation, virtualized table with difference ruler, side-by-side detail with changed parts, Show in A / B, Export…), drop files on the setup page, `braceray --compare a b`; ADR 048
+- Found and fixed with the 1 GB app test: a 151 ms frame (row paths built the 1 GB array's checkpoint table on the UI thread) → row texts on a worker, longest frame 2.7 ms
+- Tests 520 passed / 0 failed / 17 ignored; fmt, clippy, deny, benches OK. Commits: 13fe212, 0abd5e1, 1ba7c6d, f9c1f27, + this session's app commit
+- Next: Martin tries the compare screen; decide on v2.0.0 (now or after step 17)
 
 ### 2026-12-04 (3) · Release v1.0.1
 - Martin: "all is good", make a release, version 1.0.1 → workspace 1.0.1 (from 0.2.0; Martin chose the number), CHANGELOG `[Unreleased]` → `[1.0.1] - 2026-12-04`, README "(next release)" marks removed (both copies), bug-report placeholder 1.0.1

@@ -34,8 +34,12 @@ impl BracerayApp {
             if i.consume_shortcut(&open) {
                 actions.push(Action::OpenDialog);
             }
-            if i.consume_shortcut(&close) && !self.tabs.is_empty() {
-                actions.push(Action::Close(self.active));
+            if i.consume_shortcut(&close) {
+                if let Some(c) = self.compare_active {
+                    actions.push(Action::CloseCompare(c));
+                } else if !self.tabs.is_empty() {
+                    actions.push(Action::Close(self.active));
+                }
             }
             if i.consume_shortcut(&goto) {
                 actions.push(Action::GoTo);
@@ -92,6 +96,16 @@ impl BracerayApp {
             }
         });
         let typing = ctx.egui_wants_keyboard_input();
+        if !typing && let Some(view) = self.compare_active.and_then(|c| self.compares.get_mut(c)) {
+            ctx.input_mut(|i| {
+                if i.consume_shortcut(&KeyboardShortcut::new(Modifiers::SHIFT, Key::F7)) {
+                    view.step(false);
+                }
+                if i.consume_shortcut(&KeyboardShortcut::new(Modifiers::NONE, Key::F7)) {
+                    view.step(true);
+                }
+            });
+        }
         let help = ctx.input(|i| {
             i.events
                 .iter()
@@ -113,6 +127,7 @@ impl BracerayApp {
                 .collect();
             (!i.raw.hovered_files.is_empty(), dropped)
         });
+        let dropped = self.drop_on_compare(dropped);
         actions.extend(dropped.into_iter().map(Action::Open));
         // Files the OS asked us to open (macOS Finder, I-007).
         actions.extend(crate::open_requests::take().into_iter().map(Action::Open));
@@ -133,7 +148,11 @@ impl BracerayApp {
             painter.text(
                 rect.center(),
                 egui::Align2::CENTER_CENTER,
-                "Drop to open",
+                if self.compare_setup_shown() {
+                    "Drop to compare"
+                } else {
+                    "Drop to open"
+                },
                 egui::FontId::proportional(28.0),
                 accent,
             );

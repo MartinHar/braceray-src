@@ -43,6 +43,10 @@ pub enum Icon {
     Plus,
     /// Circle with a question mark, help.
     Help,
+    /// Two sheets side by side, a comparison of two files.
+    Compare,
+    /// Two opposite arrows, swap A and B.
+    Swap,
 }
 
 /// Point `(x, y)` of the 16-unit grid inside `r`.
@@ -103,6 +107,24 @@ pub fn paint(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
         Icon::Close => {
             line(p, r, &[(4.5, 4.5), (11.5, 11.5)], s);
             line(p, r, &[(11.5, 4.5), (4.5, 11.5)], s);
+        }
+        Icon::Compare => {
+            closed(p, r, &[(2.0, 2.5), (7.0, 2.5), (7.0, 13.5), (2.0, 13.5)], s);
+            closed(
+                p,
+                r,
+                &[(9.0, 2.5), (14.0, 2.5), (14.0, 13.5), (9.0, 13.5)],
+                s,
+            );
+            line(p, r, &[(3.8, 6.0), (5.2, 6.0)], s);
+            line(p, r, &[(10.8, 6.0), (12.2, 6.0)], s);
+            line(p, r, &[(10.8, 9.5), (12.2, 9.5)], s);
+        }
+        Icon::Swap => {
+            line(p, r, &[(2.5, 5.5), (13.0, 5.5)], s);
+            line(p, r, &[(10.0, 2.5), (13.0, 5.5), (10.0, 8.5)], s);
+            line(p, r, &[(13.5, 10.5), (3.0, 10.5)], s);
+            line(p, r, &[(6.0, 7.5), (3.0, 10.5), (6.0, 13.5)], s);
         }
         Icon::Braces => {
             for side in [1.0f32, -1.0] {

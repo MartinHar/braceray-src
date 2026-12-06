@@ -144,8 +144,20 @@ pub struct Tokens {
     pub punct: Color32,
     /// Errors (invalid JSON, failed search).
     pub error: Color32,
-    /// Warnings (file changed on disk).
+    /// Warnings (file changed on disk); also changed values in a diff.
     pub warn: Color32,
+    /// Diff: changed values (text and symbols).
+    pub changed: Color32,
+    /// Diff: values only in B (text and symbols).
+    pub added: Color32,
+    /// Diff: values only in A.
+    pub removed: Color32,
+    /// Diff: background of an added row (translucent).
+    pub added_bg: Color32,
+    /// Diff: background of a removed row (translucent).
+    pub removed_bg: Color32,
+    /// Diff: background of a changed value (translucent).
+    pub changed_bg: Color32,
 }
 
 const fn hex(rgb: u32) -> Color32 {
@@ -198,6 +210,12 @@ impl Tokens {
                 punct: hex(0x8d97a3),
                 error: hex(0xf87171),
                 warn: hex(0xfbbf24),
+                changed: hex(0xfbbf24),
+                added: hex(0x7ee08f),
+                removed: hex(0xff8f8a),
+                added_bg: alpha(hex(0x3fb950), 0.14),
+                removed_bg: alpha(hex(0xf85149), 0.14),
+                changed_bg: alpha(hex(0xfbbf24), 0.14),
             }
         } else {
             Tokens {
@@ -229,6 +247,12 @@ impl Tokens {
                 punct: hex(0x626a75),
                 error: hex(0xb91c1c),
                 warn: hex(0xb45309),
+                changed: hex(0x93410a),
+                added: hex(0x1a7334),
+                removed: hex(0xb42318),
+                added_bg: alpha(hex(0x2da44e), 0.12),
+                removed_bg: alpha(hex(0xe5534b), 0.11),
+                changed_bg: alpha(hex(0xf59e0b), 0.16),
             }
         };
         // Keep syntax colours out of the accent's way.
@@ -299,6 +323,24 @@ impl Tokens {
         add(&status, &notices);
         add(&segment, &[("seg_on", self.seg_on)]);
         add(&[("muted", self.muted)], &[("field", self.field)]);
+        // Diff rows: status and values on their tints, and on plain rows.
+        let diff_text = [
+            ("added", self.added),
+            ("removed", self.removed),
+            ("changed", self.changed),
+            ("text", self.text),
+            ("muted", self.muted),
+        ];
+        add(
+            &diff_text,
+            &[
+                ("bg", self.bg),
+                ("added_bg", over(self.added_bg)),
+                ("removed_bg", over(self.removed_bg)),
+                ("changed_bg", over(self.changed_bg)),
+                ("sel", over(self.sel)),
+            ],
+        );
         // Matched text is drawn in `text` on the match highlight, on any row.
         for (bn, bc) in rows {
             out.push((

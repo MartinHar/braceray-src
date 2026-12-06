@@ -71,5 +71,9 @@ harness = false
 name = "table"
 harness = false
 
+[[bench]]
+name = "diff"
+harness = false
+
 [target."cfg(unix)".dependencies]
 libc = "0.2.191"

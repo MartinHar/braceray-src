@@ -36,6 +36,8 @@ pub struct ToolbarContext<'a> {
     pub left_inset: f32,
     /// Search history.
     pub history: &'a [String],
+    /// A comparison is shown: its title and subtitle (no view or search controls).
+    pub compare: Option<(String, String)>,
 }
 
 /// Draws the toolbar.
@@ -55,19 +57,28 @@ pub fn show(
         if icons::button(ui, Icon::Sidebar, SIDEBAR, &tip, false).clicked() {
             actions.push(Action::ToggleSidebar);
         }
-        if cx.settings {
+        let page = if cx.settings {
+            Some((
+                super::settings_page::TITLE.to_owned(),
+                "Changes apply right away · Esc to go back".to_owned(),
+            ))
+        } else {
+            cx.compare.clone()
+        };
+        if let Some((title, subtitle)) = page {
             let size = vec2(ui.available_width(), 34.0);
             ui.allocate_ui_with_layout(size, Layout::top_down(Align::Min), |ui| {
                 ui.spacing_mut().item_spacing.y = 1.0;
-                ui.label(
-                    RichText::new(super::settings_page::TITLE)
-                        .font(theme::fonts::semibold(13.0))
-                        .color(t.text),
+                ui.add(
+                    egui::Label::new(
+                        RichText::new(title)
+                            .font(theme::fonts::semibold(13.0))
+                            .color(t.text),
+                    )
+                    .truncate(),
                 );
-                ui.label(
-                    RichText::new("Changes apply right away · Esc to go back")
-                        .size(11.0)
-                        .color(t.faint),
+                ui.add(
+                    egui::Label::new(RichText::new(subtitle).size(11.0).color(t.faint)).truncate(),
                 );
             });
             return;

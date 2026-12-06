@@ -21,6 +21,10 @@ use crate::format;
 use crate::tab::{OpenDocument, TabState};
 use crate::theme::{self, Platform, Tokens};
 
+#[path = "sidebar_compare.rs"]
+mod compare_items;
+pub use compare_items::{COMPARE_FILES, compare_close_label};
+
 /// Height of a sidebar item.
 pub const ITEM_HEIGHT: f32 = 30.0;
 /// Accessible name of the "+" next to *Open*.
@@ -62,6 +66,10 @@ pub struct SidebarContext<'a> {
     pub bookmarks_open: bool,
     /// The bookmark list has the keyboard.
     pub bookmarks_focused: bool,
+    /// Comparisons (step 18).
+    pub compares: &'a [crate::compare::CompareView],
+    /// The comparison shown instead of the active file.
+    pub compare_active: Option<usize>,
 }
 
 /// Draws the sidebar into the panel's `ui`.
@@ -102,12 +110,18 @@ pub fn show(
                 if r.clicked() {
                     actions.push(Action::OpenDialog);
                 }
+                compare_items::new_button(ui, actions);
             });
-            if cx.tabs.is_empty() {
+            if cx.tabs.is_empty() && cx.compares.is_empty() {
                 placeholder(ui, &t, "No open files");
             }
             for (i, tab) in cx.tabs.iter().enumerate() {
-                open_item(ui, &t, i, tab, i == cx.active && !cx.settings_open, actions);
+                let selected = i == cx.active && !cx.settings_open && cx.compare_active.is_none();
+                open_item(ui, &t, i, tab, selected, actions);
+            }
+            for (i, view) in cx.compares.iter().enumerate() {
+                let selected = cx.compare_active == Some(i) && !cx.settings_open;
+                compare_items::item(ui, &t, i, view, selected, actions);
             }
             if let Some(tab) = cx.tabs.get(cx.active) {
                 super::record_errors::show(ui, &t, tab, actions);
