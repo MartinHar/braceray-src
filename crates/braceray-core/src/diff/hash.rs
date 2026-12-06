@@ -53,21 +53,35 @@ pub(crate) struct Hasher {
     pub ordered_objects: bool,
     /// `1.0`, `1` and `1e0` hash (and compare) equal.
     pub numbers_by_value: bool,
+    /// Mixed into every hash. Random for each diff, so nobody can craft two different
+    /// files whose subtrees collide (equal hashes skip a subtree unchecked).
+    pub seed: u64,
+}
+
+/// A fresh random seed (std's randomly keyed `RandomState`, plus the clock).
+pub(crate) fn random_seed() -> u64 {
+    use std::hash::{BuildHasher, Hasher as _};
+    let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
+    h.write_u128(nanos);
+    h.finish()
 }
 
 impl Hasher {
     /// A string token (with its quotes): its raw bytes, escapes as written.
     pub(crate) fn string(&self, raw: &[u8]) -> u64 {
-        xxh3_64_with_seed(strip_quotes(raw), SEED_STR)
+        xxh3_64_with_seed(strip_quotes(raw), SEED_STR ^ self.seed)
     }
 
     /// Any scalar token: string, number, `true`, `false` or `null`.
     pub(crate) fn scalar(&self, raw: &[u8]) -> u64 {
         match raw.first() {
             Some(b'"') => self.string(raw),
-            Some(b't') => H_TRUE,
-            Some(b'f') => H_FALSE,
-            Some(b'n') => H_NULL,
+            Some(b't') => fmix(H_TRUE ^ self.seed),
+            Some(b'f') => fmix(H_FALSE ^ self.seed),
+            Some(b'n') => fmix(H_NULL ^ self.seed),
             _ => self.number(raw),
         }
     }
@@ -76,19 +90,19 @@ impl Hasher {
         if self.numbers_by_value
             && let Some(c) = Canonical::parse(raw)
         {
-            return c.hash();
+            return c.hash(self.seed);
         }
-        xxh3_64_with_seed(raw, SEED_NUM)
+        xxh3_64_with_seed(raw, SEED_NUM ^ self.seed)
     }
 
     /// Bytes that aren't valid JSON (an invalid JSON Lines record).
     pub(crate) fn invalid(&self, raw: &[u8]) -> u64 {
-        xxh3_64_with_seed(raw, SEED_BAD)
+        xxh3_64_with_seed(raw, SEED_BAD ^ self.seed)
     }
 
     /// One object member.
     pub(crate) fn member(&self, key: u64, value: u64) -> u64 {
-        fmix(key ^ fmix(value ^ TAG_OBJECT))
+        fmix(key ^ fmix(value ^ TAG_OBJECT ^ self.seed))
     }
 
     /// Adds the hash `h` of the next child (a member hash in objects) to `acc`.
@@ -103,7 +117,7 @@ impl Hasher {
     /// The hash of a container from its accumulated children.
     pub(crate) fn finish(&self, object: bool, acc: u64, count: u64) -> u64 {
         let tag = if object { TAG_OBJECT } else { TAG_ARRAY };
-        fmix(acc ^ fmix(count ^ tag))
+        fmix(acc ^ fmix(count ^ tag ^ self.seed))
     }
 
     /// `true` when two scalar tokens are equal under these options (exact, no hashing).
@@ -136,6 +150,14 @@ impl Hashes {
         }
         hash_span(nav.bytes(), child.value, hasher, None, &mut Ticker::none()).unwrap_or_default()
     }
+}
+
+/// Both documents' hashes and the hasher that made them (the walk needs all three).
+#[derive(Debug)]
+pub(crate) struct Prepared {
+    pub a: Hashes,
+    pub b: Hashes,
+    pub hasher: Hasher,
 }
 
 /// Cancel and progress checks while tokenizing.

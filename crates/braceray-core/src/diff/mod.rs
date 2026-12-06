@@ -196,7 +196,7 @@ pub struct Diff {
     pub options: DiffOptions,
     /// Time taken by hashing and comparing.
     pub elapsed: Duration,
-    hashes: (hash::Hashes, hash::Hashes),
+    hashes: hash::Prepared,
 }
 
 impl Diff {
@@ -250,12 +250,20 @@ pub fn diff(
     }
     let (la, lb) = (a.bytes().len() as u64, b.bytes().len() as u64);
     progress.reset(2 * la + lb);
-    let hasher = hasher(options);
+    let hasher = hash::Hasher {
+        ordered_objects: !options.ignore_key_order,
+        numbers_by_value: options.numbers_by_value,
+        seed: hash::random_seed(),
+    };
     let (ha, hb) = rayon::join(
         || hash::hash_document(a, &hasher, cancel, progress),
         || hash::hash_document(b, &hasher, cancel, progress),
     );
-    let hashes = (ha?, hb?);
+    let hashes = hash::Prepared {
+        a: ha?,
+        b: hb?,
+        hasher,
+    };
     let mut collect = compare::Collect::new(options.max_entries);
     let lcs_fallbacks =
         compare::walk(a, b, &hashes, options, &mut collect, cancel, Some(progress))?;
@@ -268,11 +276,4 @@ pub fn diff(
         elapsed: started.elapsed(),
         hashes,
     })
-}
-
-fn hasher(options: &DiffOptions) -> hash::Hasher {
-    hash::Hasher {
-        ordered_objects: !options.ignore_key_order,
-        numbers_by_value: options.numbers_by_value,
-    }
 }

@@ -75,8 +75,8 @@ impl Canonical {
         })
     }
 
-    pub(crate) fn hash(&self) -> u64 {
-        let seed = SEED ^ (self.exp as u64).rotate_left(1) ^ u64::from(self.negative);
+    pub(crate) fn hash(&self, seed: u64) -> u64 {
+        let seed = seed ^ SEED ^ (self.exp as u64).rotate_left(1) ^ u64::from(self.negative);
         xxh3_64_with_seed(&self.digits, seed)
     }
 }
@@ -100,7 +100,7 @@ mod tests {
         ] {
             for s in group {
                 assert_eq!(c(s), c(group[0]), "{s} vs {}", group[0]);
-                assert_eq!(c(s).hash(), c(group[0]).hash());
+                assert_eq!(c(s).hash(9), c(group[0]).hash(9));
             }
         }
     }

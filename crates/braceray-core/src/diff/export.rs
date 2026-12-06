@@ -179,10 +179,11 @@ impl<W: Write> Exporter<'_, '_, W> {
         self.raw(quoted.as_bytes())
     }
 
-    fn value(&mut self, left: bool, span: Span) -> Result<(), Error> {
+    /// Writes a value minified. `records`: the JSON Lines root (all records), which isn't
+    /// one JSON value in the file, so it is written as an array of the records.
+    fn value(&mut self, left: bool, span: Span, records: bool) -> Result<(), Error> {
         let nav = if left { self.a } else { self.b };
-        if nav.records().is_some() && span.start == 0 && span.end == nav.bytes().len() as u64 {
-            // The JSON Lines root isn't one JSON value: write its records as an array.
+        if records {
             return self.records(left);
         }
         let progress = Progress::default();
@@ -197,16 +198,35 @@ impl<W: Write> Exporter<'_, '_, W> {
         )
     }
 
+    /// Every record of a JSON Lines side as one array (invalid lines as strings).
     fn records(&mut self, left: bool) -> Result<(), Error> {
         let nav = if left { self.a } else { self.b };
-        let n = nav.records().map_or(0, |r| r.len());
+        let Some(recs) = nav.records() else {
+            return self.raw(b"[]");
+        };
         self.raw(b"[")?;
-        for k in 0..n {
+        let progress = Progress::default();
+        for k in 0..recs.len() {
             if k > 0 {
                 self.raw(b",")?;
             }
-            if let Some(rec) = nav.record(k) {
-                self.value(left, rec.value)?;
+            let Some(rec) = nav.record(k) else {
+                self.raw(b"null")?;
+                continue;
+            };
+            if recs.error_of(k).is_some() {
+                let text = String::from_utf8_lossy(rec.value.slice(nav.bytes())).into_owned();
+                self.string(&text)?;
+            } else {
+                write_to(
+                    nav.bytes(),
+                    rec.value,
+                    CopyStyle::Minified,
+                    self.out,
+                    self.path,
+                    self.cancel,
+                    &progress,
+                )?;
             }
         }
         self.raw(b"]")
@@ -218,15 +238,15 @@ impl<W: Write> Exporter<'_, '_, W> {
         Ok(())
     }
 
-    fn op(&mut self, op: &str, path: &str, value: Option<(bool, Span)>) -> Result<(), Error> {
+    fn op(&mut self, op: &str, path: &str, value: Option<(bool, &Child)>) -> Result<(), Error> {
         self.begin()?;
         self.raw(b"{\"op\":")?;
         self.string(op)?;
         self.raw(b",\"path\":")?;
         self.string(path)?;
-        if let Some((left, span)) = value {
+        if let Some((left, c)) = value {
             self.raw(b",\"value\":")?;
-            self.value(left, span)?;
+            self.value(left, c.value, c.kind == ValueKind::Records)?;
         }
         self.raw(b"}")
     }
@@ -263,11 +283,11 @@ impl<W: Write> Exporter<'_, '_, W> {
         if kind != DiffKind::Reordered {
             if let Some(l) = l {
                 self.raw(b",\"a\":")?;
-                self.value(true, l.value)?;
+                self.value(true, l.value, l.kind == ValueKind::Records)?;
             }
             if let Some(r) = r {
                 self.raw(b",\"b\":")?;
-                self.value(false, r.value)?;
+                self.value(false, r.value, r.kind == ValueKind::Records)?;
             }
         }
         self.raw(b"}")
@@ -296,11 +316,11 @@ impl<W: Write> Exporter<'_, '_, W> {
             }
             DiffKind::Added => {
                 let p = render(&self.pa, tb.as_ref(), PathFormat::Pointer);
-                self.op("add", &p, r.map(|r| (false, r.value)))?;
+                self.op("add", &p, r.map(|r| (false, r)))?;
             }
             DiffKind::Changed | DiffKind::TypeChanged => {
                 let p = render(&self.pa, ta.as_ref(), PathFormat::Pointer);
-                self.op("replace", &p, r.map(|r| (false, r.value)))?;
+                self.op("replace", &p, r.map(|r| (false, r)))?;
             }
             DiffKind::Reordered => {}
         }
@@ -317,7 +337,7 @@ impl<W: Write> Visitor for Exporter<'_, '_, W> {
         let replace = self.format == ExportFormat::Patch && !order_kept && !parent_skip;
         if replace {
             let p = render(&self.pa, None, PathFormat::Pointer);
-            self.op("replace", &p, Some((false, r.value)))?;
+            self.op("replace", &p, Some((false, r)))?;
         }
         self.frames.push(Frame {
             array: matches!(l.kind, ValueKind::Array | ValueKind::Records),
@@ -342,16 +362,26 @@ impl<W: Write> Visitor for Exporter<'_, '_, W> {
                 .map(|&i| render(base, Some(&Tok::Index(i)), PathFormat::Pointer))
                 .collect();
             f.adds.sort_unstable_by_key(|&(j, _)| j);
-            let adds: Vec<(String, Span)> = f
+            let adds: Vec<(String, Child)> = f
                 .adds
                 .iter()
-                .map(|&(j, s)| (render(base, Some(&Tok::Index(j)), PathFormat::Pointer), s))
+                .map(|&(j, value)| {
+                    let p = render(base, Some(&Tok::Index(j)), PathFormat::Pointer);
+                    (
+                        p,
+                        Child {
+                            key: None,
+                            value,
+                            kind: ValueKind::Null,
+                        },
+                    )
+                })
                 .collect();
             for p in removes {
                 self.op("remove", &p, None)?;
             }
-            for (p, s) in adds {
-                self.op("add", &p, Some((false, s)))?;
+            for (p, c) in adds {
+                self.op("add", &p, Some((false, &c)))?;
             }
         }
         // Back to the parent container's path (the root has no token).

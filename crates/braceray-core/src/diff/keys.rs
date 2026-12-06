@@ -51,6 +51,7 @@ pub fn suggest_key_fields(nav: &Navigator<'_>, cancel: &CancelToken) -> Result<V
     let hasher = Hasher {
         ordered_objects: false,
         numbers_by_value: false,
+        seed: 0,
     };
     let bytes = nav.bytes();
     let mut stats: Vec<Stat> = Vec::new();

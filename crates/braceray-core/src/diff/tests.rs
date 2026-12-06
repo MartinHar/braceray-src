@@ -182,6 +182,7 @@ fn parallel_and_sequential_hashes_agree() {
         let hasher = Hasher {
             ordered_objects: ordered,
             numbers_by_value: false,
+            seed: 42,
         };
         let ix = index(doc.as_bytes(), false);
         let nav = Navigator::new(doc.as_bytes(), &ix);
@@ -300,4 +301,43 @@ fn suggested_keys_need_presence_and_unique_values() {
         suggest_key_fields(&nav, &CancelToken::new()).unwrap(),
         ["id", "name"]
     );
+}
+
+#[test]
+fn json_lines_root_exports_without_recursing() {
+    // One record spanning the whole file: its span equals the records root's.
+    let a = "{\"a\": 1}";
+    let opts = IndexOptions {
+        json_lines: true,
+        ..IndexOptions::default()
+    };
+    let (c, p) = (CancelToken::new(), Progress::default());
+    let ia = build_bytes(a.as_bytes(), &opts, &c, &p).unwrap();
+    // An object root: the whole records root is the (type changed) value of A.
+    let ib = index(b"{\"x\": 1}", false);
+    let (na, nb) = (
+        Navigator::new(a.as_bytes(), &ia),
+        Navigator::new(b"{\"x\": 1}", &ib),
+    );
+    let d = diff(&na, &nb, &DiffOptions::default(), &c, &p).unwrap();
+    for format in [ExportFormat::Json, ExportFormat::Patch] {
+        let mut out = Vec::new();
+        write_export(&na, &nb, &d, format, &mut out, "x".as_ref(), &c, &p).unwrap();
+        let v: serde_json::Value = serde_json::from_slice(&out).unwrap();
+        assert!(v.is_array());
+    }
+    let mut out = Vec::new();
+    write_export(
+        &na,
+        &nb,
+        &d,
+        ExportFormat::Json,
+        &mut out,
+        "x".as_ref(),
+        &c,
+        &p,
+    )
+    .unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&out).unwrap();
+    assert_eq!(v[0]["a"], serde_json::json!([{"a": 1}]));
 }

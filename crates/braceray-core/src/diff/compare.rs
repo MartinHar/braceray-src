@@ -3,7 +3,7 @@
 
 use super::arrays::{self, NONE, Pair};
 use super::cursor::{ChildCursor, Item};
-use super::hash::{Hasher, Hashes};
+use super::hash::{Hasher, Prepared};
 use super::{ArrayMode, DiffCounts, DiffEntry, DiffKind, DiffOptions, LCS_LIMIT};
 use crate::error::Error;
 use crate::index::ContainerKind;
@@ -183,7 +183,7 @@ impl Pairs {
 struct Walker<'w, 'n> {
     a: &'w Navigator<'n>,
     b: &'w Navigator<'n>,
-    hashes: &'w (Hashes, Hashes),
+    hashes: &'w Prepared,
     hasher: Hasher,
     options: &'w DiffOptions,
     cancel: &'w CancelToken,
@@ -195,7 +195,7 @@ struct Walker<'w, 'n> {
 pub(crate) fn walk(
     a: &Navigator<'_>,
     b: &Navigator<'_>,
-    hashes: &(Hashes, Hashes),
+    hashes: &Prepared,
     options: &DiffOptions,
     v: &mut impl Visitor,
     cancel: &CancelToken,
@@ -204,14 +204,14 @@ pub(crate) fn walk(
     let (Some(ra), Some(rb)) = (a.root(), b.root()) else {
         return Ok(0);
     };
-    if hashes.0.root == hashes.1.root && same_kind(ra.kind, rb.kind) {
+    if hashes.a.root == hashes.b.root && same_kind(ra.kind, rb.kind) {
         return Ok(0);
     }
     let mut w = Walker {
         a,
         b,
         hashes,
-        hasher: super::hasher(options),
+        hasher: hashes.hasher,
         options,
         cancel,
         lcs_fallbacks: 0,
@@ -317,8 +317,8 @@ impl Walker<'_, '_> {
             return Ok(());
         }
         if !known_different
-            && self.hashes.0.of(self.a, &self.hasher, lc)
-                == self.hashes.1.of(self.b, &self.hasher, rc)
+            && self.hashes.a.of(self.a, &self.hasher, lc)
+                == self.hashes.b.of(self.b, &self.hasher, rc)
         {
             return Ok(());
         }
@@ -422,9 +422,9 @@ impl Walker<'_, '_> {
 
     fn value_hash(&self, left: bool, child: &Child) -> u64 {
         let (nav, hashes) = if left {
-            (self.a, &self.hashes.0)
+            (self.a, &self.hashes.a)
         } else {
-            (self.b, &self.hashes.1)
+            (self.b, &self.hashes.b)
         };
         match child.kind {
             ValueKind::Object | ValueKind::Array => hashes.of(nav, &self.hasher, child),
