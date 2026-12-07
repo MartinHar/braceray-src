@@ -11,13 +11,13 @@
 ## Current status
 | Field | Value |
 |---|---|
-| **Current step** | 17 — Export JSON / CSV, convert to UTF-8 (after 18, ADR 047; release v2.0.0 with both) |
-| **Status** | 🟦 In progress |
-| **Current sub-task** | Release v2.0.0 prepared (version 2.0.0, CHANGELOG, READMEs, local tag `v2.0.0`); waiting for the push |
-| **Next action** | Martin pushes `main` and tag `v2.0.0` → Release workflow → `scripts/publish-release.sh v2.0.0` and `scripts/sync-public-repo.sh` → mark steps 17 and 18 ✅ |
-| **Last updated** | 2026-12-06 |
+| **Current step** | 19 — JSON Schema validation (or step 22, compare up to 5 files: Martin picks) |
+| **Status** | ⬜ Not started |
+| **Current sub-task** | — (steps 17 and 18 done, v2.0.0 released) |
+| **Next action** | Start the next step when Martin asks (22 compare up to 5 files, or 19); Windows check of the 2.0.0 zip on UTM when convenient |
+| **Last updated** | 2026-12-07 |
 | **Last session by** | Claude Code |
-| **Latest version** | [v1.0.1](https://github.com/MartinHar/braceray/releases/tag/v1.0.1) (2026-12-04: regex / keys-values search, JSONPath, bookmarks, JSON Lines, table view) |
+| **Latest version** | [v2.0.0](https://github.com/MartinHar/braceray/releases/tag/v2.0.0) (2026-12-07: compare two files, export to JSON / CSV, convert to UTF-8) |
 | **CI on `main`** | Run 46250420547 (commit 0d249f4): Windows ✅ macOS ✅ Linux ✅ fixtures + benches ✅ deny ✅ · Release run 46251181812 ✅ |
 
 ## Blockers / questions for Martin
@@ -57,14 +57,14 @@
 | 15 | Bookmarks | v1 | ✅ | 2026-11-30 | 2026-11-30 | 270415e (15a), 42d2038 (15b) |
 | 16 | NDJSON / JSON Lines | v1 | ✅ | 2026-11-30 | 2026-12-03 | 86ace66 (16a), bc86569 (deps), 6d5bf7a (16b) |
 | 16b | Table / grid view (added 2026-11-29, ADR 037) | v1 | ✅ | 2026-12-04 | 2026-12-04 | b58b532, 3d7c35d (16b-a), 4542572, 9dc26bd (16b-b) |
-| 17 | Export JSON / CSV (release with 18 as v2.0.0, Martin 2026-12-06) | v1 | 🟦 | 2026-12-06 | | |
-| 18 | Diff two files · release v2.0.0 | v2 | 🟦 | 2026-12-06 | | |
+| 17 | Export JSON / CSV (release with 18 as v2.0.0, Martin 2026-12-06) | v1 | ✅ | 2026-12-06 | 2026-12-07 | c80b57b (17a), f9a3c71 (17b), tag v2.0.0 (release run 47677549522) |
+| 18 | Diff two files · release v2.0.0 | v2 | ✅ | 2026-12-06 | 2026-12-07 | 0abd5e1, f9c1f27 (18a), 64c9934 (18b), tag v2.0.0 (release run 47677549522) |
 | 19 | JSON Schema validation (added 2026-11-29, ADR 039; was 20, ADR 047) | v2.1 | ⬜ | | | |
 | 20 | Type generation (added 2026-11-29, ADR 039; was 21, ADR 047) | v2.1 | ⬜ | | | |
 | 21 | Command-line tool · release v2.1.0 (added 2026-11-29, ADR 039; moved to the end 2026-12-06, ADR 047) | v2.1 | ⬜ | | | |
 | 22 | Compare up to 5 files: baseline vs others (added 2026-12-06, ADR 052; timing open) | v2.1 | ⬜ | | | |
 
-**MVP:** 12 / 12 · **v1:** 6 / 7 · **v2:** 0 / 1 · **v2.1:** 0 / 4
+**MVP:** 12 / 12 · **v1:** 7 / 7 · **v2:** 1 / 1 · **v2.1:** 0 / 4
 
 ### MVP time estimate (made 2026-11-25, after step 01)
 About **15–20 working sessions** for steps 02–12, or **2–4 calendar weeks**. At 1–2 sessions a day it's about 2–3 weeks; at a few sessions a week, about 5–6. Step 01 took one session. Update this when real numbers differ.
@@ -922,7 +922,7 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 ---
 
 ### Step 17 — Export JSON / CSV, convert to UTF-8
-**Status:** 🟦 In progress · **Started:** 2026-12-06 · **Finished:** —
+**Status:** ✅ Done · **Started:** 2026-12-06 · **Finished:** 2026-12-07
 
 **Plan** (Martin 2026-12-06: step 17 now, after 18; v2.0.0 released afterwards with diff and export together — this replaces the step file's "1.0.0")
 - [x] 17a core `export/mod.rs`: write to `<name>.braceray-part` next to the target, rename on success, remove on error / cancel; refuse to write over the open file; disk full → its own clear error (`Error::DiskFull`)
@@ -936,7 +936,7 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 - [x] 17b kittests for the dialogs (`tests/export.rs`, 5: results → JSON Lines minified with paths, value pretty, array → CSV with an unticked + moved column and `;` / LF / no BOM, table CSV in the table's sort, UTF-16 → convert → opens)
 - [x] 17b buttons (Martin 2026-12-06: "each button correct alignment and animation"): `ui::buttons` (fixed heights, pixel-aligned text, hover / press fades, focus ring, `row` placement), used by every non-menu button; icon buttons share the motion. Checked in the debug app with egui-mcp: export dialog, results header, table strip, UTF-16 screen, compare page at 1200 / 1800 px. Fixed on the way: primary button text turned dark (`strong()` colour), compare page ran 24 px past the right edge and wasn't centred beyond 127 px of margin, "Options" column 7 px off file B
 - [x] 17c PERF.md: v1 numbers (regex, JSONPath, export) were already recorded in steps 13 / 14 / 17a; added a *Release summary* table for v2.0.0 and real commit hashes in the step 17 / 18 rows
-- [ ] release v2.0.0 when Martin says so
+- [x] release v2.0.0 (Martin 2026-12-06: "your recommendation" = release now): commit 09386e0, tag v2.0.0, release run 47677549522 green, published to the public repo 2026-12-07
 
 **Acceptance criteria** (copied from the step file)
 - [x] Exporting 1,000,000 matched records from the 2 GB file runs at ≥ 500 MB/s of output in original format, and the output parses with serde as a valid array / NDJSON. (1,225,761 records, 2,362 MB/s warm; array, JSON Lines and minified outputs read back by serde)
@@ -944,7 +944,7 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 - [x] CSV from `orders` (array of objects) opens in LibreOffice/Excel with correct Unicode, quotes and newlines; a CSV parser round-trip test (`csv` crate as oracle) passes. (oracle tests in 17a; Martin opened an `orders_100m` CSV in a spreadsheet 2026-12-06: "ok")
 - [x] Cancel removes the partial file; disk-full errors are reported clearly. (17a core tests; in the app Stop drops the job → `write_file` removes the part file, notice "Export stopped. No file was written.")
 - [x] "Convert to UTF-8…" turns every UTF-16 / UTF-32 fixture (`tests/fixtures/encoding`) into UTF-8 that equals the oracle (`String::from_utf16` / manual UTF-32 decode) and opens it; a generated 1 GB UTF-16 file converts with flat memory, progress and Cancel (partial file removed). (fixtures + 1 GB in 17a core; opening in the app: kittest `utf16_file_converts_and_opens`)
-- [ ] Version bumped to ~~1.0.0~~ **2.0.0** (Martin 2026-12-06: one release with step 18), CHANGELOG updated, release via the tag workflow, PERF.md updated with v1 numbers (regex, JSONPath, export).
+- [x] Version bumped to ~~1.0.0~~ **2.0.0** (Martin 2026-12-06: one release with step 18), CHANGELOG updated, release via the tag workflow, PERF.md updated with v1 numbers (regex, JSONPath, export). (09386e0; https://github.com/MartinHar/braceray/releases/tag/v2.0.0; PERF.md *Release summary* in bf62d6d)
 
 **Quality gates (last run)** 2026-12-06
 - [x] fmt · [x] clippy (workspace, all targets) · [x] tests: 571 passed, 0 failed, 19 ignored · [x] cargo deny · [ ] benches (17b changed only the app; core unchanged since the 17a run)
@@ -954,7 +954,7 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 - ~~The CSV in LibreOffice / Excel check needs Martin (no LibreOffice here).~~ Resolved 2026-12-06: Martin checked it, ok.
 
 ### Step 18 — Diff two files
-**Status:** 🟦 In progress · **Started:** 2026-12-06 · **Finished:** —
+**Status:** ✅ Done · **Started:** 2026-12-06 · **Finished:** 2026-12-07
 
 **Plan** (Martin 2026-12-06: "diff two files functionality with screen similar to what we have on rowray"; the results screen follows rowray's compare results in its Native calm layout instead of the step file's two synced tree panes, ADR 048)
 - [x] 18a core `diff/`: options (ignore key order, numbers by value, arrays by index / key field / LCS); canonical subtree hashes (xxh3, whitespace-free, order-free objects) for every stored container, both files in parallel, parallel over the root's children; top-down compare with an explicit stack, equal hashes skipped; entries Added / Removed / Changed / TypeChanged / Reordered with exact counts, stored up to a cap; key-field suggestion; job with progress and cancel
@@ -966,14 +966,14 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 - [x] 18b kittest: setup, run, counts, filters, F7 navigation, export (`tests/compare.rs`, 6 tests: setup + swap, counts by key + chips + F7 / Next / Shift+F7, Show in A selects the value, identical files, sidebar compare button + × + Ctrl/Cmd+W, patch export + refusing to overwrite a compared file)
 - [x] 18b 2 × 1 GB in the app (`tests/compare_big.rs`, ignored, release): index 0.67 s, key `id` 1.28 s, LCS 0.68 s from click to results; longest frame 2.7 ms (was 151 ms: row paths built a 1 GB array's checkpoint table on the UI thread → rows now built on a worker); Stop ends the run at once; indexing both 2.4 s
 - [x] 18c perf: 2 × 1 GB warm in the app, PERF.md
-- [ ] release v2.0.0 — only when Martin says so (Martin 2026-12-06: after step 17, one release with both)
+- [x] release v2.0.0 — together with step 17 (tag v2.0.0, release run 47677549522, public release 2026-12-07)
 
 **Acceptance criteria** (copied from the step file)
 - [x] `diff_a_1g.json` vs `diff_b_1g.json`: every change in `diff_manifest.json` is reported, and nothing else, in all three array modes where applicable. (`tests/diff_big.rs`; LCS mode compares the 1M-element root by index, as specified)
 - [x] Identical files (same content, different whitespace) → "No differences" quickly (root hashes equal). (kittest `identical_files_say_so`: reformatted + keys reordered → "The files are the same"; 1 GB A vs A 0.30 s in core)
 - [x] 2 × 1 GB warm: **< 30 s**, UI responsive, cancellable. (app, release: ≤ 1.3 s in all three modes, longest frame 2.7 ms, Stop checked; `tests/compare_big.rs`)
 - [x] Applying the exported JSON Patch to A with a reference implementation (`json-patch` crate on small fixtures) yields B. (proptest, 192 random pairs × 3 array modes, `tests/diff.rs`)
-- [ ] Version **2.0.0** released via the tag workflow; PERF.md updated.
+- [x] Version **2.0.0** released via the tag workflow; PERF.md updated. (release run 47677549522; PERF.md 18a / 18b rows + *Release summary*)
 
 **Quality gates (last run)** 2026-12-06
 - [x] fmt · [x] clippy (workspace, all targets) · [x] tests: 520 passed, 0 failed, 17 ignored · [x] cargo deny · [x] benches `--quick` (no slowdown > 10 % except `jsonpath_filter_100m/length` +12 %, p = 0.10, unchanged code → noise)
@@ -984,6 +984,12 @@ Template for each step. When a step **starts**, copy its acceptance criteria fro
 
 ## Session log
 Newest first. One entry per Claude Code session (keep each entry 3–6 lines).
+
+### 2026-12-07 · Release v2.0.0 published; steps 17 and 18 done
+- Martin pushed `main` + tag `v2.0.0` → Release run 47677549522 green (9 min 36 s: Windows, macOS, Linux)
+- `scripts/publish-release.sh v2.0.0` (checksums OK) → https://github.com/MartinHar/braceray/releases/tag/v2.0.0 is the latest release; `scripts/sync-public-repo.sh` pushed the README (compare / export features)
+- Steps 17 and 18 ✅; v1 7 / 7, v2 1 / 1
+- Next: step 22 (compare up to 5 files) or 19 when Martin asks; Windows check of the 2.0.0 zip on UTM
 
 ### 2026-12-06 (6) · Release v2.0.0 prepared
 - Martin chose: release v2.0.0 now, step 22 afterwards. Version 1.0.1 → 2.0.0, CHANGELOG `[Unreleased]` → `[2.0.0] - 2026-12-06`, both READMEs (compare, export, convert features; comparison table ✅; F7 and Mod+4 shortcuts; planned list), bug-report placeholder 2.0.0
